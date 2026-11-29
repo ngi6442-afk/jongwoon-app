@@ -2792,7 +2792,7 @@ try {
       'function eduBulkShow(){} function loadEdu(){ __log.push("loadEdu"); } function eduRenext(){}',   // v447 검토 2: 형제 줄 다음 예정 다시 셈은 v447 ⑲-9가 실행으로 봄
       'function findEdu(id){ for(var i=0;i<edu.length;i++){ if(edu[i].id===id) return edu[i]; } return null; }',
       'var EDU_KINDS = []; function eduFillPersons(){ __log.push("fill"); } function eduUpdateNotes(){} function isDate(s){ return /^\\d{4}-\\d{2}-\\d{2}$/.test(s||""); } function genId(){ return "e9"; } function todayStr(){ return "2026-11-09"; } function esc(s){ return String(s); }',
-      'function scheduleEduSave(){ __log.push("save"); } function closeEdu(){ __log.push("close"); } function gwToast(){ __log.push("toast"); } function afterSave(){ __log.push("render"); }',
+      'function scheduleEduSave(){ __log.push("save"); } function closeEdu(){ __log.push("close"); } function gwToast(){ __log.push("toast"); } function afterSave(){ __log.push("render"); } function sbAfter(f){ f(); }',   // C331 판 B-2: 성공 글을 저장 200 뒤로 미루는 자리는 이 틀 밖(C331 판 B-2 블록) — 여기는 바로
       'function renderEdu(){} function renderCalendar(){} function renderSites(){}',
       fn30('openEdu'), fn30('saveEdu'), fn30('deleteEdu'),
       'return { open: function(){ openEdu(null, "member"); }, save: function(){ eduEditId = "e1"; document.getElementById("eduPerson").value = "member:u1"; document.getElementById("eduDate").value = "2026-06-02"; saveEdu(); }, del: function(){ eduEditId = "e1"; deleteEdu(); }, edu: function(){ return edu; } };'].join('\n'))(perm, log, el);
@@ -2909,7 +2909,7 @@ try {
   //      v431: permsSameEff가 MODULE_TAB(연결 전 키 hw 판정)도 읽어 시험 틀에 레지스트리 두 문장(MODULES·MODULE_TAB)을 같이 싣는다 — 단언은 그대로(hw 쪽은 v431 묶음)
   const rmp30 = (cur, nm) => { const log = []; new Function('__cur', '__nm', '__log', [regStmt30[0], regStmt30[1], (html.match(/var PERM_CLOSED = \{[^}]+\};/) || [''])[0], fn30('pmVal'), fn30('permsSameEff'),
     'var curMemberObj = __cur, permRefreshAt = 0, localStorage = { setItem: function(){} }, location = { reload: function(){ __log.push("reload"); } };',
-    'function gwToken(){ return "tok"; } function curMember(){ return curMemberObj; } function setTimeout(f){ f(); } function gwToast(m){ __log.push("toast:" + m); }',
+    'function gwToken(){ return "tok"; } function curMember(){ return curMemberObj; } function setTimeout(f){ f(); } function gwToast(m){ __log.push("toast:" + m); } function sbAfter(f){ f(); }',   // C331 판 B-2: 미루기는 C331 판 B-2 블록
     'function gwCall(fn, body){ __log.push(fn + ":" + body.action); return { then: function(f){ f({ status: 200, body: { valid: true, member: __nm } }); return { catch: function(){} }; } }; }',
     fn30('refreshMemberPerms'), 'refreshMemberPerms();'].join('\n'))(cur, nm, log); return log; };
   const kja30 = { tasks: 'hide', veh: 'do', rec: 'hide', lic: 'do', check: 'do', con: 'do', cli: 'hide', doc: 'view', wk: 'do', quote: 'hide', promo: 'hide', site: 'do' };   // 김정아형 저장값 모양(site가 끝, safety 없음)
@@ -3124,7 +3124,7 @@ try {
   //    연결된 다른 키는 종전대로 · 키만 먼저 등록하는 단계 흉내(MODULE_TAB에서 hw를 뺌 — v431 4-1 모양) = 화관법 칸만 바뀌면 새로고침 없음(permsSameEff 건너뛰기 안전장치가 살아 있음)
   const rmp31 = (cur, nm, mtStmt) => { const log = []; new Function('__cur', '__nm', '__log', [MOD_STMT31, mtStmt || MT_STMT31, stmt31(/var PERM_CLOSED = \{[^}]+\};/), fn31('pmVal'), fn31('permsSameEff'),
     'var curMemberObj = __cur, permRefreshAt = 0, localStorage = { setItem: function(){} }, location = { reload: function(){ __log.push("reload"); } };',
-    'function gwToken(){ return "tok"; } function curMember(){ return curMemberObj; } function setTimeout(f){ f(); } function gwToast(m){ __log.push("toast:" + m); }',
+    'function gwToken(){ return "tok"; } function curMember(){ return curMemberObj; } function setTimeout(f){ f(); } function gwToast(m){ __log.push("toast:" + m); } function sbAfter(f){ f(); }',   // C331 판 B-2: 미루기는 C331 판 B-2 블록
     'function gwCall(fn, body){ __log.push(fn + ":" + body.action); return { then: function(f){ f({ status: 200, body: { valid: true, member: __nm } }); return { catch: function(){} }; } }; }',
     fn31('refreshMemberPerms'), 'refreshMemberPerms();'].join('\n'))(cur, nm, log); return log; };
   const kja31 = { tasks: 'hide', veh: 'do', rec: 'hide', lic: 'do', site: 'do', check: 'do', con: 'do', cli: 'hide', doc: 'view', wk: 'do', quote: 'hide', promo: 'hide', safety: 'hide' };   // v430 뒤 김정아 저장값 모양(hw 없음)
@@ -6213,7 +6213,7 @@ try {
     'function switchTab(n){ ENV.log.push("tab:" + n); }',
     'function completeStageNow(){ return "none"; }',
     'function buildSimpleXlsx(name, rows){ ENV.xlsx = { name: name, rows: rows }; return "blob"; } function downloadBlob(n){ ENV.log.push("download:" + n); }'].join('\n');
-  const SRC40 = [PRE40].concat(REAL40.map((n) => fn40(html, n)), VARS40, [blk40, rsb40, 'function recWire40(){\n' + wire40 + '\n}',
+  const SRC40 = [PRE40].concat(REAL40.map((n) => fn40(html, n)), VARS40, [blk40, rsb40, 'function recWire40(){\n' + wire40 + '\n}', 'function sbAfter(f){ f(); }',   // C331 판 B-2: 반영 글을 저장 200 뒤로 미루는 것은 C331 판 B-2 블록 — 여기는 바로
     'return { render: renderReceivables, def: recSheetDef, vs: vsSheetRender, inst: vsInst, filter: vsSheetFilter, setQ: vsSheetSetQ, check: vsSheetCheckDef, minW: vsSheetMinW, cols: vsSheetCols, reveal: vsSheetReveal,'
     + ' tv: taskVisible, addRec: addReceivable, homeRows: recSheetHomeRows, closeModal: closeRecModal,'
     + ' legacy: renderReceivablesLegacy, act: recSheetAct, del: recSheetDelete, panel: recSheetPanel, dropOk: recSheetDropOk, homeRow: recSheetHomeRow, fromGs: recSheetFromGs, sText: recSheetSearchText,'
@@ -7650,7 +7650,7 @@ try {
     'function canDo(mod){ return permOf(mod) === "do"; } function canSee(mod){ return permOf(mod) !== "hide"; }',
     'function confirm(msg){ ENV.log.push("confirm:" + msg); return ENV.confirmAns !== false; }',
     'function alert(msg){ ENV.log.push("alert:" + msg); }',
-    'function gwToast(msg){ ENV.log.push("toast:" + msg); }',
+    'function gwToast(msg){ ENV.log.push("toast:" + msg); } function sbAfter(f){ f(); }',   // C331 판 B-2: 미루기는 C331 판 B-2 블록
     'function saveFailToast(w, st){ ENV.log.push("fail:" + w + ":" + st); }',   // 판24h: 명부 저장 실패 갈래를 타도 틀 전체가 멈추지 않게(알림 글은 'P1 판24h' 블록)
     'function xgToggle(){ ENV.log.push("xgToggle"); } function findProc(){ return null; } function xgAgentAuto(){}',
     'var eduPersonFrom = ""; function eduPersonSaved(k, id){ ENV.edp = (ENV.edp || []).concat([k + ":" + id + ":" + eduPersonFrom]); }',   // v448: 일용직 창 [저장]이 부르는 체크 칸 훅(창 처리기는 그대로 돌림 — 실행 검사는 v448 묶음)
@@ -8267,7 +8267,7 @@ try {
     'function canDo(mod){ return permOf(mod) === "do"; } function canSee(mod){ return permOf(mod) !== "hide"; }',
     'function confirm(msg){ ENV.log.push("confirm:" + msg); return ENV.confirmAns !== false; }',
     'function alert(msg){ ENV.log.push("alert:" + msg); }',
-    'function gwToast(msg){ ENV.log.push("toast:" + msg); }',   // v443 검토 — 새 수동 등록이 150줄 밖일 때 알림(bidSheetShowNew)
+    'function gwToast(msg){ ENV.log.push("toast:" + msg); } function sbAfter(f){ f(); }',   // C331 판 B-2: 미루기는 C331 판 B-2 블록   // v443 검토 — 새 수동 등록이 150줄 밖일 때 알림(bidSheetShowNew)
     'function getToken(){ return "tok"; } function ghHeaders(){ return {}; }',
     'function b64EncodeUnicode(s){ return ENV.b64e(s); } function b64DecodeUnicode(s){ return ENV.b64d(s); }',
     'function fetch(url, opts){ var m = (opts && opts.method) || "GET", r; ENV.fetchLog.push(m + (m === "PUT" ? ":" + ENV.b64d(JSON.parse(opts.body).content).length : "")); r = ENV.fetchQ.shift() || { status: 599 }; if (r.err) return Promise.reject(new Error(r.err)); return Promise.resolve({ status: r.status, ok: r.status >= 200 && r.status < 300, json: function(){ return Promise.resolve(r.body || {}); } }); }',
@@ -8954,7 +8954,7 @@ try {
     'function canDo(mod){ return permOf(mod) === "do"; } function canSee(mod){ return permOf(mod) !== "hide"; }',
     'function confirm(msg){ ENV.log.push("confirm:" + msg); return ENV.confirmAns !== false; }',
     'function alert(msg){ ENV.log.push("alert:" + msg); }',
-    'function gwToast(msg){ ENV.log.push("toast:" + msg); }',
+    'function gwToast(msg){ ENV.log.push("toast:" + msg); } function sbAfter(f){ f(); }',   // C331 판 B-2: 미루기는 C331 판 B-2 블록
     'function getToken(){ return ENV.noTok ? "" : "tok"; } function ghHeaders(){ return {}; }',   // ⑫ 로그아웃(토큰 없음) 흉내
     'function b64EncodeUnicode(s){ return ENV.b64e(s); } function b64DecodeUnicode(s){ return ENV.b64d(s); }',
     'function fetch(url, opts){ var m = (opts && opts.method) || "GET", r; ENV.fetchLog.push(m + (url.indexOf("onbid") >= 0 ? "@ob" : "@bid") + (m === "PUT" ? ":" + JSON.parse(ENV.b64d(JSON.parse(opts.body).content)).items.length : "")); r = ENV.fetchQ.shift() || { status: 599 }; if (r.err) return Promise.reject(new Error(r.err)); return Promise.resolve({ status: r.status, ok: r.status >= 200 && r.status < 300, json: function(){ return Promise.resolve(r.body || {}); } }); }',
@@ -9540,7 +9540,7 @@ try {
     'function findMember(id){ for (var i = 0; i < members.length; i++){ if (members[i].id === id) return members[i]; } return null; }',
     'function memberName(id){ if (!id) return ""; var m = findMember(id); return m ? m.name : ""; } function dispName(n){ return n || ""; } function dispNameById(id){ return memberName(id); }',
     'function fmtAmount(v){ return String(v); }',
-    'function confirm(msg){ ENV.log.push("confirm:" + msg); return ENV.confirmAns !== false; } function alert(msg){ ENV.log.push("alert:" + msg); } function gwToast(msg){ ENV.log.push("toast:" + msg); }',
+    'function sbAfter(f){ f(); } function confirm(msg){ ENV.log.push("confirm:" + msg); return ENV.confirmAns !== false; } function alert(msg){ ENV.log.push("alert:" + msg); } function gwToast(msg){ ENV.log.push("toast:" + msg); }',
     'function loadAsb(){ ENV.log.push("loadAsb"); } function loadEdu(){ ENV.log.push("loadEdu"); } function loadWorkers(){ ENV.log.push("loadWorkers"); return { then: function(f){ ENV.pend.push(f); } }; } function sfNowOpen(){ ENV.log.push("sfNowOpen"); } function renderEdu(){ ENV.log.push("renderEdu"); }',   // v445 검토: 명부 읽기 끝 콜백은 모아 두기만(시험이 도착 시점을 고름 — ⑲·㉑)
     'function renderCalendar(){ ENV.log.push("renderCalendar"); } function scheduleAsbSave(){ asbPending = true; ENV.log.push("asbSave"); } function openSiteWorkers(id){ ENV.log.push("sw:" + id); }',
     'function afterSave(){ for (var i = 0; i < arguments.length; i++){ if (typeof arguments[i] === "function") arguments[i](); } }',
@@ -10253,7 +10253,7 @@ try {
     'function canDo(mod){ return permOf(mod) === "do"; } function canSee(mod){ return permOf(mod) !== "hide"; }',
     'function findMember(id){ for (var i = 0; i < members.length; i++){ if (members[i].id === id) return members[i]; } return null; }',
     'function memberName(id){ if (!id) return ""; var m = findMember(id); return m ? m.name : ""; } function dispName(n){ return n || ""; }',
-    'function alert(m){ ENV.log.push("alert:" + m); } function confirm(m){ ENV.log.push("confirm"); return true; } function gwToast(m){ ENV.log.push("toast:" + m); }',
+    'function alert(m){ ENV.log.push("alert:" + m); } function confirm(m){ ENV.log.push("confirm"); return true; } function gwToast(m){ ENV.log.push("toast:" + m); } function sbAfter(f){ f(); }',   // C331 판 B-2: 미루기는 C331 판 B-2 블록
     'function loadEdu(){ ENV.log.push("loadEdu"); } function loadAsb(){ ENV.log.push("loadAsb"); } function renderCalendar(){ ENV.log.push("renderCalendar"); } function renderSites(){ ENV.log.push("renderSites"); }',
     'function scheduleEduSave(){ eduPending = true; ENV.log.push("eduSave"); } function afterSave(){ for (var i = 0; i < arguments.length; i++){ if (typeof arguments[i] === "function") arguments[i](); } }',
     'function gwCall(fn, b){ ENV.log.push("gwCall:" + b.action); return { then: function(){ return { catch: function(){} }; } }; }'].join('\n');
@@ -19233,7 +19233,7 @@ try {
       const names = FNH40.concat(NEWH40.filter((n) => hasH40(H, n)));
       const newVars = ['CS_APPR_RETRY_MS', 'CS_APPR_HEAL_MAX', 'CS_APPR_GUARD_MS', 'csApprHealNext'].filter((v) => new RegExp('\\n  var ' + v + ' ?=').test(H)).map((v) => varH40(H, v)).join('\n');
       src = ['var window = {}; var _colBase = {}, _col409 = {}, _col409t = {}, _COL409_MS = 30000, _colRead403 = {};',
-        'function _rawFetch(){ throw new Error("raw"); } function onSessionInvalid(){} function gwToast(m){ ENV.toasts.push(String(m)); } function imColOn(){ return false; }',
+        'function _rawFetch(){ throw new Error("raw"); } function onSessionInvalid(){} function gwToast(m){ ENV.toasts.push(String(m)); } function imColOn(){ return false; } function sbAfter(f){ f(); }',   // C331 판 B-2: 기성 등록 글을 저장 200 뒤로 미루는 것은 C331 판 B-2 블록 — 여기는 바로
         ['CON_APPR_REJECT_MSG', 'CON_APPR_REVOKED_MSG', 'CON_SAVE_FAIL_MSG', 'CON_DUP_ID_MSG', 'CON_APPR_OLD_MSG', 'csApprSyncAt', 'csValEdits', 'csSaveDoneSeq', 'conBase', 'CON_W3_SKIP', 'CON_W3_LBL', 'CON_W3_CI'].map((v) => varH40(H, v)).join('\n'), newVars,
         'var contracts = [], contractSha = null, contractSaveTimer = null, contractsPending = false, CONTRACT_API = "https://api.github.com/repos/x/contents/data/contracts.json", autoGenReady = {}, apprPendingCreates = [];',
         'var apprItems = [], apprBase = 0, apprBossPresent = true, apprPmPresent = true, apprEverLoaded = false, apprLoadFailed = false, apprGradesLive = null, apprAutoOpen = false, document = { getElementById: function(){ return null; } };',
@@ -23590,6 +23590,7 @@ try {
       loadAsb: () => { ctx.log.push('loadAsb'); }, conAmtEff: () => 0, conBldgLookup: () => {}, fmtAmount: (v) => String(v),
       liveContracts: () => ctx.contracts.filter((c) => c && c.del !== 1), findProc: (id) => ctx.contracts.filter((c) => c.id === id)[0] || null,
       liveQuotes: () => ctx.quotes, qtAmt: () => 1000, confirm: () => true, alert: (m) => { ctx.alerts.push(String(m)); },
+      sbAfter: (f) => f(),   // C331 판 B-2: 성공 글을 저장 200 뒤로 미루는 것은 C331 판 B-2 블록 — 여기는 바로
       cbxRedraw: () => {}, cbxFindSame: () => null, cbxReportFix: () => [], cbxPlace: () => {},
       dgDemoData: () => ctx.DD, docDemoContract: () => '', afterSave: () => {}, conPacketKinds: () => [], setTimeout: () => 0,
     };
@@ -24387,6 +24388,7 @@ try {
       if (b.action === 'get') return Promise.resolve({ status: 200, body: { doc: { items: [], records: {}, updated_at: E.srv[b.collection] || 1 } } });
       if (b.action !== 'save') { const qa = E.next[b.action], sa = qa && qa.length ? qa.shift() : 200; return Promise.resolve({ status: sa, body: {} }); }   // 로그인·PIN·상신 = 그 동작의 다음 응답
       const q = E.next[b.collection], st = q && q.length ? q.shift() : 'ok'; E.saves.push(b.collection + ':' + st);
+      if (st === 'hold') return new Promise((r) => { (E.hold = E.hold || []).push((x) => { E.srv[b.collection] = (E.srv[b.collection] || 1) + 1; r(x ? { status: x, body: {} } : { status: 200, body: { status: 'OK', updated_at: E.srv[b.collection] } }); }); });   // C331 판 B-2: 응답을 붙잡음(늦은 200)
       if (st === 'net' || !E.online) return Promise.reject(new TypeError('Failed to fetch'));
       if (st === 'w403') return Promise.resolve({ status: 403, body: { error_code: 'NO_WRITE' } });
       if (st === 'd403') return Promise.resolve({ status: 403, body: { error_code: 'DEVICE_NOT_APPROVED' } });
@@ -24518,6 +24520,65 @@ try {
   const st331 = rst331 && css331 &&html.indexOf('"(서버 응답 "') < 0 && html.indexOf('"(연결 끊김)"') < 0 && html.split('오프라인 — 연결되면 자동 저장').length === 3 && html.indexOf('변경을 서버가 받지 않았습니다(저장 권한이나 기기 승인을 확인해 주세요)') < 0;
   T('C331 판 B-1 저장 실패 화면 글(실행 — 실제 공통 길·등록부·setOffline·띠 글·실패 글·saveDeniedToast·차량·공매·거래처·체크 저장·ck 다시 보내기·reportErr): 띠 자료 500 = 띠 "저장 대기 — 자동으로 다시 보냅니다" · 끊김 = "인터넷 연결 끊김 — 연결되면 자동으로 다시 보냅니다" · 자동 꺼짐 = "… 다음에 저장할 때 같이 보냅니다" · 8번 더 = "… 계속 안 됩니다" · 400 = 거절 글(띠 없음) · 409 셋(412) = 충돌 글(띠 없음) · 403 = 권한·기기 글 가름 · 회복 200 = 띠 꺼짐 · 알림 자료 = 자동/끊김/멈춤 한 번/거절/권한 · 자동 없는 자료 = 다음 저장 때·그 밖 400 거절 · 체크 = 띠+글·멈춤 한 번·400 거절·412 충돌만 · 정상 200 = 글·띠·기록 0 · 오류 기록 "저장 실패 <자료> <번호|끊김>"(자료 이름·번호만 · 같은 글 한 번 · 409 한 번 안 적음) · 몫 나누기(저장 실패 11가지 = 5줄 · 그 뒤 화면 오류 한 줄 들어감 · 화면 오류 10줄 한도 그대로) · 결함 사본 ' + MUTB.length,
     gotB === expB && logShape && st331 && mB.every((x) => x === 1), JSON.stringify({ same: gotB === expB, got: gotB, logShape, st331, mut: mB.filter((x) => x !== 1) }));
+
+  // ── C331 판 B-2(시안 결정 6): 응답 전 성공 글 → 그 누름의 저장 200 뒤 · 누를 때 '저장 중…' — 위 틀(실제 gwCall·gwCallWatch·대역·저장 함수·예약 타이머)과 실제 sbAfter
+  //   장면은 성공 글 자리가 하는 그대로: 저장 예약을 걸고(scheduleVehSave 등) 그 자리에서 sbAfter(성공 글) — 성공 글 = '성공 <이름>'
+  const runB2 = async (h) => {
+    const o = {}; let E; const up = () => { E = mkB(h); return E; };
+    const press = (code, name, opt) => E.ex(code + '; sbAfter(function(){ gwToast("성공 ' + name + '"); }' + (opt || '') + ')');
+    const ts = () => E.toasts.join(' | ');
+    //   한 자료: 누름 = '저장 중…'(200 전 성공 글 없음) → 200 뒤 한 번
+    up(); E.next.vehicles = ['ok']; press('vehicles[0].memo = "a"; scheduleVehSave()', 'a'); const p0 = ts(); await E.fl(); await E.tick(); o.one = [p0, ts()];
+    //   실패: 500 · 끊김 · 400 · 쓰기 거절 403 = 성공 글 없음(B-1 글만)
+    for (const [k, st] of [['f500', 500], ['fnet', 'net'], ['f400', 400], ['f403', 'w403']]) { up(); E.next.vehicles = [st]; press('vehicles[0].memo = "b"; scheduleVehSave()', k); await E.fl(); await E.tick(); o[k] = E.toasts.filter((t) => /^성공 /.test(t)).length; }
+    //   늦은 200: 앞 저장(나가 있음) → 그사이 누름 → 앞 저장 200 = 성공 글 없음 → 누름의 저장 200 = 한 번
+    up(); E.next.vehicles = ['hold']; E.ex('vehicles[0].memo = "c0"; doSaveVeh()'); await E.fl(); E.next.vehicles = ['hold']; press('vehicles[0].memo = "c1"; scheduleVehSave()', 'late'); await E.fl(); await E.tick();
+    E.hold.shift()(); await E.fl(); const l1 = E.toasts.filter((t) => t === '성공 late').length; E.hold.shift()(); await E.fl(); o.late = [l1, E.toasts.filter((t) => t === '성공 late').length];
+    //   409 → 다시 읽어 다시 보낸 저장 200 = 한 번 · 409 셋(겹침 멈춤) = 없음
+    up(); E.next.vehicles = [409, 'ok']; press('vehicles[0].memo = "d"; scheduleVehSave()', 'm'); await E.fl(); await E.tick(); o.m409 = E.toasts.filter((t) => t === '성공 m').length;
+    up(); E.next.vehicles = [409, 409, 409]; press('vehicles[0].memo = "e"; scheduleVehSave()', 's'); await E.fl(); await E.tick(); o.s412 = E.toasts.filter((t) => t === '성공 s').length;
+    //   두 자료(차량 + 지시) — 둘 다 200 = 한 번 · 하나 실패 = 없음
+    up(); E.next.vehicles = ['ok']; E.next.tasks = ['ok']; press('vehicles[0].memo = "f"; scheduleVehSave(); tasks[0].memo = "f"; scheduleTasksSave()', 'two'); const tw0 = ts(); await E.fl(); await E.tick(); o.two = [tw0, E.toasts.filter((t) => t === '성공 two').length];
+    up(); E.next.vehicles = ['ok']; E.next.tasks = [500]; press('vehicles[0].memo = "g"; scheduleVehSave(); tasks[0].memo = "g"; scheduleTasksSave()', 'half'); await E.fl(); await E.tick(); o.half = E.toasts.filter((t) => t === '성공 half').length;
+    //   묶을 저장이 없음(예약 없음) = 바로 그 글('저장 중…' 없음)
+    up(); press('1', 'now'); o.none = ts();
+    //   실패 뒤 자동 다시 보내기로 나중에 200 = 성공 글 없음(띠가 꺼짐)
+    up(); E.next.vehicles = [500]; press('vehicles[0].memo = "h"; scheduleVehSave()', 'auto'); await E.fl(); await E.tick(); await E.kick(1, 'ok', 'vehicles'); o.auto = [E.toasts.filter((t) => t === '성공 auto').length, E.band()];
+    //   예약이 나가기 전 두 번 누름 = 같은 저장에 묶여 200 뒤 두 글(같은 글이면 상자에는 하나로 보임)
+    up(); E.next.vehicles = ['ok']; press('vehicles[0].memo = "i"; scheduleVehSave()', 'x'); press('vehicles[0].memo = "j"; scheduleVehSave()', 'y'); await E.fl(); await E.tick(); o.twice = [E.saves.join(' '), E.toasts.filter((t) => /^성공 /.test(t)).join(',')];
+    //   같은 동기 실행에서 이미 나간 저장(예약 없이 바로 보냄)에 묶임
+    up(); E.next.vehicles = ['hold']; press('vehicles[0].memo = "k"; doSaveVeh()', 'turn'); await E.fl(); const tn0 = E.toasts.filter((t) => t === '성공 turn').length; E.hold.shift()(); await E.fl(); o.turn = [tn0, E.toasts.filter((t) => t === '성공 turn').length];
+    //   자리 글('저장 중…'을 그 자리에 · 실패면 지움) · 3분 넘으면 버림
+    up(); E.next.vehicles = [500]; E.SLOT = { t: '' }; E.ex('vehicles[0].memo = "l"; scheduleVehSave(); sbAfter(function(){ ENV.SLOT.t = "성공"; }, { wait: function(){ ENV.SLOT.t = "저장 중…"; }, fail: function(){ ENV.SLOT.t = ""; } })'); const sl0 = E.SLOT.t; await E.fl(); await E.tick(); o.slot = [sl0, E.SLOT.t];
+    up(); E.SLOT = { t: '' }; E.ex('vehicles[0].memo = "m"; scheduleVehSave(); sbAfter(function(){ ENV.SLOT.t = "성공"; }, { wait: function(){ ENV.SLOT.t = "저장 중…"; }, fail: function(){ ENV.SLOT.t = "버림"; } })'); E.ex('vehSaveTimer = null'); E.now += 181000; E.ex('sbAfterGc()'); o.ttl = [E.SLOT.t, E.ex('(sbAfter.q || []).length')];
+    return JSON.stringify(o);
+  };
+  const expB2 = JSON.stringify({ one: ['저장 중…', '저장 중… | 성공 a'], f500: 0, fnet: 0, f400: 0, f403: 0, late: [0, 1], m409: 1, s412: 0, two: ['저장 중…', 1], half: 0, none: '성공 now',
+    auto: [0, ''], twice: ['vehicles:ok', '성공 x,성공 y'], turn: [0, 1], slot: ['저장 중…', ''], ttl: ['버림', 0] });
+  const gotB2 = await runB2(html);
+  //   결함 사본: 글을 응답 전으로 되돌림·늦은 200 막음 걷음·409 이어 묶기 걷음·두 자료 '하나만 되어도'·같은 실행 묶기 걷음·실패에 성공 글·자동 저장도 묶음·3분 버리기 걷음
+  const MUTB2 = [['    if (!n){ fn(); return; }\n    sbAfterGc(); W.push(w);', '    fn(); return;'], ['      var e = w.c[col]; if (!e || e.k !== k) return;', '      var e = w.c[col]; if (!e) return;'],   // 차례를 안 보고 그 자료의 아무 응답(앞 저장의 늦은 200)으로
+    ['      if (st === 409 && e.re < 2){ e.re++; e.k0 = k; e.k = 0; return; }', ''], ['if (Object.keys(w.c).every(function(c){ return w.c[c].ok; }))', 'if (Object.keys(w.c).some(function(c){ return w.c[c].ok; }))'],
+    ['      if (turn[col]){ w.c[col] = { k0: turn[col] - 1, k: turn[col], re: 0 }; n++; }\n      else if', '      if'], ['      sbAfterEnd(w, false);\n    });', '      sbAfterEnd(w, true);\n    });'],
+    ['    if (!t[col]){ t[col] = k; Promise.resolve().then(function(){ if (t[col] === k) delete t[col]; }); }', '    t[col] = k;'], ['if (Date.now() - w.at > 180000) sbAfterEnd(w, false);', ''],
+    ['    if (opt.wait) opt.wait(); else gwToast("저장 중…");', ''], ['if (st === 200){ e.ok = 1;', 'if (st === 200 || st === 0){ e.ok = 1;']];
+  const mB2 = [];
+  for (const [a, b] of MUTB2) { if (html.split(a).length !== 2) { mB2.push('자리 ' + (html.split(a).length - 1) + ' ' + a.slice(0, 50)); continue; } let r; try { r = await runB2(html.replace(a, () => b)); } catch (e) { r = 'err'; } mB2.push(r === gotB2 ? '못 잡음 ' + a.slice(0, 60) : 1); }
+  //   18곳: v588의 성공 글 부름(글자째)이 그대로 sbAfter(function(){ … }) 안에 한 번씩 — 글은 안 바뀜 · 그 자리를 응답 전으로 되돌린 사본(sbAfter 걷음)은 아래 자리 검사가 떨어짐
+  const SITE2 = ['gwToast("명부에 등재했습니다 — 생년월일·연락처는 나중에");', 'gwToast("저장했습니다"); });   // C331 판 B-2: 현장 대장 저장 200 뒤', 'alert("반영 완료 — 만기 30일 전 자동 지시가 붙고, 적격심사 만료 폴백도 이 날짜를 따릅니다."',
+    'apprToastShow(msg); }, { wait: function(){ setTimeout(function(){ apprToastShow("저장 중…"); }, 0); } });', 'gwToast(wkMsg); });', 'alert("기성(미수)에 등록되었습니다 — 입금되면 기성에서 입금 처리하세요(수금확인 단계가 따로 열려 있는 계약은 자동 제안됩니다)."); });',
+    'alert("완료 요청으로 올렸습니다 — 승인권자가 승인하면 다음 단계가 생성됩니다."); });', 'alert("계약 시작 — 각 파이프라인 첫 단계 지시가 생성되었습니다."); });', 'gwToast("저장했습니다"); });   // 성공 문구는 이 한 줄뿐.',
+    'gwToast(made+"명에게 같은 기록을 넣었습니다"); });', 'gwToast("저장했습니다"); });   // C331 판 B-2: 체크 칸 기록 저장 200 뒤', 'alert("계약 생성 완료 — 지시 탭에서 첫 단계를 확인하세요."); });',
+    'paStat(puMsg); }, { wait:', 'paStat(paMsg, paW); }, { wait:', 'paStat(msg); }, { wait:', 'msg.textContent="반영 완료 — 신규 "', 'msg.textContent = n ? ("보험사 "+n+"대 반영 완료.") : "변경 사항이 없습니다."; }, { wait:',
+    'alert("변경 절차 시작 — 지시 탭에 \'변경지시\'가 생성되었습니다. 담당·기한을 지정하세요."); });'];
+  const siteOk2 = (hh) => SITE2.map((s) => { const i = hh.indexOf(s); if (i < 0 || hh.indexOf(s, i + 1) >= 0) return 0; const ln = hh.slice(hh.lastIndexOf('\n', i), hh.indexOf('\n', i)); return /sbAfter\(function\(\)\{/.test(ln) ? 1 : 0; });
+  const site2 = siteOk2(html);
+  //   자리마다 되돌린 사본: 그 줄의 sbAfter(function(){ … }) 를 바로 부름으로 — 자리 검사가 그 자리만 떨어짐
+  const siteMut2 = SITE2.map((s, idx) => { const i = html.indexOf(s); if (i < 0) return '자리 없음'; const a = html.lastIndexOf('\n', i), z = html.indexOf('\n', i), ln = html.slice(a, z); const ln2 = ln.replace('sbAfter(function(){', '(function(){'); if (ln2 === ln) return '못 바꿈'; const r = siteOk2(html.slice(0, a) + ln2 + html.slice(z)); return r[idx] === 0 && r.filter((x) => x === 0).length === 1 ? 1 : '못 잡음 ' + idx; });
+  //   '저장 중…' 글은 한 가지(시안 그대로) · 폰 폭에서 한 줄(B-1 폰 폭 규칙 — 실제 화면 C331_판B2_전수표)
+  const wait2 = (html.match(/"저장 중…"/g) || []).length >= 5 && !/"저장 중\.\.\."/.test(html);
+  T('C331 판 B-2 성공 글을 그 누름의 저장 200 뒤로(실행 — 실제 gwCall·gwCallWatch·대역·doSaveVeh·doSaveTasks·예약 타이머·sbAfter): 누름 = "저장 중…"·200 전 성공 글 0 → 200 뒤 한 번 · 500·끊김·400·쓰기 거절 = 0 · 앞 저장의 늦은 200 = 0 → 누름의 저장 200 = 1 · 409 병합 뒤 200 = 1 · 409 셋 = 0 · 두 자료 둘 다 200 = 1·하나 실패 = 0 · 예약 없음 = 바로 · 실패 뒤 자동 200 = 0 · 두 번 누름 = 저장 한 번·글 둘 · 같은 실행에서 나간 저장에 묶임 · 자리 글 실패면 지움 · 3분 버림 · 결함 사본 ' + MUTB2.length + ' · 18곳 v588 글이 sbAfter 안에 한 번씩·자리마다 되돌린 사본 18 잡힘',
+    gotB2 === expB2 && mB2.every((x) => x === 1) && site2.every((x) => x === 1) && siteMut2.every((x) => x === 1) && wait2, JSON.stringify({ same: gotB2 === expB2, got: gotB2, mut: mB2.filter((x) => x !== 1), site2, siteMut2: siteMut2.filter((x) => x !== 1), wait2 }));
 } catch (e) { console.log('  (C331 검사 생략 — ' + e.message + ')'); fails++; }
 
 // ── v541(C275 — 근거 표 승격 줄 방어 · 원장 C275): 실행 검사는 위 C275 블록·servertest C275 · 여기는 문서·판 번호 정확 검사

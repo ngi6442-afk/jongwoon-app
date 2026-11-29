@@ -4263,6 +4263,58 @@
   // C242 판 A(줄기 G 「원천」): 응답을 안 보는 단발 요청(알림 보내기·첨부 지우기·기기 승인·배경 판독 시작 등)이 실패를 삼키던 것 — 화면 글은 그대로, 오류 기록(err_log)에만 남김
   var GW_FIRE_ACT = { push_send: 1, push_unsub: 1, att_del: 1, proof_del: 1, box_fix: 1, device_approve: 1, device_revoke: 1, device_delete: 1, map_publish: 1 };
   var GW_FIRE_FN = { "gw-stmt-read-background": 1, "gw-parse-background": 1 };
+  // C331 판 B-2(시안 결정 6 「원천」): 저장 단추를 누르자마자 뜨던 성공 글을 그 누름이 만든 저장을 서버가 받은 뒤로 — 누를 때는 '저장 중…'
+  //   그 누름의 저장 = 누른 직후 저장 예약(타이머)이 걸린 자료 + 같은 동기 실행에서 이미 나간 자료 · 자료마다 gwCallWatch가 매기는 보낸 차례(rsSeq)로 '누른 뒤 처음 나간 저장'에 묶음
+  //     (앞서 나가 있던 저장의 늦은 200은 차례가 앞이라 안 셈 — C298과 같은 판단) · 200 = 그 자료 됨 · 409 = 다시 읽어 다시 보낸 저장으로 이어 묶음(두 번까지)
+  //     · 그 밖(4xx·5xx·끊김) = 성공 글 없음(실패 글·띠는 B-1 길) · 자동 다시 보내기로 나중에 들어간 저장은 묶지 않음(성공 글 없음 — 띠가 꺼짐) · 3분 지나면 버림
+  //   묶을 저장이 없으면(바뀐 것 없음) 종전처럼 바로 · 두 자료 이상이면 모두 200일 때 한 번
+  function sbAfterCols(){ return ["tasks", "vehicles", "receivables", "licenses", "checklist", "leaves", "onbid", "quotes", "promo", "workers", "family", "asbestos", "edu", "bids", "contracts"]; }
+  function sbAfterTimer(col){
+    if (col === "tasks") return typeof tasksSaveTimer !== "undefined" && !!tasksSaveTimer;
+    if (col === "vehicles") return typeof vehSaveTimer !== "undefined" && !!vehSaveTimer;
+    if (col === "receivables") return typeof recSaveTimer !== "undefined" && !!recSaveTimer;
+    if (col === "licenses") return typeof licSaveTimer !== "undefined" && !!licSaveTimer;
+    if (col === "checklist") return typeof saveTimer !== "undefined" && !!saveTimer;
+    if (col === "leaves") return typeof leavesSaveTimer !== "undefined" && !!leavesSaveTimer;
+    if (col === "onbid") return typeof onbidSaveTimer !== "undefined" && !!onbidSaveTimer;
+    if (col === "quotes") return typeof quoteSaveTimer !== "undefined" && !!quoteSaveTimer;
+    if (col === "promo") return typeof promoSaveTimer !== "undefined" && !!promoSaveTimer;
+    if (col === "workers") return typeof wkSaveTimer !== "undefined" && !!wkSaveTimer;
+    if (col === "family") return typeof famSaveTimer !== "undefined" && !!famSaveTimer;
+    if (col === "asbestos") return typeof asbSaveTimer !== "undefined" && !!asbSaveTimer;
+    if (col === "edu") return typeof eduSaveTimer !== "undefined" && !!eduSaveTimer;
+    if (col === "bids") return typeof bidsSaveTimer !== "undefined" && !!bidsSaveTimer;
+    if (col === "contracts") return typeof contractSaveTimer !== "undefined" && !!contractSaveTimer;
+    return false;
+  }
+  //   fn = 성공 글(지금 글 그대로) · opt.wait = '저장 중…'을 그 자리에(없으면 알림) · opt.fail = 성공 글 없이 끝날 때(그 자리 글 지우기 등)
+  function sbAfter(fn, opt){
+    opt = opt || {};
+    var W = sbAfter.q || (sbAfter.q = []), seq = (typeof rsSeq !== "undefined" && rsSeq) || {}, turn = sbAfter.turn || {}, w = { fn: fn, fail: opt.fail || null, at: Date.now(), c: {} }, n = 0;
+    sbAfterCols().forEach(function(col){
+      if (turn[col]){ w.c[col] = { k0: turn[col] - 1, k: turn[col], re: 0 }; n++; }
+      else if (sbAfterTimer(col)){ w.c[col] = { k0: seq[col] || 0, k: 0, re: 0 }; n++; }
+    });
+    if (!n){ fn(); return; }
+    sbAfterGc(); W.push(w);
+    if (opt.wait) opt.wait(); else gwToast("저장 중…");
+  }
+  function sbAfterEnd(w, ok){ var W = sbAfter.q || [], i = W.indexOf(w); if (i < 0) return; W.splice(i, 1); try { if (ok) w.fn(); else if (w.fail) w.fail(); } catch(e){} }
+  function sbAfterGc(){ (sbAfter.q || []).slice().forEach(function(w){ if (Date.now() - w.at > 180000) sbAfterEnd(w, false); }); }
+  //   저장이 나감(사람 저장 · 보낸 차례 k) — 같은 동기 실행 안에서 부른 sbAfter가 이 저장을 바로 묶게 적어 둠 · 아직 안 묶인 기다림은 이 저장에 묶음
+  function sbAfterSent(col, k){
+    var t = sbAfter.turn || (sbAfter.turn = {});
+    if (!t[col]){ t[col] = k; Promise.resolve().then(function(){ if (t[col] === k) delete t[col]; }); }
+    (sbAfter.q || []).forEach(function(w){ var e = w.c[col]; if (e && !e.k && k > e.k0) e.k = k; });
+  }
+  function sbAfterSeen(col, k, st){
+    (sbAfter.q || []).slice().forEach(function(w){
+      var e = w.c[col]; if (!e || e.k !== k) return;
+      if (st === 200){ e.ok = 1; if (Object.keys(w.c).every(function(c){ return w.c[c].ok; })) sbAfterEnd(w, true); return; }
+      if (st === 409 && e.re < 2){ e.re++; e.k0 = k; e.k = 0; return; }
+      sbAfterEnd(w, false);
+    });
+  }
   function gwCallWatch(fn, body, p){
     if (!p || typeof p.then !== "function") return;
     if (fn === "gw-data" && body && body.action === "save" && typeof body.collection === "string"){
@@ -4271,7 +4323,8 @@
       var fin = function(st, ec){ rsOut[col]--; delete rsFly[col][k]; if (st === 409 && rsFns(col)){ rsRe[col] = 1; rsSoon(function(){ delete rsRe[col]; }); } if (g === rsGen) rsSeen(col, st, uid, k, ec); };   // 409 바로 뒤 이 자료의 첫 읽기 = 그 저장 함수의 다시 읽기(같은 약속 줄기 안에서 나감)
       p.then(function(res){ fin((res && res.status) || 0, res && res.body && res.body.error_code); }, function(){ fin(0); });
       //   C331 판 B-1(결정 1의 전제 · 오류기록_끊김확인_1127): 사람 저장이 200이 아니거나 끊기면 관리자 오류 기록에 '저장 실패 <자료> <응답 번호|끊김>' — 409 한 번은 정상 흐름(병합 길)이라 안 적음 · 겹침 멈춤(412)은 대역이 적음(saveConflictStop)
-      if (typeof sbLog === "function") p.then(function(res){ var s = (res && res.status) || 0; if (s !== 200 && s !== 409) sbLog(col, s); if (s === 200 && sbBand.st) delete sbBand.st[col]; }, function(){ sbLog(col, 0); });   // 200 = 그 자료의 사람 저장 실패 기록 지움(띠 '다음 저장 때')
+      if (typeof sbLog === "function") p.then(function(res){ var s = (res && res.status) || 0; if (s !== 200 && s !== 409) sbLog(col, s); if (s === 200 && sbBand.st) delete sbBand.st[col]; }, function(){ sbLog(col, 0); });
+      if (typeof sbAfterSent === "function"){ sbAfterSent(col, k); p.then(function(res){ sbAfterSeen(col, k, (res && res.status) || 0); }, function(){ sbAfterSeen(col, k, 0); }); }   // C331 판 B-2: 그 누름의 저장 200 뒤 성공 글   // 200 = 그 자료의 사람 저장 실패 기록 지움(띠 '다음 저장 때')
       return;
     }
     if (fn === "gw-data" && body && body.action === "get" && rsFns(body.collection)){
@@ -8169,7 +8222,7 @@
       renderSwList();
       // 새로 만든 사람은 바로 체크해 둔다 — 넣으려고 만든 것이다
       var el=document.querySelector('#swList [data-sw="'+w.id+'"]'); if(el) el.checked=true;
-      try{ gwToast("명부에 등재했습니다 — 생년월일·연락처는 나중에"); }catch(e){}
+      try{ sbAfter(function(){ gwToast("명부에 등재했습니다 — 생년월일·연락처는 나중에"); }); }catch(e){}   // C331 판 B-2: 명부 저장 200 뒤
     });
     var sv=document.getElementById("swSave");
     if(sv) sv.addEventListener("click", function(){
@@ -8181,7 +8234,7 @@
       r.worker_ids=swPickIds(r); r.member_ids=asList(r.member_ids); r.updated=todayStr();   // v445 검토: 창 안 선택으로(그려진 상자만이 아니라 — swPickIds)
       scheduleAsbSave();
       document.getElementById("swBackdrop").classList.remove("show"); swSiteId=null;
-      gwToast("저장했습니다");
+      sbAfter(function(){ gwToast("저장했습니다"); });   // C331 판 B-2: 현장 대장 저장 200 뒤
       afterSave(renderSites, renderCalendar);
     });
   })();
@@ -8293,7 +8346,7 @@
         else licenses.push({ id:id, name:newName, org:isCon?"종운건설":"종운환경", issued:r.issued||"", license_no:"",
           expiry:r.valid_until, edu_due:null, edu_cycle:"", note:"등급확인서 판독으로 등록 ["+today+"]", created:today, updated:today });
         scheduleLicSave(); renderLicenses();
-        alert("반영 완료 — 만기 30일 전 자동 지시가 붙고, 적격심사 만료 폴백도 이 날짜를 따릅니다."+(gradeChanged?"\n⚠ 등급 변경 건은 QUAL_DEF 갱신을 지시로 남기세요.":""));
+        sbAfter(function(){ alert("반영 완료 — 만기 30일 전 자동 지시가 붙고, 적격심사 만료 폴백도 이 날짜를 따릅니다."+(gradeChanged?"\n⚠ 등급 변경 건은 QUAL_DEF 갱신을 지시로 남기세요.":"")); });   // C331 판 B-2: 인허가 저장 200 뒤
       }).catch(function(e){ alert("판독 요청 실패: "+e); })
         .finally(function(){ btn.disabled=false; btn.textContent="🧠 등급확인서 판독"; });
     };
@@ -13707,7 +13760,7 @@
         if (amt) v.amount = amt;
       }
       var r = cbxFillBlanks(c, v, "서류 생성 창");
-      if (r.filled.length && typeof apprToastShow === "function"){ var msg = "계약 정보에 저장했습니다(" + r.filled.join("·") + ")"; setTimeout(function(){ apprToastShow(msg); }, 0); }   // 완료 안내창이 닫힌 뒤에 보이게
+      if (r.filled.length && typeof apprToastShow === "function"){ var msg = "계약 정보에 저장했습니다(" + r.filled.join("·") + ")"; sbAfter(function(){ apprToastShow(msg); }, { wait: function(){ setTimeout(function(){ apprToastShow("저장 중…"); }, 0); } }); }   // C331 판 B-2: 계약 저장 200 뒤(저장 중…은 종전 자리·때)   // 완료 안내창이 닫힌 뒤에 보이게
     } catch(e){}
   }
   // 생성 결과 한 곳 — 표식 → 내려받기 → 초안 저장(뒤에서) → 새로 친 값 저장. o: {edits, learned, tpl(착공계 사본용 양식), noDownload, noBack}. 돌려주는 값 = 표식이 든 Blob
@@ -14614,7 +14667,7 @@
       // 저장은 됐다. 빠진 것이 있으면 그 사실만 한 줄로 알린다(실패가 아니다 — 성공 문구 원칙 v337과 같은 결).
       var miss=wkMissing(w);
       var dupN=liveWorkers().filter(function(x){ return x.id!==w.id && String(x.name||"").replace(/\s+/g,"")===name.replace(/\s+/g,""); }).length;   // v417: 동명이인 의심 노출(자동 병합 없음)
-      try{ gwToast((miss.length ? ("저장했습니다 — "+miss.join("·")+" 미입력") : "저장했습니다") + (dupN ? " · 같은 이름 "+dupN+"명 더 있음(동명이인 확인)" : "")); }catch(e){}
+      try{ var wkMsg=(miss.length ? ("저장했습니다 — "+miss.join("·")+" 미입력") : "저장했습니다") + (dupN ? " · 같은 이름 "+dupN+"명 더 있음(동명이인 확인)" : ""); sbAfter(function(){ gwToast(wkMsg); }); }catch(e){}   // C331 판 B-2: 명부 저장 200 뒤
     });
     $("wkDelete").addEventListener("click",function(){
       if(!wkLoaded){ alert(WK_UNREAD_MSG); loadWorkers(); return; }   // v442(위 wkLoaded)
@@ -18644,7 +18697,7 @@
     if(!k.hit){ receivables.push(r); csDetKeep("receivables", r); }
     c.rec_id=r.id; scheduleContractSave();
     saveRecCache(); renderReceivables(); renderDashboard(); scheduleRecSave();
-    alert("기성(미수)에 등록되었습니다 — 입금되면 기성에서 입금 처리하세요(수금확인 단계가 따로 열려 있는 계약은 자동 제안됩니다).");
+    sbAfter(function(){ alert("기성(미수)에 등록되었습니다 — 입금되면 기성에서 입금 처리하세요(수금확인 단계가 따로 열려 있는 계약은 자동 제안됩니다)."); });   // C331 판 B-2: 계약·기성 저장 둘 다 200 뒤
   }
   function procChipHtml(t){
     if(!t.proc_id) return "";
@@ -19168,7 +19221,7 @@
     }
     if (ak && s.appr && s.appr.status === "승인"){ var tl = s.task_id ? findTask(s.task_id) : null; if (!tl || tl.status === "done"){ csApprApply(c, p, i); renderContracts(); return; } }   // v402 검토 1·11: 승인됐는데 지시가 없거나 닫힌 단계(변경계약 잠금 뒤 재개)
     var r = completeStageNow(c, csExactRe(s.name), p.key);   // v382 검토 7: 이 파이프만
-    if (r === "review") alert("완료 요청으로 올렸습니다 — 승인권자가 승인하면 다음 단계가 생성됩니다.");
+    if (r === "review") sbAfter(function(){ alert("완료 요청으로 올렸습니다 — 승인권자가 승인하면 다음 단계가 생성됩니다."); });   // C331 판 B-2: 지시(·계약) 저장 200 뒤
     else if (r === "none") alert("이 단계의 지시를 찾지 못했습니다 — 지시 탭에서 확인하세요.");
     renderContracts();
   }
@@ -19565,7 +19618,7 @@
     document.getElementById("conStartBackdrop").classList.remove("show");
     renderContracts();
     switchTab("tasks");
-    alert("계약 시작 — 각 파이프라인 첫 단계 지시가 생성되었습니다.");
+    sbAfter(function(){ alert("계약 시작 — 각 파이프라인 첫 단계 지시가 생성되었습니다."); });   // C331 판 B-2: 계약·지시 저장 다 200 뒤
   }
 
   // ---- 서류 출력(입력 폼 → 템플릿 자동생성 → 인쇄/PDF) · 실제 양식 확정 시 아래 템플릿만 교체 ----
@@ -21519,7 +21572,7 @@
     r.updated=todayStr();
     scheduleAsbSave();
     closeAsb();                       // v336: 닫기·토스트가 렌더보다 먼저 — 저장은 이미 끝난 일이다
-    gwToast("저장했습니다");           // 성공 문구는 이 한 줄뿐. 실패 문구는 화면에 띄우지 않는다(PM 9/10)
+    sbAfter(function(){ gwToast("저장했습니다"); });   // 성공 문구는 이 한 줄뿐. 실패 문구는 화면에 띄우지 않는다(PM 9/10) · C331 판 B-2: 현장 대장 저장 200 뒤(실패 글은 B-1 저장 길)
     afterSave(renderSites, renderCalendar, isNew ? function(){ siteSheetShowNew(r.id); } : null);   // v445: PC 표에서 기억된 칩·거르기·접힌 묶음에 새 현장이 가리면 그 줄을 연다(보이면 그대로 · 폰 옛 목록은 아무것도 안 함)
   }
   function deleteAsb(){
@@ -22521,7 +22574,7 @@
       Object.keys(eduSel).forEach(function(k){ delete eduSel[k]; });
       scheduleEduSave();
       closeEdu();
-      gwToast(made+"명에게 같은 기록을 넣었습니다");
+      sbAfter(function(){ gwToast(made+"명에게 같은 기록을 넣었습니다"); });   // C331 판 B-2: 체크 칸 기록 저장 200 뒤
       afterSave(renderEdu, renderCalendar, renderSites);
       return;
     }
@@ -22542,7 +22595,7 @@
     eduRenext(r.ptype, r.pid, r.kind, r.id); if(was && (was.ptype!==r.ptype || String(was.pid)!==String(r.pid) || was.kind!==r.kind)) eduRenext(was.ptype, was.pid, was.kind, r.id);   // v447 검토 2
     scheduleEduSave();
     closeEdu();                       // v336: 석면과 같은 순서 — 닫기·토스트 먼저, 렌더는 다음 프레임
-    gwToast("저장했습니다");
+    sbAfter(function(){ gwToast("저장했습니다"); });   // C331 판 B-2: 체크 칸 기록 저장 200 뒤
     afterSave(renderEdu, renderCalendar, renderSites);
   }
   function deleteEdu(){
@@ -23600,7 +23653,7 @@
     if(!nc){ alert("계약 생성 실패 — 유형 템플릿 누락. 관리자에게 문의."); return; }
     q.con_id=nc.id; q.updated=todayStr(); renderQuotes(); scheduleQuoteSave();
     renderContracts(); switchTab("tasks");
-    alert("계약 생성 완료 — 지시 탭에서 첫 단계를 확인하세요.");
+    sbAfter(function(){ alert("계약 생성 완료 — 지시 탭에서 첫 단계를 확인하세요."); });   // C331 판 B-2: 계약·지시·견적 저장 다 200 뒤
   }
   document.getElementById("qtNewBtn").addEventListener("click", function(){ openQuoteEdit(null); });
   document.getElementById("qtCancel").addEventListener("click", function(){ document.getElementById("qtEditBackdrop").classList.remove("show"); qtEditId=null; });
@@ -26686,7 +26739,8 @@
     promoSetUrls(p, pu.list); promoStamp(p);
     if(p.blog_url!==first0){ galWait=p.id; mapWait=true; }
     schedulePromoSave(); renderPromo();
-    paStat("블로그 주소 "+pu.list.length+"개 저장"+(pu.list.length>1? " — 다음 학습 수집(09:05·16:05) 때 "+pu.list.length+"편을 이어 붙여 초안 하나와 비교합니다" : "")+(pu.over? " · 6번째 주소부터는 넣지 않았습니다" : "")+".");
+    var puMsg="블로그 주소 "+pu.list.length+"개 저장"+(pu.list.length>1? " — 다음 학습 수집(09:05·16:05) 때 "+pu.list.length+"편을 이어 붙여 초안 하나와 비교합니다" : "")+(pu.over? " · 6번째 주소부터는 넣지 않았습니다" : "")+".";
+    sbAfter(function(){ paStat(puMsg); }, { wait: function(){ paStat("저장 중…"); }, fail: function(){ paStat(""); } });   // C331 판 B-2: 홍보 기록 저장 200 뒤(그 자리 글 — 실패면 비우고 실패 글은 B-1 알림)
   });
   // 재시도·상태 확인 겸용 — 서버가 중복을 걸러 주므로 몇 번을 눌러도 카드·PR이 두 번 생기지 않는다.
   document.getElementById("promoGalleryBtn").addEventListener("click",function(){
@@ -26940,12 +26994,13 @@
     r.applied=true;
     promoStamp(p); schedulePromoSave();
     paRenderBtns(); renderPromo();
-    paStat("사진 기반 초안으로 바꿔 저장했습니다"+(r.used_tokens? " (토큰 "+r.used_tokens+")":"")
+    var paW = !!(r.warn&&r.warn.length), paMsg = "사진 기반 초안으로 바꿔 저장했습니다"+(r.used_tokens? " (토큰 "+r.used_tokens+")":"")
       +" · 태그 "+((r.tags&&r.tags.length)||0)+"개"
       +(r.tt? " · 제목 원형 "+paTitleTypeLabel(r.tt) : "")
       +((r.warn&&r.warn.length)? " · 점검: "+r.warn.join(" / ") : "")
       +(paTitleWarnOnly(r.warn)? " · 제목 경고만이면 재생성 대신 제목 칸만 고쳐 저장하면 됩니다(첫 두 어절 바꾸기 / 겹친 낱말 하나 바꾸기 / 쉼표·대시 자리 바꾸기)" : "")
-      +" — [되돌리기]로 이전 초안을 복구할 수 있습니다.", !!(r.warn&&r.warn.length));
+      +" — [되돌리기]로 이전 초안을 복구할 수 있습니다.";
+    sbAfter(function(){ paStat(paMsg, paW); }, { wait: function(){ paStat("저장 중…"); }, fail: function(){ paStat(""); } });   // C331 판 B-2: 홍보 기록 저장 200 뒤
   }
   // 자동 생성 결과를 기록에 바로 싣는다 — 변형 생성기 초안은 pre_ai로 보존(검수 화면 [되돌리기]가 사용).
   function paApplyToRecord(promoId){
@@ -26985,7 +27040,7 @@
     p.title=t; p.body=b;
     promoStamp(p); schedulePromoSave();
     paRenderBtns(); renderPromo();
-    paStat(msg);
+    sbAfter(function(){ paStat(msg); }, { wait: function(){ paStat("저장 중…"); }, fail: function(){ paStat(""); } });   // C331 판 B-2: 홍보 기록 저장 200 뒤
   });
 
   // ---- 낙찰하한가 계산기 ----
@@ -29661,7 +29716,7 @@
     pendingImport=null; bd.classList.remove("show");
     saveRecCache(); renderReceivables(); renderDashboard(); scheduleRecSave();
     var msg=document.getElementById("recImpMsg");
-    if(msg){ msg.style.color=res.dup?"#b0332a":"#27ae60"; msg.textContent="반영 완료 — 신규 "+res.add+" · 갱신 "+res.upd+" · 취소 "+res.cancel+(res.merge?" · 합침 "+res.merge:"")+(res.dup?" · 중복 의심 "+res.dup+"건(상단 확인 후 삭제)":""); }
+    if(msg) sbAfter(function(){ msg.style.color=res.dup?"#b0332a":"#27ae60"; msg.textContent="반영 완료 — 신규 "+res.add+" · 갱신 "+res.upd+" · 취소 "+res.cancel+(res.merge?" · 합침 "+res.merge:"")+(res.dup?" · 중복 의심 "+res.dup+"건(상단 확인 후 삭제)":""); }, { wait: function(){ msg.style.color=""; msg.textContent="저장 중…"; }, fail: function(){ msg.textContent=""; } });   // C331 판 B-2: 기성 저장 200 뒤
   }
 
   // ---- 차량 보험사 일괄 대조 (차량보유 현황표 xlsx, 자차 시트) ----
@@ -29737,7 +29792,7 @@
     vehInsPending=null; bd.classList.remove("show");
     saveVehiclesCache(); renderVehicles(); renderDashboard(); if(n) scheduleVehSave();
     var msg=document.getElementById("vehInsMsg");
-    if(msg){ msg.style.color=n?"#27ae60":""; msg.textContent = n ? ("보험사 "+n+"대 반영 완료.") : "변경 사항이 없습니다."; }
+    if(msg) sbAfter(function(){ msg.style.color=n?"#27ae60":""; msg.textContent = n ? ("보험사 "+n+"대 반영 완료.") : "변경 사항이 없습니다."; }, { wait: function(){ msg.style.color=""; msg.textContent="저장 중…"; }, fail: function(){ msg.textContent=""; } });   // C331 판 B-2: 차량 저장 200 뒤(바뀐 것 없으면 저장 예약이 없어 바로)
   }
 
   function saveRecCache(){ try{ localStorage.setItem(REC_CACHE_KEY, JSON.stringify({sha: recSha, items: receivables})); }catch(e){} }
@@ -30781,7 +30836,7 @@
     if(!confirm("'" + (l.name||"") + "' 변경 절차를 시작할까요?\n변경지시 → 접수 → 완료 지시가 순차로 생성됩니다.")) return;
     startProcess("lic_change", {lic_id:id, client:l.name, who:""});
     switchTab("tasks");
-    alert("변경 절차 시작 — 지시 탭에 '변경지시'가 생성되었습니다. 담당·기한을 지정하세요.");
+    sbAfter(function(){ alert("변경 절차 시작 — 지시 탭에 '변경지시'가 생성되었습니다. 담당·기한을 지정하세요."); });   // C331 판 B-2: 계약·지시 저장 다 200 뒤
   }
 
   function renderLicenses(){
