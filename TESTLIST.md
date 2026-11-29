@@ -2161,3 +2161,9 @@
 - [x] (AI) `servertest` 절 45 T048(잡힘 바꿈·보관 · 못 잡음·검출기 못 실림·사람 판 그대로 · 크론 1회) — ✓ AI 11/29
 - [ ] (운영 확인) 12/1 예산이 풀린 뒤 크론 회차에서 7번 글(9/16 게시) 15장 job — 바뀐 사진마다 maskbak 있음·maskmeta platedet2 · 못 잡은 사진은 판 그대로 · 사진 공개 주소 전부 200(새 그림)
 - [x] (AI) `uismoke` · `servertest` · `consheet_check` · `proctpl_check` · `settletest` · `rectest` · `promoqual_check` · `promogen_check` · `promoqlearn_check` · `promostream_check` · `promo_wrap_check` · `promo_post_check` · `paycalc_check` · `stmtread_a_check` · `stmtread_b_check` · `stmtread_c_check` · `stmtread_d_check` · `stmtmail_check` · `autorulestest` · `botdup_check` 통과 · v585 문서 검사를 이 판 이상으로 풀고 v586 문서·판 번호 정확 검사 — ✓ AI 11/29
+
+## v587 — C240 판 A-2c — 지시 수행 범위 · 숨김 직원 지시 읽기 줄이기(PM C321)
+- [x] (AI 시험 화면 대상 — C240 A-2c) 시험 서버 가짜 회원: 지시 숨김 직원 홈 '내게 온 지시'·업무 요약·캘린더·계약 단계 카드가 v582 사본과 같음 · [완료] 저장 알림 없음 · 같은 저장 되풀이 없음 · 지시 수행 직원은 남이 낸 지시에 수정·삭제 단추 없음(자기 지시엔 있음) · 관리자는 전부 있음 — ✓ AI 11/29 좁은 독립 확인(box.localhost 10774 새 판 · 10775 v582 사본 · 계정마다 다른 문맥)
+- [ ] (AI 운영 확인 — C240 A-2c) 배포 뒤 1주 운영 감사의 '지시 보호' 줄 수(A-2b 확인과 함께) · 숨김 직원 화면 문제 제보 없음
+- [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 C240A2c_게이트_v587_1129.txt
+- [x] (AI) `servertest` C240 A-2c(숨김 직원 읽기 = taskVisible 판정 + 연결 지시 · 껍데기 칸 셋 · 계약 수행 직원 계약 단계 통째 · 수행 직원·관리자 통째 · 받은 목록(껍데기 포함) 저장 = 남의 지시 글자째 원본 · 관리자 껍데기 저장 = 원본 + task_kept · 관리자 보통 저장 종전 · 수행 직원 남의 지시 고침·지움·뺌 = 원본 · 자기 지시 고침 받음 · 앱 canEditTask) · 89 v464·A-2b 씨앗 기대값(C321 결정 반영) · `uismoke` v587 직급 표·문서·판 번호
