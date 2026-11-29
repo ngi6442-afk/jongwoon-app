@@ -8252,7 +8252,7 @@ try {
     B043({ id: 'b13', title: '파 지운 공고', due: '2026-11-15', del: 1 }),
     B043({ id: 'b14', title: '하 지난 유찰', org: '하가시', status: '유찰', due: '2026-11-02', url: 'https://g2b.example/b14', ext: { mmis: '1', decide: '적격심사' } })];   // 마감 지난 유찰(전체 밖)의 불일치 — 방법 불일치 칩은 전체 범위라 안 듦
   const AWARDS43 = { orgs: { '시험시청': { n: 5, med: 87.9, q1: 86.1, q3: 89.2 } }, lwlt: { '용역·2억미만': { n: 4, mode: '88' } } };
-  const REAL43 = ['esc', 'isDate', 'vehDday', 'ddayInfo', 'fmtAmount', 'mTime', 'mergeDel', 'bidSt', 'bidHasDeepLink', 'bidNoOf', 'findBid', 'liveBids', 'bidExpired', 'bidNewCount', 'loadBids', 'scheduleBidsSave', 'mergeBidsLocal', 'doSaveBids',
+  const REAL43 = ['qualFirstPosted', 'esc', 'isDate', 'vehDday', 'ddayInfo', 'fmtAmount', 'mTime', 'mergeDel', 'bidSt', 'bidHasDeepLink', 'bidNoOf', 'findBid', 'liveBids', 'bidExpired', 'bidNewCount', 'loadBids', 'scheduleBidsSave', 'mergeBidsLocal', 'doSaveBids',
     'methodKindOf', 'bidMethodEff', 'bidDecideState', 'bidLwltState', 'bidFloorRange', 'bcBand', 'lwltRefMode', 'orgStatChip', 'undoBidStatus', 'setBidStatus', 'conAmtFromBid', 'renderBidsLegacy', 'bidLegSoon', 'bidsDrawAfterLoad', 'bidLegNewNote', 'bidToContract', 'openBidAdd', 'saveBidAdd'];
   const VARS43 = ['  var bids = [];', '  var bidsSha = null, bidsSaveTimer', '  var bidExpanded = {};', '  var bidsHealth = null;', '  var bidsAwards = null;', '  var BID_STATUSES = ', '  var BID_NEXT = ', '  var BID_NO_DEEPLINK = ',
     '  var BID_LEG_PAGE = 150, bidShow', '  var BID_LEG_FAR_MSG = ', '  var bidsLoadErr = null;', '  var bidsLoaded = false, bidsSaveHeld = false;', '  var bidsLoading = ', '  var BID_UNREAD_MSG = ', '  var DECIDE_TO_METHOD=', '  var BID_PREV=', '  var BID_LABEL='].map((h) => line43(html, h));
@@ -8274,6 +8274,7 @@ try {
     'function switchTab(n){ ENV.log.push("switch:" + n); currentTab = n; }',
     'function openConStart(){ ENV.log.push("conStart"); } function suggestConElems(){ return {}; } function renderConScen(){}',
     'function openBidCalc(pre){ ENV.log.push("calc:" + JSON.stringify(pre)); }',
+    (html.indexOf('var QUAL_YE393_FROM=') >= 0 ? html.slice(html.indexOf('var QUAL_YE393_FROM='), html.indexOf(';', html.indexOf('var QUAL_YE393_FROM=')) + 1) : ''),   // C322: [계산기] 인자의 최초 입찰공고일(qualFirstPosted)
     'function liveContracts(){ return contracts.filter(function(c){ return c && c.del !== 1; }); }',
     'var navigator = { clipboard: { writeText: function(t){ ENV.log.push("copy:" + t); return Promise.resolve(); } } };'].join('\n');
   const SRC43 = [PRE43].concat(VARS43, ['bids = ENV.bids; bidsAwards = ENV.awards; bidsHealth = ENV.health; bidsLoaded = ENV.loaded !== false; bidsLoadErr = ENV.loadErr || null;'], REAL43.map((n) => fn43(html, n)), [blk43, bsb43, blkOf43('// @corp-reg-start', '// @corp-reg-end'),   // P1 판1: renderBids 끝 bidCorpGateMark(잠금 꺼짐·못 읽음 = 아무것도 안 함)
@@ -8607,10 +8608,10 @@ try {
   //   375 실행 = 옛 카드 8장(data-bid-exp)·표 글 0·옛 상태 칩 줄 보임(전체 10 — 옛 셈 그대로)·배너 자리 숨김·안내 '노란 카드' 글·검색칸 안내 글 옛것·자리 legacy → 1366(경계 넘김) = 표·옛 칩 줄 숨김·'지역 확인' 안내 글·검색칸 안내 '공고번호·매칭어' →
   //   검색칸에 글이 있는 채 다시 375 = 옛 검색어(bidSearchTerm)를 칸 글로 맞춰 그 카드만(b1) · 표 글 0
   // C254(화면 속도 전수 11/20): 옛 본문 세 곳 — 상태 칩 누름에 bidShow 되돌림 · 카드 list.slice(0, bidShow) · 끝에 [더보기](#bidMoreBtn) 켜고 끔. 종전 해시 2a2b480c5680…
-  // C322(11/29): 옛 본문의 [🧮 이 공고로 계산] 인자에 공고일 한 칸(posted — 예규 373·393 가르기)만 더함 · 화면(글·단추·배치) 무변 · 종전 해시 73c488198e86…(v582) — 안 넘기면 폰에서 연 계산기가 모두 '공고일 없음'으로 보임
-  const LEG_SHA43 = '9d4e1634f227519a5a39c7e255b62c6e2cb9200b86650857ef9cbaf503526925';
+  // C322(11/29): 옛 본문의 [🧮 이 공고로 계산] 인자에 최초 입찰공고일 한 칸(posted: qualFirstPosted(b) — 예규 373·393 가르기)만 더함 · 화면(글·단추·배치) 무변 · 종전 해시 73c488198e86…(v582) — 안 넘기면 폰에서 연 계산기가 모두 '최초 공고일 모름'으로 보임
+  const LEG_SHA43 = '5a64e0818a79dcace45d949eae4e406892305d4d70ac55cef6f495c6773ac826';
   const KEEP43 = { setBidStatus: '436448555876bd4e',   // v464: [낙찰] 창 제목 한 줄 더함(화면 시험에서 찾은 결함 — v464 검사)
-    undoBidStatus: 'a0592bc2abc9338c', bidToContract: '7f77a881c76b9641', runBidQualGen: '8b8ee537a4b76f77', runAwardAutoCon: '3c350982dd62e7c8', setBidLayer: '2866e6652936072a', renderBidStats: '285dfecb73473e6c', openBidCalc: '8c3fb702b3407486' };   // C322(11/29): openBidCalc에 공고일 한 줄(bcQualPosted — 예규 판 가르기)
+    undoBidStatus: 'a0592bc2abc9338c', bidToContract: '7f77a881c76b9641', runBidQualGen: '8b8ee537a4b76f77', runAwardAutoCon: '3c350982dd62e7c8', setBidLayer: '2866e6652936072a', renderBidStats: '285dfecb73473e6c', openBidCalc: '0303783d8d681437' };   // C322(11/29): openBidCalc에 공고일 한 줄(bcQualPosted — 예규 판 가르기)
   const keepBad9 = Object.keys(KEEP43).filter((n) => sha43(body43(n)).slice(0, 16) !== KEEP43[n]);
   const X9 = mk43({ width: 375 }); X9.api.render(); const g9 = (id) => X9.env.host(id);
   const p9 = [(X9.host._h.match(/data-bid-exp=/g) || []).length, X9.host._h.indexOf('data-vs-row') < 0, g9('bidFilterBar').style.display, /data-bid-filter="all">전체 10<\/button>/.test(g9('bidFilterBar').innerHTML), g9('bidBanner').style.display, g9('bidGuideCard').style.display, g9('bidGuideSheet').style.display, g9('bidSearch').placeholder, X9.host.getAttribute('data-vs-mode')];
@@ -8960,6 +8961,7 @@ try {
     'function switchTab(n){ ENV.log.push("switch:" + n); currentTab = n; }',
     'function openConStart(){ ENV.log.push("conStart"); } function suggestConElems(){ return {}; } function renderConScen(){}',
     'function openBidCalc(pre){ ENV.log.push("calc:" + JSON.stringify(pre)); }',
+    (html.indexOf('var QUAL_YE393_FROM=') >= 0 ? html.slice(html.indexOf('var QUAL_YE393_FROM='), html.indexOf(';', html.indexOf('var QUAL_YE393_FROM=')) + 1) : ''),   // C322: [계산기] 인자의 최초 입찰공고일(qualFirstPosted)
     'function liveContracts(){ return contracts.filter(function(c){ return c && c.del !== 1; }); }',
     'var navigator = { clipboard: { writeText: function(t){ ENV.log.push("copy:" + t); return Promise.resolve(); } } };'].join('\n');
   const SRC44 = [PRE44].concat(VARS44, ['bids = ENV.bids; bidsAwards = null; bidsHealth = null; bidsLoaded = true; bidsLoadErr = null; onbids = ENV.obs; onbidSha = ENV.sha;'], REAL44.map((n) => fn44(html, n)), [blk44, bsb44, osb44, blkOf44('// @corp-reg-start', '// @corp-reg-end'),   // P1 판1(위 v443과 같음)
@@ -25930,14 +25932,14 @@ try {
   const mk322 = (src) => {
     const env = { dom: {}, v: null };
     const body = [
-      "var bcQualKind='', bcQualMethod='', bcQualBudget=0, bcQualPosted='', xgCtx=null;",
-      "function todayStr(){ return '2026-11-29'; } function esc(s){ return String(s); } function liveLic(){ return []; }",
+      "var bcQualKind='', bcQualMethod='', bcQualBudget=0, bcQualPosted='', xgCtx=null, __bids=[];",
+      "function todayStr(){ return '2026-11-29'; } function esc(s){ return String(s); } function liveLic(){ return []; } function liveBids(){ return __bids; }",
       'function bcMethodKind(){ return methodKindOf(bcQualMethod); }',
       'function qualCollect(){ return __env.v; }',
       'var document={ getElementById:function(id){ return __env.dom[id]||null; } };',
       ...['QUAL_CFG', 'QUAL_LG7', 'QUAL_LG6', 'QUAL_LG5', 'QUAL_DEF', 'QUAL_YE393_FROM'].map((n) => var322(src, n)),
-      ...['qualYeGyu', 'qualSmallFull', 'qualScores', 'qualYeSplit', 'qualYeNote', 'qualNum', 'qualSign', 'qualSafeAt', 'methodKindOf', 'bcQualFloor', 'bcQualLine', 'qualRefresh', 'isDate'].map((n) => fn322(src, n)),
-      'return { ye:qualYeGyu, scores:qualScores, split:qualYeSplit,',
+      ...['qualYeGyu', 'qualFirstPosted', 'qualSmallFull', 'qualScores', 'qualYeSplit', 'qualYeNote', 'qualNum', 'qualSign', 'qualSafeAt', 'methodKindOf', 'bcQualFloor', 'bcQualLine', 'qualRefresh', 'isDate'].map((n) => fn322(src, n)),
+      'return { ye:qualYeGyu, scores:qualScores, split:qualYeSplit, first:function(bs,b){ __bids=bs; return qualFirstPosted(b); },',
       ' floor:function(k,b,p){ bcQualKind=k; bcQualMethod="적격심사제"; bcQualBudget=b; bcQualPosted=p; return bcQualFloor(); },',
       ' line:function(k,b,p){ bcQualKind=k; bcQualMethod="적격심사제"; bcQualBudget=b; bcQualPosted=p; return bcQualLine("").replace(/<[^>]+>/g,""); },',
       " refresh:function(v){ __env.v=v; __env.dom={ xqScore:{innerHTML:''} }; qualRefresh(); return __env.dom.xqScore.innerHTML.replace(/<[^>]+>/g,''); } };"].join('\n');
@@ -25947,6 +25949,11 @@ try {
     const o = mk322(src), r = {};
     // ① 판 가르기 — 입찰공고일 11-02 이후 393 · 그 전 373 · 없음/꼴 아님 0
     r.ye = [o.ye('2026-11-01'), o.ye('2026-11-02'), o.ye('2026-11-02 10:00'), o.ye(''), o.ye('2026.11.02'), o.ye(null), o.ye('2027-01-05')].join() === '373,393,393,0,0,0,393';
+    // ①-2 변경 공고(공고번호-차수 000 아님)는 최초 입찰공고일로(부칙 '최초 입찰공고분' — 입찰 세션 독립 확인 ①): 000 차수 있으면 그 날 · 없어도 아는 차수에 11-02 전이 있으면 그 날 · 그 밖은 '' · 공고번호에 차수 꼬리 없는 출처는 그 줄 posted
+    const BQ = [{ no: 'R26BK00000001-000', posted: '2026-10-28' }, { no: 'R26BK00000001-001', posted: '2026-11-05' }, { no: 'R26BK00000002-001', posted: '2026-10-30' }, { no: 'R26BK00000002-002', posted: '2026-11-04' },
+      { no: 'R26BK00000003-001', posted: '2026-11-03' }, { no: 'R26BK00000004-000', posted: '2026-11-06' }, { no: 'S0000001', posted: '2026-11-07' }, { no: 'R26BK00000005-001', posted: '' },
+      { no: 'R26BK00000006-000', posted: '2026-11-03' }, { no: 'R26BK00000006-001', posted: '2026-11-05' }];
+    r.first = [o.first(BQ, BQ[1]), o.first(BQ, BQ[3]), o.first(BQ, BQ[4]), o.first(BQ, BQ[5]), o.first(BQ, BQ[6]), o.first(BQ, BQ[7]), o.first(BQ, null), o.first(BQ, BQ[9])].join('|') === '2026-10-28|2026-10-30||2026-11-06|2026-11-07|||2026-11-03';
     // ② 별표7 시공경험: 실적 30%(→ 2×4/5 = 1.6) · 신용 BB° · 관할 — 393호이고 추정가격 8천만 미만일 때만 4점
     const base = { basis: 'lg7', tier: 'mid', perf: 30, credit: 't2', safety: 'none_new', local: true, pledge: false, tax: false, bid: 0, pre: 0, a: 0 };
     const sp = (ye, bud, perf) => o.scores(Object.assign({}, base, { ye, bud, perf: perf == null ? 30 : perf })).perf;
@@ -25967,7 +25974,7 @@ try {
       if (/예규|공고일|11\/2/.test(L[0])) txtBad.push(b + ' 373호 글에 판 표시');
       if (L[1].indexOf('지자체 별표' + tbl + '·예규 제393호') < 0) txtBad.push(b + ' 393호 이름');
       if (tbl === 5 ? L[1].indexOf('예규 제393호 사고사망만인율 가점(특별신인도 최대 +1.0)은 계산에 안 들어감') < 0 : L[1].indexOf('이 별표' + tbl + '에도 붙는지 확인 필요 — 공고 첨부 세부기준') < 0) txtBad.push(b + ' 393호 안내');
-      if (L[2].indexOf('지자체 별표' + tbl + '·공고일 없음(예규 제373·393호 같은 값)') < 0 || L[2].indexOf('11/2 이후 공고라면') < 0) txtBad.push(b + ' 공고일 없음 글');
+      if (L[2].indexOf('지자체 별표' + tbl + '·최초 공고일 모름(예규 제373·393호 같은 값)') < 0 || L[2].indexOf('11/2 이후 최초 공고라면') < 0) txtBad.push(b + ' 공고일 없음 글');
       if (L[0].replace(/[\d.]+/g, '#') !== L[1].replace(/·예규 제393호/, '').replace(/ · 예규 제393호[^.]*?(?=\s*$|<)/, '').replace(/ ·[^·]*?(계산에 안 들어감|세부기준)$/, '').replace(/[\d.]+/g, '#')) txtBad.push(b + ' 373·393 글 뼈대 다름');
     }));
     r.card = !numBad.length && !txtBad.length; r.cardInfo = numBad.concat(txtBad).slice(0, 6).join(' · ');
@@ -25975,20 +25982,25 @@ try {
     // ⑤ 자기평점 창 글
     const t393 = o.refresh(Object.assign({}, base, { ye: 393, bud: 60000000 })), t0 = o.refresh(Object.assign({}, base, { ye: 0, bud: 60000000 })), t373 = o.refresh(Object.assign({}, base, { ye: 373, bud: 60000000 }));
     r.modal = /시공경험 4 /.test(t393) && /8천만원 미만이라 시공경험 만점\(별표7 1-가 ※\)/.test(t393) && /별표7에도 붙는지 확인 필요/.test(t393)
-      && /공고일 없음 — 예규 판을 정하지 않았습니다: 위 점수는 제373호로 센 값\(시공경험 1\.6 · 계 [\d.]+\), 제393호\(2026-11-02 이후 공고\)로 세면 추정가격 8천만원 미만이라 시공경험 만점 4 · 계 [\d.]+/.test(t0)
+      && /최초 입찰공고일 모름 — 예규 판을 정하지 않았습니다: 위 점수는 제373호로 센 값\(시공경험 1\.6 · 계 [\d.]+\), 제393호\(2026-11-02 이후 최초 공고\)로 세면 추정가격 8천만원 미만이라 시공경험 만점 4 · 계 [\d.]+/.test(t0)
       && !/예규|공고일/.test(t373) && /시공경험 1\.6 /.test(t373);
+    // ⑤-2 이어진 낙찰 공고 없음(입찰 세션 독립 확인 ②): 별표7이면 8천만 미만·11/2 이후 최초 공고 만점 안내 한 줄 · 교육청 기준은 안내 없음
+    const tNo = o.refresh(Object.assign({}, base, { ye: 0, bud: 0, nobid: true })), tNoG = o.refresh(Object.assign({}, base, { basis: 'gbe', perf: 500, ye: 0, bud: 0, nobid: true }));
+    r.nobid = /이어진 낙찰 공고 없음 — 2026-11-02 이후 최초 공고이고 추정가격 8천만원 미만이면 시공경험 만점\(예규 제393호 별표7 1-가 ※\)/.test(tNo) && /시공경험 1\.6 /.test(tNo) && !/이어진 낙찰 공고/.test(tNoG)
+      && src.indexOf('if(qv.basis==="lg7"&&qv.nobid) qm.push(') > 0;
     // ⑥ 화면 이음 — 두 [계산기] 길이 공고일을 넘김 · 패킷은 판이 갈리면 시공경험·소계·계 공란
-    r.wire = (src.split('budget: b.budget||0, posted: b.posted||""})').length - 1) === 2 && src.indexOf('bcQualPosted=pre.posted||"";') > 0
+    r.wire = (src.split('budget: b.budget||0, posted: qualFirstPosted(b)})').length - 1) === 2 && src.indexOf('bcQualPosted=pre.posted||"";') > 0
+      && src.indexOf('ye:b?qualYeGyu(qualFirstPosted(b)):0, has:!!b') > 0
       && src.indexOf('"점수계":qsp?"":qualNum(qs.total), "점수소계":qsp?"":qualNum(qs.sub), "점수실적":qsp?"":qualNum(qs.perf),') > 0;
     return r;
   };
   const R322 = run322(html), ok322 = (r) => Object.keys(r).filter((k) => !/Info$/.test(k)).every((k) => r[k] === true);
   T('C322 ① 예규 판 = 입찰공고일(11-02 이후 393 · 그 전 373 · 없음/꼴 아님 = 판 미정) · ② 별표7 8천만원 미만 시공경험 만점은 393호·추정가격 앎·별표7만(79,999,999 4점 · 80,000,000 1.6 · 373·판 미정·추정 0은 종전) · ③ 판 미정이고 두 판이 갈릴 때만 393 값을 따로',
-    R322.ye && R322.small && R322.smallLg6 && R322.split, JSON.stringify(R322));
+    R322.ye && R322.first && R322.small && R322.smallLg6 && R322.split, JSON.stringify(R322));
   T('C322 ④ 입찰 카드 통과선 경계 7곳 × 두 회사 × 공고일 3: 숫자는 판과 무관하게 같음 · 373호 글은 판 표시 없음(종전 글) · 393호 = 별표 이름에 판 · 별표5 사고사망만인율 가점 계산 밖 · 별표6·7 확인 필요 · 공고일 없음 = 같은 값이라 적음 · 교육청 석면은 판 글 없음',
     R322.card && R322.eduQuiet, (R322.cardInfo || '') + ' / 교육청 ' + R322.eduQuiet);
   T('C322 ⑤ 자기평점 창: 393호 8천만 미만 = 시공경험 4·만점 안내 · 판 미정 = 373·393 두 값을 다 보임 · 373호 = 종전 글 · ⑥ 계산기 두 길이 공고일을 넘기고 패킷 점수는 판이 갈리면 공란',
-    R322.modal && R322.wire, JSON.stringify({ modal: R322.modal, wire: R322.wire }));
+    R322.modal && R322.nobid && R322.wire, JSON.stringify({ modal: R322.modal, nobid: R322.nobid, wire: R322.wire }));
   const MU322 = [
     ['판 경계일', 'var QUAL_YE393_FROM="2026-11-02";', 'var QUAL_YE393_FROM="2026-11-01";'],
     ['공고일 없음 = 판 미정', '?(d>=QUAL_YE393_FROM?393:373):0; }', '?(d>=QUAL_YE393_FROM?393:373):373; }'],
@@ -25998,7 +26010,11 @@ try {
     ['판 미정 두 값', 'return (s3.total!==s0.total||s3.perf!==s0.perf)?s3:null; }', 'return null; }'],
     ['373호 글 그대로', '(f.edu||f.ye===373)?"":', '(f.edu)?"":'],
     ['별표5 가점 안내', '(f.tbl===5?" 예규 제393호 사고사망만인율', '(false?" 예규 제393호 사고사망만인율'],
-    ['공고일 없음 이름', '(f.ye===0?"·공고일 없음(예규 제373·393호 같은 값)":"")', '""'],
+    ['공고일 없음 이름', '(f.ye===0?"·최초 공고일 모름(예규 제373·393호 같은 값)":"")', '""'],
+    ['변경 공고 최초 공고일', 'if(mx[2]==="000") first=p;', 'if(false) first=p;'],
+    ['앞 차수 11-02 전', 'return (minP&&minP<QUAL_YE393_FROM)?minP:"";', 'return "";'],
+    ['차수 공고 그 줄 posted 아님', 'if(!m||m[2]==="000") return String(b.posted||"");', 'return String(b.posted||"");'],
+    ['이어진 공고 없음 안내', 'if(v.nobid) return w+', 'if(false) return w+'],
     ['계산기에 공고일', 'bcQualPosted=pre.posted||"";', 'bcQualPosted="";'],
     ['패킷 공란', '"점수계":qsp?"":qualNum(qs.total)', '"점수계":qualNum(qs.total)'],
   ];

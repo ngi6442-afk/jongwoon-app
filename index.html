@@ -13577,6 +13577,21 @@
   //   별표5 1-다 3) 사고사망만인율 가점(PDF 114쪽)은 입력 칸이 없어 계산에 넣지 않음(안내 글만) · 별표6·7이 그 가점을 따르는지는 확인 필요(PDF 118·120쪽 '그 밖의 평가방법은 별표5 1-다와 같다').
   var QUAL_YE393_FROM="2026-11-02";
   function qualYeGyu(posted){ var d=String(posted||"").slice(0,10); return /^\d{4}-\d{2}-\d{2}$/.test(d)?(d>=QUAL_YE393_FROM?393:373):0; }
+  // C322 독립 확인 ①(입찰 세션 11/29): 부칙은 '최초 입찰공고분' — 수집기 posted는 그 차수의 공고일(bidNtceDt)이라, 변경 공고(공고번호-차수 000 아님)는 최초 공고일로 가른다.
+  //   같은 공고번호의 000 차수가 원장에 있으면 그 공고일 · 없어도 아는 차수 가운데 11-02 전 공고일이 있으면 최초도 그 전이라 그 날 · 그 밖은 ""(최초 공고일 모름 = 판 미정)
+  function qualFirstPosted(b){
+    if(!b) return "";
+    var m=/^(.+)-(\d{3})$/.exec(String(b.no||"")); if(!m||m[2]==="000") return String(b.posted||"");
+    var first="", minP="";
+    (typeof liveBids==="function"?liveBids():[]).forEach(function(x){
+      var mx=/^(.+)-(\d{3})$/.exec(String(x.no||"")); if(!mx||mx[1]!==m[1]) return;
+      var p=String(x.posted||"").slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(p)) return;
+      if(mx[2]==="000") first=p;
+      if(!minP||p<minP) minP=p;
+    });
+    if(first) return first;
+    return (minP&&minP<QUAL_YE393_FROM)?minP:"";
+  }
   function qualSmallFull(v){ return !!v&&v.basis==="lg7"&&v.ye===393&&+v.bud>0&&+v.bud<80000000; }   // 별표7 8천만원 미만 = 시공경험 만점(393호만)
   function qualScores(v){   // v={basis,tier,perf,credit,safety,local,pledge,tax,bid,pre,a, ye(393|373|0), bud(추정가격)}
     var LGT={lg7:QUAL_LG7, lg6:QUAL_LG6, lg5:QUAL_LG5};   // C244: 모달 기준 칸은 lg7·gbe만 — lg6·lg5는 계산기 통과선이 추정가격으로 고른다
@@ -13707,14 +13722,14 @@
     out.textContent="✓ 자동 합산: 최근 3년 석면 "+n2+"건 — 학교 "+sch.toLocaleString()+"㎡ + 기타 "+oth.toLocaleString()+"㎡×70% = "+conv.toLocaleString()+"㎡ (수정 가능)";
   }
   // C322: 자기평점 창이 기대는 공고(계약에 이어진 낙찰 공고) — 추정가격·공고일. 이어진 공고가 없으면 bud 0·ye 0(판 규칙 안 씀)
-  function qualBidCtx(){ var c=xgCtx?findProc(xgCtx.id):null, b=(c&&c.bid_id)?findBid(c.bid_id):null; return { bud:(b&&+b.budget)||0, ye:b?qualYeGyu(b.posted):0 }; }
+  function qualBidCtx(){ var c=xgCtx?findProc(xgCtx.id):null, b=(c&&c.bid_id)?findBid(c.bid_id):null; return { bud:(b&&+b.budget)||0, ye:b?qualYeGyu(qualFirstPosted(b)):0, has:!!b }; }
   function qualCollect(){
     var g=function(id){ return document.getElementById(id); };
     var num=function(id){ return parseFloat((g(id).value||"").replace(/[^0-9.]/g,""))||0; };
     var bx=qualBidCtx();
     return { basis:g("xqBasis").value, tier:g("xqTier").value, perf:num("xqPerf"), credit:g("xqCredit").value, safety:g("xqSafety").value,
       local:g("xqLocal").checked, pledge:g("xqPledge").checked, tax:g("xqTax").checked,
-      bid:num("xqBid"), pre:num("xqPre"), a:num("xqA"), ye:bx.ye, bud:bx.bud };
+      bid:num("xqBid"), pre:num("xqPre"), a:num("xqA"), ye:bx.ye, bud:bx.bud, nobid:!bx.has };
   }
   // C322: 공고일이 없어 판을 정하지 않은 건 중 두 판의 점수가 갈리는 경우(별표7 · 추정가격 8천만원 미만)면 393호로 센 결과 · 아니면 null
   function qualYeSplit(v){ if(!v||v.ye!==0||v.basis!=="lg7"||!(+v.bud>0&&+v.bud<80000000)) return null; var s3=qualScores(Object.assign({}, v, {ye:393})), s0=qualScores(v); return (s3.total!==s0.total||s3.perf!==s0.perf)?s3:null; }
@@ -13752,8 +13767,9 @@
   function qualYeNote(v, s, s393){
     if(!v||v.basis!=="lg7") return "";
     var w='<br><span style="color:#666">';
-    if(s393) return '<br><span style="color:#c0392b">⚠ 공고일 없음 — 예규 판을 정하지 않았습니다: 위 점수는 제373호로 센 값(시공경험 '+(s.perf==null?'—':qualNum(s.perf))+' · 계 '+qualNum(s.total)
-      +'), 제393호(2026-11-02 이후 공고)로 세면 추정가격 8천만원 미만이라 시공경험 만점 '+qualNum(s393.perf)+' · 계 '+qualNum(s393.total)+'. 공고문의 공고일을 확인하세요.</span>';
+    if(s393) return '<br><span style="color:#c0392b">⚠ 최초 입찰공고일 모름 — 예규 판을 정하지 않았습니다: 위 점수는 제373호로 센 값(시공경험 '+(s.perf==null?'—':qualNum(s.perf))+' · 계 '+qualNum(s.total)
+      +'), 제393호(2026-11-02 이후 최초 공고)로 세면 추정가격 8천만원 미만이라 시공경험 만점 '+qualNum(s393.perf)+' · 계 '+qualNum(s393.total)+'. 공고문의 최초 공고일을 확인하세요.</span>';
+    if(v.nobid) return w+'이어진 낙찰 공고 없음 — 2026-11-02 이후 최초 공고이고 추정가격 8천만원 미만이면 시공경험 만점(예규 제393호 별표7 1-가 ※) · 위 점수는 실적 입력대로 센 값</span>';   // C322 독립 확인 ②「덧대기」
     if(v.ye!==393) return "";
     return w+'예규 제393호 공고'+(qualSmallFull(v)?' — 추정가격 8천만원 미만이라 시공경험 만점(별표7 1-가 ※)':'')
       +' · 특별신인도 사고사망만인율(별표5 1-다 3)이 별표7에도 붙는지 확인 필요 — 공고 첨부 세부기준</span>';
@@ -15531,7 +15547,8 @@
       if(kind==="qual_packet"){   // hwpx 토큰 교체 — 점수는 세부기준 산식으로 계산(추정·거짓 기입 금지)
         var qv=qualCollect(), qs=qualScores(qv), qsp=qualYeSplit(qv);   // C322: 공고일 없음 + 두 판 갈림이면 시공경험·소계·계는 공란(수기 — 판을 정하지 않음)
         var qm=[];
-        if(qsp) qm.push("시공경험·소계·계 점수 — 공고일이 없어 예규 판을 정하지 않음(제373호 계 "+qualNum(qs.total)+" / 제393호 계 "+qualNum(qsp.total)+") · 공란으로 둠");
+        if(qv.basis==="lg7"&&qv.nobid) qm.push("시공경험 — 이어진 낙찰 공고가 없어 예규 판을 모름(2026-11-02 이후 최초 공고·추정가격 8천만원 미만이면 시공경험 만점 4점 — 맞으면 한컴에서 고쳐 쓰기)");   // C322 독립 확인 ②
+        if(qsp) qm.push("시공경험·소계·계 점수 — 최초 입찰공고일을 몰라 예규 판을 정하지 않음(제373호 계 "+qualNum(qs.total)+" / 제393호 계 "+qualNum(qsp.total)+") · 공란으로 둠");
         if(!$("xgTitle").value.trim()) qm.push("공고명");
         if(!$("xgClient").value.trim()) qm.push("수요기관");
         if(!$("xqRecv").value.trim()) qm.push("수신처(재무관)");
@@ -15561,7 +15578,7 @@
         gwCall("gw-data",{action:"tpl_get", key:"qual_packet"}).then(function(res){
           if(res.status!==200){ alert(res.status===404?"'적격심사 패킷' 양식이 미등록입니다. 계약 탭 맨 위 박스에 빈 양식(hwpx)을 넣으세요.":"양식 불러오기 실패"); return; }
           return xgHwpxGen(c, "qual_packet", res.body.data, qTokens, null, ($("xgTitle").value.trim()||c.label||"서류")+"_적격심사패킷.hwpx").then(function(){
-            alert("적격심사 패킷 생성 — 자기평점 계 "+(qsp?"공란(공고일 확인 뒤 수기 — 제373호 "+qualNum(qs.total)+" / 제393호 "+qualNum(qsp.total)+")":qualNum(qs.total)+"점")+".\n(산식은 김천서부초 실물 심사표로 검증 완료 — 그래도 한컴에서 값 확인 후 제출)");
+            alert("적격심사 패킷 생성 — 자기평점 계 "+(qsp?"공란(최초 공고일 확인 뒤 수기 — 제373호 "+qualNum(qs.total)+" / 제393호 "+qualNum(qsp.total)+")":qualNum(qs.total)+"점")+".\n(산식은 김천서부초 실물 심사표로 검증 완료 — 그래도 한컴에서 값 확인 후 제출)");
             $("xlsxGenBackdrop").classList.remove("show"); xgCtx=null;
             proofBundleOffer();   // 보관함 증빙 일괄 다운로드 제안
           });
@@ -26917,8 +26934,8 @@
     var f=bcQualFloor();
     if(f){
       var head='<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:13px;">';
-      var basis=f.edu?"교육청 2023 세부기준":"지자체 별표"+f.tbl+(f.ye===393?"·예규 제393호":(f.ye===0?"·공고일 없음(예규 제373·393호 같은 값)":""));   // C244: 실제로 고른 별표(7·6·5) · C322: 393호 공고·공고일 없음만 판 표시(373호 공고는 종전 글 그대로)
-      var yeTxt=(f.edu||f.ye===373)?"":((f.ye===0?" · 11/2 이후 공고라면":" ·")+(f.tbl===5?" 예규 제393호 사고사망만인율 가점(특별신인도 최대 +1.0)은 계산에 안 들어감":" 예규 제393호 특별신인도 사고사망만인율(별표5 1-다 3)이 별표"+f.tbl+"에도 붙는지 확인 필요 — 공고 첨부 세부기준"));
+      var basis=f.edu?"교육청 2023 세부기준":"지자체 별표"+f.tbl+(f.ye===393?"·예규 제393호":(f.ye===0?"·최초 공고일 모름(예규 제373·393호 같은 값)":""));   // C244: 실제로 고른 별표(7·6·5) · C322: 393호 공고·공고일 없음만 판 표시(373호 공고는 종전 글 그대로)
+      var yeTxt=(f.edu||f.ye===373)?"":((f.ye===0?" · 11/2 이후 최초 공고라면":" ·")+(f.tbl===5?" 예규 제393호 사고사망만인율 가점(특별신인도 최대 +1.0)은 계산에 안 들어감":" 예규 제393호 특별신인도 사고사망만인율(별표5 1-다 3)이 별표"+f.tbl+"에도 붙는지 확인 필요 — 공고 첨부 세부기준"));
       if(f.rMin==null)
         return head+'<span style="color:#c0392b">⚠ <b>현 등급·실적으로는 통과 불가</b>('+basis+') — 필요 입찰가격 평점 '
           +f.need+'점 &gt; 배점 '+f.cfg.price+'점. 수행능력 소계 '+qualNum(f.sub)+(f.safety?' · 안전성 '+qualSign(f.safety):'')+esc(yeTxt)+'</span></div>';
@@ -27089,7 +27106,7 @@
     bcQualKind=pre.kind||"";
     bcQualMethod=pre.method||"";
     bcQualBudget=pre.budget||0;
-    bcQualPosted=pre.posted||"";   // C322 예규 판 가르기(공고 posted — 없으면 판을 정하지 않음)
+    bcQualPosted=pre.posted||"";   // C322 예규 판 가르기(최초 입찰공고일 qualFirstPosted — 모르면 판을 정하지 않음)
     // 자동 채움 — v333(PM 2026-09-09 ㄱ)에서 **통계 대입 2경로를 삭제**했다.
     //   ① 하한율 = 유사공고(공사/용역·금액구간) 최빈값  ② 사정률 = 우리 수집 이력 최빈값
     //   둘 다 '다른 공고들을 모아 만든 값'이라 진화설계 v2.1 §1-1의 대입 금지 대상이다.
@@ -27507,7 +27524,7 @@
       el.addEventListener("click",function(){
         var b=findBid(el.getAttribute("data-bid-calc")); if(!b) return;
         var ext=b.ext||{};
-        openBidCalc({bss: ext.bss||b.budget||"", rng: ext.rng||"", lwlt: ext.lwlt||"", org: b.org||"", kind: (b.kind||"")+(b.title||""), a: ext.a, aamt: ext.aamt||0, src: ext.src||"", method: bidMethodEff(b).m||"", budget: b.budget||0, posted: b.posted||""});
+        openBidCalc({bss: ext.bss||b.budget||"", rng: ext.rng||"", lwlt: ext.lwlt||"", org: b.org||"", kind: (b.kind||"")+(b.title||""), a: ext.a, aamt: ext.aamt||0, src: ext.src||"", method: bidMethodEff(b).m||"", budget: b.budget||0, posted: qualFirstPosted(b)});
       });
     });
     Array.prototype.forEach.call(host.querySelectorAll("[data-bid-con]"),function(el){
@@ -27888,7 +27905,7 @@
     var b, ext, at;
     if (act === "copy"){ if (v) bidSheetCopy(v, el); return; }
     b = findBid(id); if (!b || b.del === 1) return;
-    if (act === "calc"){ ext = b.ext || {}; openBidCalc({bss: ext.bss||b.budget||"", rng: ext.rng||"", lwlt: ext.lwlt||"", org: b.org||"", kind: (b.kind||"")+(b.title||""), a: ext.a, aamt: ext.aamt||0, src: ext.src||"", method: bidMethodEff(b).m||"", budget: b.budget||0, posted: b.posted||""}); return; }   // 옛 카드 [🧮 이 공고로 계산]과 같은 인자
+    if (act === "calc"){ ext = b.ext || {}; openBidCalc({bss: ext.bss||b.budget||"", rng: ext.rng||"", lwlt: ext.lwlt||"", org: b.org||"", kind: (b.kind||"")+(b.title||""), a: ext.a, aamt: ext.aamt||0, src: ext.src||"", method: bidMethodEff(b).m||"", budget: b.budget||0, posted: qualFirstPosted(b)}); return; }   // 옛 카드 [🧮 이 공고로 계산]과 같은 인자
     if (!canDo("bid")) return;
     if (act === "st"){ if ((BID_NEXT[bidSt(b)] || []).some(function(s){ return s[0] === v; })){ at = bidSheetRowAt(id); setBidStatus(id, v); bidSheetFollow(id, at); } return; }
     if (act === "undo"){ at = bidSheetRowAt(id); undoBidStatus(id); bidSheetFollow(id, at); return; }
