@@ -54,7 +54,7 @@ function newJobId() { return 'pm_' + Date.now().toString(36) + '_' + crypto.rand
 function envReady() { return !!process.env.GW_ANTHROPIC_KEY; }
 function monthCalls(doc) { const m = (doc && doc.months && doc.months[kstMonth()]) || null; const n = Number(m && m.calls); return (Number.isFinite(n) && n > 0) ? Math.floor(n) : 0; }
 
-async function kickBackground(job, promoId, ids, force, onlyOld) {
+async function kickBackground(job, promoId, ids, force, onlyOld, plateOnly) {
   const s = issueSession({ id: '__promomask__', role: 'system' });
   if (!s.ok) return { ok: false, code: s.code || 'SERVER_CONFIG_MISSING' };
   const base = String(process.env.URL || '').replace(/\/$/, '');
@@ -62,7 +62,7 @@ async function kickBackground(job, promoId, ids, force, onlyOld) {
   try {
     const resp = await fetch(base + '/.netlify/functions/gw-promo-mask-background', {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + s.token },
-      body: JSON.stringify({ job: job, promo_id: promoId, ids: ids, force: !!force, only_old: !!onlyOld }),
+      body: JSON.stringify(Object.assign({ job: job, promo_id: promoId, ids: ids, force: !!force, only_old: !!onlyOld }, plateOnly ? { plate_only: true } : {})),   // T048: 번호판만 바꾸기(게시 완료 옛 판)일 때만 칸을 싣는다
     });
     if (!resp.ok && resp.status !== 202) return { ok: false, code: 'KICKOFF_HTTP_' + resp.status };
     return { ok: true };
@@ -115,13 +115,14 @@ async function startForCron(st, o) {
   await blobSet(st, jobKey(job), Object.assign({ status: 'queued' }, base));
   const missing = !!(o && o.missing === true);   // C259: 판 없는 사진 가리기 — 처음 감지와 같게(only_old 아님·force 아님: 판 있는 사진·사람 판은 워커가 그대로 둔다)
   const onlyOld = !missing && !!(o && Array.isArray(o.ids) && o.ids.length);
-  const k = await kickBackground(job, promoId, ids, !missing && !!(o && o.force), onlyOld);
+  const plateOnly = onlyOld && !!(o && o.plateOnly === true);   // T048
+  const k = await kickBackground(job, promoId, ids, !missing && !!(o && o.force), onlyOld, plateOnly);
   if (!k.ok) {
     await blobSet(st, jobKey(job), Object.assign({ status: 'fail', code: k.code }, base));
     try { await blobSet(st, lockKey(promoId), { ts: 0, job: '' }); } catch (e) {}
     return { ok: false, code: k.code };
   }
-  try { await appendAudit({ ts: Date.now(), by: base.by, bid: '__cron__', col: 'promo', ev: [{ op: '가리기재감지', id: promoId.slice(0, 30), t: (missing ? '판 없음 ' : (onlyOld ? '옛 판 ' : '')) + ids.length + '장 · ' + job }] }); } catch (e) {}
+  try { await appendAudit({ ts: Date.now(), by: base.by, bid: '__cron__', col: 'promo', ev: [{ op: '가리기재감지', id: promoId.slice(0, 30), t: (missing ? '판 없음 ' : (plateOnly ? '게시 글 옛 판 번호판만 ' : (onlyOld ? '옛 판 ' : ''))) + ids.length + '장 · ' + job }] }); } catch (e) {}
   return { ok: true, job: job, n: ids.length };
 }
 

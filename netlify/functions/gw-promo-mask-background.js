@@ -80,6 +80,9 @@ exports.handler = async function (event, context) {
     promoId = String(d.promo_id || '').trim();
     const force = d.force === true;
     const onlyOld = d.only_old === true;   // v364 크론 재감지: 옛 판만(새 판 건너뜀·검출기 없으면 Claude 호출 없이 skip·번호판은 옛 판 재사용)
+    // T048(11/29): 게시 완료 글 옛 판 — 새 번호판 경로(platedet2)가 번호판을 하나 이상 잡은 사진만 바꾼다. 못 잡은 사진·검출기 못 실린 사진은 그대로(저장 안 함).
+    //   바꾸기 전 지금 판을 gw_files 'maskbak:<id>'에 한 벌(이미 있으면 첫 보관본 유지) — 보관 실패면 바꾸지 않는다. 얼굴 상자는 새 검출이 0이면 옛 판 얼굴 상자를 이어 쓴다.
+    const plateOnly = onlyOld && d.plate_only === true;
     if (!RE_JOB.test(job) || !RE_REC_ID.test(promoId)) return;
     const ids = (Array.isArray(d.ids) ? d.ids : []).map(function (x) { return String(x || '').trim(); }).filter(function (x) { return RE_ATT.test(x); }).slice(0, MAX_PHOTOS);
 
@@ -115,7 +118,7 @@ exports.handler = async function (event, context) {
         if (faces === null) detFail++;
         if (faces === null && onlyOld) { item.st = 'skip:detector'; item.det = scrub(fdiag); rec.photos.push(item); continue; }   // 검출기 없이 재감지하면 옛 판을 같은 판으로 덮을 뿐 — Claude 호출 안 함
         // 검증 #7: 재감지에서 검출기가 머리를 하나도 못 찾았는데 옛 판에 얼굴 상자가 있으면 옛 판을 지우지 않는다(사람 확인 없이 가림을 줄이지 않는다) — 카드에 "얼굴 미검출"로 보인다
-        if (onlyOld && faces && !faces.length && prev && (prev.boxes || []).some(function (b) { return b && b.kind === 'face'; })) { item.st = 'skip:noface'; item.boxes = (prev.boxes || []).length; item.det = scrub(fdiag); noFace++; rec.photos.push(item); continue; }
+        if (!plateOnly && onlyOld && faces && !faces.length && prev && (prev.boxes || []).some(function (b) { return b && b.kind === 'face'; })) { item.st = 'skip:noface'; item.boxes = (prev.boxes || []).length; item.det = scrub(fdiag); noFace++; rec.photos.push(item); continue; }
         // v371(PM 9/23 "차번호 덜/안 가려짐" → "ㄱ"): 번호판도 전용 경로 — 차량 검출기(_lib/platedet, Google COCO-SSD 6판 투표) → 차량 조각 확대 → Claude 좌표 → 자기검증(full/partial/none) →
         //   실패면 차량 하단 띠. 전체 사진 1회(종전 detectBoxes)는 폴백(whole)으로만 쓰고 그 상자도 검증한다. 9/23 실측: 종전 방식은 번호판 상자 7개 전부 엉뚱한 자리(세로로 밀림).
         //   재감지(only_old)도 번호판을 새로 감지한다(옛 판 재사용 없음 — 그 판이 틀린 것이 재감지 이유). 차량 검출기가 못 실리면(MODELS_MISSING·WASM) 종전(전체 사진 1회)으로 내려가고 model에 platedet가 안 붙어 크론이 다시 잡는다.
@@ -136,6 +139,7 @@ exports.handler = async function (event, context) {
           } catch (e) {
             const code = (e && (e.code || String(e.message || 'ERR').split(/[:'\\/]/)[0])) || 'ERR';
             if (code !== 'MODELS_MISSING' && code !== 'WASM_BACKEND_FAILED') throw e;   // 비전 오류(REFUSAL·TRUNCATED·PARSE·AUTH·TIMEOUT…)는 종전처럼 fail:로 — mask 저장 안 함
+            if (plateOnly) { detFail++; item.st = 'skip:detector'; item.det = scrub(fdiag + ' · platedet fail: ' + code); rec.photos.push(item); continue; }   // T048: 새 번호판 경로가 아니면 바꾸지 않는다(종전 경로로 내려가지 않음)
             det = await M.detectBoxes(apiKey, chk.mt, chk.data);   // 차량 검출기 못 실림 → 종전 번호판 경로(platedet 표식 없음 → 크론이 다시 잡는다)
             calls += 1; if (det.usage) { usage.input += det.usage.input; usage.output += det.usage.output; }
             det = { boxes: det.boxes, model: det.model, usage: null };
@@ -143,6 +147,16 @@ exports.handler = async function (event, context) {
           }
         }
         const claude = det.boxes.filter(function (b) { return faces === null ? true : b.kind !== 'face'; });   // 검출기가 살아 있으면 Claude는 번호판만
+        if (plateOnly && !claude.some(function (b) { return b && b.kind === 'plate'; })) { item.st = 'kept:noplate'; item.boxes = (prev.boxes || []).length; item.det = scrub(fdiag + pdiag); rec.photos.push(item); continue; }   // T048: 번호판을 못 잡은 사진은 손대지 않는다
+        if (plateOnly && faces) faces = faces.concat((prev.boxes || []).filter(function (b) { return b && b.kind === 'face'; }).map(function (b) { return { kind: 'face', x: b.x, y: b.y, w: b.w, h: b.h }; }));   // T048(검토 ③): 이미 공개된 사진 — 옛 판 얼굴 상자는 늘 유지하고 새 얼굴과 합친다(가림을 줄이지 않음)
+        if (plateOnly) {
+          const bk = await blobGet(fst, 'maskbak:' + id);
+          if (!(bk.ok && bk.data)) {
+            if (!bk.ok && bk.code !== 'NOT_FOUND') throw new Error('BACKUP_READ_' + (bk.code || 'FAILED'));
+            const bw = await blobSet(fst, 'maskbak:' + id, Object.assign({}, prev, { bak_ts: Date.now(), bak_by: '__promomask__', bak_why: 'T048 번호판 재감지 전 판' }));
+            if (!bw.ok) throw new Error('BACKUP_WRITE_' + (bw.code || 'FAILED'));   // 보관 못 하면 바꾸지 않는다
+          }
+        }
         const boxes = M.cleanBoxes((faces || []).concat(claude)).map(function (b) { b.by = 'auto'; return b; });   // 클램프(머리 상자는 가장자리에서 음수가 될 수 있다)
         item.boxes = boxes.length; item.det = scrub(fdiag + pdiag);   // 검출기 오류 문구에 서버 경로가 실릴 수 있어 스크럽(길이 상한 포함)
         const out = await M.applyBoxes(raw, boxes);
@@ -162,17 +176,18 @@ exports.handler = async function (event, context) {
       try { await blobSet(st, lockKey(promoId), { ts: Date.now(), job: job }); } catch (e3) {}   // 잠금 ts 갱신(긴 작업이 TTL을 넘지 않게)
     }
     // 검증 #8: 재감지(only_old)에서 검출기가 한 장도 못 돌았으면 이 회차는 시도로 안 센다(표식 tries 되돌림) + det_down 표식(크론이 6시간 쉼) — 장애가 걷히면 다시 감지된다
-    if (onlyOld && detFail > 0 && !rec.photos.some(function (p) { return p.st === 'masked' || p.st === 'clear'; })) {
+    if (onlyOld && detFail > 0 && !rec.photos.some(function (p) { return p.st === 'masked' || p.st === 'clear' || p.st === 'kept:noplate'; })) {   // T048(검토 ④): 번호판 검출이 실제로 돈 사진(kept:noplate)이 있으면 되돌리지 않는다
       try {
         const rk = 'promomask:remask:' + promoId; const cur = await blobGet(st, rk);
         const td = (cur.ok && cur.data && typeof cur.data === 'object') ? cur.data : {};
-        await blobSet(st, rk, Object.assign({}, td, { tries: Math.max(0, (Number(td.tries) || 0) - 1), det_down: Date.now(), job: job }));
+        const tf = plateOnly ? 'ptries' : 'tries';   // T048: 번호판만 회차는 따로 센다
+        await blobSet(st, rk, Object.assign({}, td, { [tf]: Math.max(0, (Number(td[tf]) || 0) - 1), det_down: Date.now(), job: job }));
       } catch (e) {}
     }
     await bumpUsage(st, calls, usage);
     rec.calls = calls; rec.det_fail = detFail; rec.no_face = noFace;   // 검출기 실패 장수(0이 정상 — 모델 누락·번들 경로 문제를 크게 보이게) · 얼굴 미검출(옛 판 유지) 장수
     const masked = rec.photos.filter(function (p) { return p.st === 'masked'; }).length, failed = rec.photos.filter(function (p) { return /^fail:/.test(p.st); }).length;
-    try { await appendAudit({ ts: Date.now(), by: '__promomask__', bid: '__promomask__', col: 'promo', ev: [{ op: '자동가리기', id: job, t: promoId + ' · 가림 ' + masked + '장 / 실패 ' + failed + '장 / 호출 ' + calls + (detFail ? ' / 검출기 실패 ' + detFail + '장' : '') + (noFace ? ' / 얼굴 미검출(옛 판 유지) ' + noFace + '장' : '') + (timedOut ? ' · 시간 초과' : '') }] }); } catch (e) {}
+    try { await appendAudit({ ts: Date.now(), by: '__promomask__', bid: '__promomask__', col: 'promo', ev: [{ op: '자동가리기', id: job, t: promoId + ' · 가림 ' + masked + '장 / 실패 ' + failed + '장 / 호출 ' + calls + (detFail ? ' / 검출기 실패 ' + detFail + '장' : '') + (noFace ? ' / 얼굴 미검출(옛 판 유지) ' + noFace + '장' : '') + (plateOnly ? ' / 번호판만 바꾸기 — 못 잡아 그대로 ' + rec.photos.filter(function (p) { return p.st === 'kept:noplate'; }).length + '장' : '') + (timedOut ? ' · 시간 초과' : '') }] }); } catch (e) {}
     await finish(timedOut ? 'partial' : 'done', timedOut ? 'TIME_BUDGET' : '');
   } catch (e) {
     await finish('fail', 'WORKER_THREW', (e && e.message) || '');

@@ -3000,6 +3000,7 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
     // 크론 재감지: 옛 판(model에 facedet 없음)이 있는 게시 전 기록 → mask_start(force) 1건 · 게시 완료 기록은 안 봄
     kicks.length = 0;
     mem.gw_data['promomask:lock:prv364'] = { ts: 0, job: '' };
+    mem.gw_data['promomask:remask:prv364p'] = { ptries: 1 };   // T048: 게시 완료 prv364p(옛 판 A9)의 '번호판만 바꾸기' 1회는 이미 쓴 것으로 — 이 절은 게시 전 기록 재감지를 본다(번호판만은 절 45 T048)
     let rc = await cron44.handler({}); let oc = JSON.parse(rc.body);
     T('크론 ③ 재감지: 옛 판 1장(새 판 A10·사람 판 A11 제외) → prv364 mask_start(force true, ids=[A9]만) 1회 · 잠금·job queued(n 1) · 게시 완료 prv364p·형식 밖 id는 대상 아님', rc.statusCode === 200 && oc.remask && oc.remask.promo === 'prv364' && oc.remask.old === 1 && oc.remask.seen === 3 && oc.remask.ok === true && kicks.length === 1 && kicks[0].promo_id === 'prv364' && kicks[0].force === true && kicks[0].ids.length === 1 && kicks[0].ids[0] === A9 && kicks[0].only_old === true && auditMock.logs.some((l) => l.ev && l.ev[0].op === '가리기재감지') && mem.gw_data['promomask:lock:prv364'].job === kicks[0].job && mem.gw_data['promomask:job:' + kicks[0].job].status === 'queued' && mem.gw_data['promomask:job:' + kicks[0].job].n === 1 && !mem.gw_data['promomask:remask:bad:id/x'], JSON.stringify(oc.remask) + ' kicks ' + JSON.stringify(kicks));
     rc = await cron44.handler({}); oc = JSON.parse(rc.body);
@@ -3162,7 +3163,7 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
   const M1 = G('d'), M2 = 'att_' + '0123456789abcdef', M3 = 'att_' + 'fedcba9876543210';
   mem.gw_files[M1] = ORIG(M1); mem.gw_files[M2] = ORIG(M2); mem.gw_files[M3] = ORIG(M3);
   mem.gw_files['mask:' + M2] = MASK(M2, maskB, [{ kind: 'face', x: 0.1, y: 0.1, w: 0.1, h: 0.1, by: 'auto' }]); mem.gw_files['maskmeta:' + M2] = META(1);   // 새 판
-  mem.gw_files['mask:' + M3] = Object.assign(MASK(M3, maskB, [{ kind: 'face', x: 0.1, y: 0.1, w: 0.1, h: 0.1, by: 'auto' }]), { model: 'claude-sonnet-5' }); mem.gw_files['maskmeta:' + M3] = Object.assign(META(1), { model: 'claude-sonnet-5' });   // 옛 판
+  mem.gw_files['mask:' + M3] = Object.assign(MASK(M3, maskB, [{ kind: 'face', x: 0.1, y: 0.1, w: 0.1, h: 0.1, by: 'auto' }]), { model: 'claude-sonnet-5' }); mem.gw_files['maskmeta:' + M3] = Object.assign(META(1), { model: 'claude-sonnet-5', auto: false });   // 옛 판 · T048: auto false — 게시 완료 글 '번호판만 바꾸기'(자동 옛 판만) 대상에서 빼 이 절은 판 없는 사진 흐름만 본다(번호판만은 절 45 T048)
   delete mem.gw_files['mask:' + M1]; delete mem.gw_files['maskmeta:' + M1];
   const savedPromo2 = mem.gw_data['col:promo'];
   mem.gw_data['col:promo'] = { schema: 1, items: [
@@ -3196,6 +3197,7 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
     T('C259 워커(판 없음 모드): M1 masked · mask·maskmeta 생김 → pickPublic 가린 판 · 원본 그대로 보존',
       jw && jw.status === 'done' && jw.photos[0].st === 'masked' && mem.gw_files['maskmeta:' + M1] && mem.gw_files['maskmeta:' + M1].n === 1 && sh1.ok && sh1.masked === true && sh1.rec.data !== raw && mem.gw_files[M1].data === raw, JSON.stringify(jw && jw.photos) + ' ' + JSON.stringify(sh1.code || ''));
     // 판이 다 생기면 다음 회차는 기동 없음·done(v2)
+    mem.gw_files['maskmeta:' + M1].model = 'facedet+platedet2+claude-sonnet-5';   // T048: 시험 워커는 검출기가 꺼져 옛 판 꼴(claude)로 만든다 — 운영 첫 감지는 새 판이라 그 꼴로 맞춤(아니면 게시 글 '번호판만 바꾸기' 대상이 돼 이 절 흐름이 바뀜)
     unlock(); rc = await cronC.handler({}); oc = JSON.parse(rc.body);
     T('C259 크론: 판이 다 생긴 게시 완료 기록 → 기동 없음 · done 표식 v2', oc.remask && !oc.remask.promo && kicks.length === 1 && tk().done > 0 && tk().v === 2, JSON.stringify(oc.remask) + ' ' + JSON.stringify(tk()));
     // 다시 판 없는 상태로(실패 흉내) + 기록이 바뀜 → 간격 규칙
@@ -3333,6 +3335,74 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
     mem.gw_files['maskmeta:' + A12].model = 'facedet+platedet2+claude-sonnet-5'; mem.gw_data['col:promo'].items[0].updated_ts = Date.now() + 6; mem.gw_data['promomask:lock:prv371'] = { ts: 0, job: '' }; kicks.length = 0; delete mem.gw_data['promomask:remask:prv371'];
     rc = await cron45.handler({}); oc = JSON.parse(rc.body);
     T('크론 ③(v371): platedet 판은 새 판 → 대상 0·기동 없음', oc.remask && oc.remask.old === 0 && !oc.remask.promo && kicks.length === 0, JSON.stringify(oc.remask));
+    // ── T048(11/29): 게시 완료 글 옛 판 — 번호판만 바꾸기(plate_only) ──
+    const fs44src = (f) => require('fs').readFileSync(join(FN, f), 'utf8');
+    const A13 = 'att_' + '4'.repeat(16);
+    mem.gw_files[A13] = { name: 'p13.jpg', type: 'image/jpeg', kind: 'promo', data: buf45.toString('base64'), by: 'x', ts: 1 };
+    const oldRec48 = () => ({ schema: 1, src: A13, name: 'p13.jpg', type: 'image/jpeg', kind: 'promo', auto: true, human: false, boxes: [{ kind: 'face', x: 0.1, y: 0.1, w: 0.1, h: 0.1, by: 'auto' }, { kind: 'plate', x: 0.3, y: 0.9, w: 0.1, h: 0.05, by: 'auto' }], w: 600, h: 400, data: 'T0xE', model: 'facedet+claude-sonnet-5', by: '__promomask__', ts: 77 });
+    const setOld48 = () => { mem.gw_files['mask:' + A13] = oldRec48(); mem.gw_files['maskmeta:' + A13] = { schema: 1, has: true, n: 2, human: false, auto: true, w: 600, h: 400, ts: 77, model: 'facedet+claude-sonnet-5' }; delete mem.gw_files['maskbak:' + A13]; };
+    const runPO = async (job) => { await wk.handler({ httpMethod: 'POST', headers: { authorization: 'Bearer ' + itok }, body: JSON.stringify({ job: job, promo_id: 'prv371', ids: [A13], force: true, only_old: true, plate_only: true }) }, {}); return mem.gw_data['promomask:job:' + job]; };
+    // ① 번호판 잡힘 + 새 얼굴 0 → 바꿈: 옛 얼굴 상자 이어 씀 + 새 번호판 · 옛 엉뚱한 번호판 상자는 버림 · 바꾸기 전 maskbak 보관
+    setOld48(); faceMock.fail = false; faceMock.boxes = []; plateMock.fail = false; plateMock.boxes = [{ kind: 'plate', x: 0.6, y: 0.8, w: 0.1, h: 0.04, src: 'vehicle-crop', verified: true }]; plateMock.count = 0; fetchCalls = 0;
+    const j48a = await runPO('pm_t048a'); const m48a = mem.gw_files['mask:' + A13], bk48a = mem.gw_files['maskbak:' + A13];
+    T('T048 번호판만(잡힘): masked · 상자 2 = 옛 얼굴(0.1) + 새 번호판(0.6) · 옛 번호판(0.3,0.9) 버림 · model facedet+platedet2+… · maskbak = 바꾸기 전 판(ts 77·data 그대로·bak_ts) · Claude 직접 호출 0',
+      j48a.photos[0].st === 'masked' && m48a.boxes.length === 2 && m48a.boxes.some((b) => b.kind === 'face' && Math.abs(b.x - 0.1) < 1e-9) && m48a.boxes.some((b) => b.kind === 'plate' && Math.abs(b.x - 0.6) < 1e-9) && !m48a.boxes.some((b) => b.kind === 'plate' && Math.abs(b.x - 0.3) < 1e-9) && /platedet2/.test(m48a.model) && /platedet2/.test(mem.gw_files['maskmeta:' + A13].model)
+      && bk48a && bk48a.ts === 77 && bk48a.data === 'T0xE' && bk48a.model === 'facedet+claude-sonnet-5' && bk48a.bak_ts > 0 && fetchCalls === 0, JSON.stringify(j48a.photos[0]) + ' ' + JSON.stringify(m48a.boxes));
+    // ② 이미 maskbak가 있으면 첫 보관본을 덮지 않는다
+    setOld48(); mem.gw_files['maskbak:' + A13] = { first: true, ts: 1 };
+    await runPO('pm_t048b');
+    T('T048 번호판만: maskbak가 이미 있으면 첫 보관본 그대로(덮지 않음)', mem.gw_files['maskbak:' + A13].first === true && mem.gw_data['promomask:job:pm_t048b'].photos[0].st === 'masked', JSON.stringify(mem.gw_files['maskbak:' + A13]));
+    // ③ 번호판 0 → kept:noplate · 판 그대로 · maskbak 안 씀
+    setOld48(); plateMock.boxes = []; plateMock.count = 0;
+    const j48c = await runPO('pm_t048c');
+    T('T048 번호판만(못 잡음): kept:noplate · mask ts 77·상자 2 그대로 · maskbak 없음 · 감사 "못 잡아 그대로 1장"',
+      j48c.photos[0].st === 'kept:noplate' && mem.gw_files['mask:' + A13].ts === 77 && mem.gw_files['mask:' + A13].boxes.length === 2 && !mem.gw_files['maskbak:' + A13] && plateMock.count === 1 && auditMock.logs.some((l) => l.ev && l.ev[0].op === '자동가리기' && /못 잡아 그대로 1장/.test(l.ev[0].t)), JSON.stringify(j48c.photos[0]));
+    // ④ 차량 검출기 못 실림 → skip:detector(종전 전체 사진 경로로 내려가지 않음 — Claude 호출 0) · 판 그대로
+    setOld48(); plateMock.fail = true; fetchCalls = 0;
+    const j48d = await runPO('pm_t048d');
+    T('T048 번호판만(차량 검출기 못 실림): skip:detector · Claude 호출 0 · 판 그대로 · maskbak 없음', j48d.photos[0].st === 'skip:detector' && fetchCalls === 0 && j48d.calls === 0 && mem.gw_files['mask:' + A13].ts === 77 && !mem.gw_files['maskbak:' + A13], JSON.stringify(j48d.photos[0]));
+    // ⑤ 사람 판은 그대로
+    setOld48(); mem.gw_files['mask:' + A13].human = true; plateMock.fail = false; plateMock.boxes = [{ kind: 'plate', x: 0.6, y: 0.8, w: 0.1, h: 0.04, src: 'vehicle-crop', verified: true }];
+    const j48e = await runPO('pm_t048e');
+    T('T048 번호판만: 사람 판은 kept:human(바꾸지도 보관하지도 않음)', j48e.photos[0].st === 'kept:human' && mem.gw_files['mask:' + A13].ts === 77 && !mem.gw_files['maskbak:' + A13], JSON.stringify(j48e.photos[0]));
+    // ⑥ 크론: 게시 완료 글의 자동 옛 판 → plate_only 기동 1회(기록당 1회) · 게시 전 기록 옛 판 재감지는 종전대로(plate_only 칸 없음)
+    setOld48();
+    mem.gw_data['col:promo'] = { schema: 1, items: [{ id: 'prv048p', title: 't', body: 'b', status: 'posted', photos: [{ id: A13, name: 'p13.jpg' }, { id: A12, name: 'p12.jpg' }], ai: { ts: 1 }, tags: ['x'], updated_ts: Date.now() }] };
+    mem.gw_files['maskmeta:' + A12].model = 'facedet+platedet2+claude-sonnet-5';
+    kicks.length = 0; delete mem.gw_data['promomask:remask:prv048p']; delete mem.gw_data['promomask:remask']; delete mem.gw_data['promomask:lock:prv048p'];
+    rc = await cron45.handler({}); oc = JSON.parse(rc.body);
+    const pk = kicks[0] || {};
+    T('T048 크론: 게시 완료 글 자동 옛 판 1장 → plate_only 기동 1(ids [A13]만 · force·only_old·plate_only true) · 표식 ptries 1',
+      oc.remask && oc.remask.mode === 'plate_only' && oc.remask.pold === 1 && kicks.length === 1 && pk.plate_only === true && pk.only_old === true && pk.force === true && pk.ids.length === 1 && pk.ids[0] === A13 && mem.gw_data['promomask:remask:prv048p'].ptries === 1, JSON.stringify(oc.remask) + ' ' + JSON.stringify(pk));
+    mem.gw_data['promomask:lock:prv048p'] = { ts: 0, job: '' }; kicks.length = 0;
+    rc = await cron45.handler({}); oc = JSON.parse(rc.body);
+    T('T048 크론: 1회 뒤(옛 판 그대로 남아도) 다시 안 건다 · done 표식', kicks.length === 0 && mem.gw_data['promomask:remask:prv048p'].done > 0 && mem.gw_data['promomask:remask:prv048p'].ptries === 1, JSON.stringify(oc.remask));
+    // 검토 ①: 번호판만 판정 전에 쓴 done(v2·pchk 없음)이 있는 게시 글도 한 번 다시 본다
+    setOld48(); mem.gw_data['promomask:remask:prv048p'] = { done: Date.now() + 999999, v: 2, old: 0, miss: 0 }; mem.gw_data['promomask:lock:prv048p'] = { ts: 0, job: '' }; kicks.length = 0;
+    rc = await cron45.handler({}); oc = JSON.parse(rc.body);
+    T('T048 검토①: 옛 done(v2·pchk 없음) 게시 글 → 다시 보고 plate_only 기동 · 그 뒤 done에 pchk 1', kicks.length === 1 && kicks[0].plate_only === true && oc.remask.mode === 'plate_only', JSON.stringify(oc.remask));
+    mem.gw_data['promomask:lock:prv048p'] = { ts: 0, job: '' }; kicks.length = 0;
+    rc = await cron45.handler({}); oc = JSON.parse(rc.body);
+    T('T048 검토①: 판정 뒤 done 표식 pchk 1 · 다음 회차는 건너뜀(기동 0)', kicks.length === 0 && mem.gw_data['promomask:remask:prv048p'].pchk === 1, JSON.stringify(mem.gw_data['promomask:remask:prv048p']));
+    // 검토 ②: 판 없는 사진이 시도 상한(4)에 닿은 게시 글 → 옛 판 번호판만은 진행
+    const A14 = 'att_' + '5'.repeat(16);
+    mem.gw_files[A14] = { name: 'p14.jpg', type: 'image/jpeg', kind: 'promo', data: buf45.toString('base64'), by: 'x', ts: 1 }; delete mem.gw_files['mask:' + A14]; delete mem.gw_files['maskmeta:' + A14];
+    mem.gw_data['col:promo'].items[0].photos.push({ id: A14, name: 'p14.jpg' }); mem.gw_data['col:promo'].items[0].updated_ts = Date.now() - 999 * 60000;
+    mem.gw_data['promomask:remask:prv048p'] = { mtries: 4, mts: Date.now() - 999 * 60000 }; mem.gw_data['promomask:lock:prv048p'] = { ts: 0, job: '' }; kicks.length = 0;
+    rc = await cron45.handler({}); oc = JSON.parse(rc.body);
+    T('T048 검토②: 판 없는 사진 시도 상한 + 옛 판 1장 → plate_only 기동(ids [A13]만)', kicks.length === 1 && kicks[0].plate_only === true && kicks[0].ids.length === 1 && kicks[0].ids[0] === A13, JSON.stringify(oc.remask) + ' ' + JSON.stringify(kicks));
+    mem.gw_data['col:promo'].items[0].photos = mem.gw_data['col:promo'].items[0].photos.filter((p) => p.id !== A14);
+    // 검토 ③: 새 얼굴이 1개 이상이어도 옛 얼굴 상자는 유지(합침)
+    setOld48(); faceMock.fail = false; faceMock.boxes = [{ kind: 'face', x: 0.5, y: 0.2, w: 0.1, h: 0.1, score: 0.9, src: 'movenet-vote12', votes: 12 }]; plateMock.fail = false; plateMock.boxes = [{ kind: 'plate', x: 0.6, y: 0.8, w: 0.1, h: 0.04, src: 'vehicle-crop', verified: true }];
+    const j48f = await runPO('pm_t048f'); const m48f = mem.gw_files['mask:' + A13];
+    T('T048 검토③: 새 얼굴 1 + 옛 얼굴 1 + 새 번호판 = 상자 3(옛 얼굴 0.1 유지)', j48f.photos[0].st === 'masked' && m48f.boxes.length === 3 && m48f.boxes.some((b) => b.kind === 'face' && Math.abs(b.x - 0.1) < 1e-9) && m48f.boxes.some((b) => b.kind === 'face' && Math.abs(b.x - 0.5) < 1e-9), JSON.stringify(m48f.boxes));
+    faceMock.boxes = [];
+    // ⑦ 사람 판·새 판만 있는 게시 글은 대상 아님
+    mem.gw_files['maskmeta:' + A13].human = true; kicks.length = 0; delete mem.gw_data['promomask:remask:prv048p']; mem.gw_data['col:promo'].items[0].updated_ts = Date.now() + 9;
+    rc = await cron45.handler({}); oc = JSON.parse(rc.body);
+    T('T048 크론: 사람 판·새 판만 있는 게시 글은 기동 없음', kicks.length === 0 && !(oc.remask && oc.remask.mode === 'plate_only'), JSON.stringify(oc.remask));
+    T('T048 배선: 워커 plateOnly는 only_old일 때만 · kickBackground는 plateOnly일 때만 plate_only 칸 · 크론 PLATE_ONLY_MAX 1',
+      /const plateOnly = onlyOld && d\.plate_only === true;/.test(fs44src('gw-promo-mask-background.js')) && /plateOnly \? \{ plate_only: true \} : \{\}/.test(fs44src('gw-promo-mask.js')) && /const PLATE_ONLY_MAX = 1;/.test(fs44src('gw-promo-ai-cron.js')), '');
   } finally {
     global.fetch = realFetch; process.env.GW_ANTHROPIC_KEY = savedKey || ''; process.env.URL = savedUrl || '';
     faceMock.fail = true; faceMock.boxes = []; plateMock.fail = true; plateMock.boxes = [];

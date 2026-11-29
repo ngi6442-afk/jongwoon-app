@@ -43,6 +43,7 @@ async function applyDoneJobs(st, doc, now) {
 //   적대 검증(9/16) 반영: 사람 판(human)은 제외 · 옛 판 사진 id만 워커에(새 판·시간 초과 꼬리 재감지 낭비 없음) · 시도 수는 실제 기동 때만(REMASK_MAX회, 잠금·예산·기동 실패는 안 셈)
 //   · 크론은 월 상한의 70%까지만(사람 몫 보호) · 옛 판이 없거나 상한에 닿은 기록은 promomask:remask:<id>.done 표식 → 기록이 바뀌기 전엔 maskmeta를 다시 안 읽는다(10분마다 전수 읽기 방지, 30초 제한)
 const REMASK_MAX = 2, REMASK_CAP_RATIO = 0.7, REMASK_PHOTOS = 40;
+const PLATE_ONLY_MAX = 1;   // T048: 게시 완료 글 옛 판 '번호판만 바꾸기'는 기록당 1회(못 잡은 사진은 옛 판 그대로 남으므로 되풀이하지 않는다)
 const REMASK_PAUSE_MS = 6 * 3600000;   // 검출기 장애(det_down)·전역 거부(예산·설정·기동 실패) 뒤 쉬는 시간 — 검증 #6·#8·#12
 const REMASK_GLOBAL_KEY = 'promomask:remask';   // 전역 중단 표식 {until, code}
 const GLOBAL_CODES = { BUDGET_CAP: 1, ENV_MISSING: 1, NO_SITE_URL: 1, SERVER_CONFIG_MISSING: 1, KICKOFF_FAILED: 1 };
@@ -73,13 +74,13 @@ async function remaskOld(st, doc, now) {
     const tr = await blobGet(st, tk);
     const td = (tr.ok && tr.data && typeof tr.data === 'object') ? tr.data : {};
     const upd = Math.max(Number(r.updated_ts) || 0, Number(r.updated) || 0, Number(r.ts) || 0);
-    if (td.done && td.v === REMASK_DONE_V && upd <= Number(td.done)) continue;   // 이미 새 판만(또는 상한) — 기록이 바뀌면 다시 본다 · C259: 판 없는 사진 규칙 전에 쓴 done(v 없음)은 한 번 다시 본다
+    if (td.done && td.v === REMASK_DONE_V && upd <= Number(td.done) && (!posted || td.pchk === 1)) continue;   // T048(검토 ①): 게시 완료 글은 번호판만 바꾸기 판정(pchk)을 거친 done만 건너뜀 — 그 전 done은 한 번 다시 본다   // 이미 새 판만(또는 상한) — 기록이 바뀌면 다시 본다 · C259: 판 없는 사진 규칙 전에 쓴 done(v 없음)은 한 번 다시 본다
     if (td.det_down && now - Number(td.det_down) < REMASK_PAUSE_MS) continue;   // 검출기 장애 직후 — 6시간 뒤 다시(시도 수는 워커가 되돌려 둠)
     if ((Number(td.fails) || 0) >= REMASK_MAX) continue;   // 기동 실패 상한(기록별) — 기록이 바뀌어도 사람이 [자동 감지 실행]으로 푼다
     const lk = await blobGet(st, 'promomask:lock:' + r.id);
     if (lk.ok && lk.data && Number(lk.data.ts) && now - Number(lk.data.ts) < LOCK_TTL_MS) continue;   // 가리기 작업이 도는 중 — 판이 생기는 중이라 done 표식을 쓰면 안 된다(검증 #1)
     scanned++;
-    const old = [], miss = []; let seen = 0, readFail = 0;
+    const old = [], miss = [], pold = []; let seen = 0, readFail = 0;
     for (const p of r.photos.slice(0, REMASK_PHOTOS)) {
       const id = String((p && p.id) || '');
       if (!RE_ATT.test(id)) continue;   // C259: 첨부 id 꼴만(다른 꼴은 판이 생기지 않는다 — 읽지도 세지도 않는다)
@@ -89,6 +90,7 @@ async function remaskOld(st, doc, now) {
       seen++;
       if (m.data.human === true) continue;   // 사람 판은 그대로
       if (!posted && !/platedet2/.test(String(m.data.model || ''))) old.push(id);   // v372: 번호판 전용 경로 2판(platedet2)을 거치지 않은 판은 전부 옛 판(v364 facedet+claude 판·v371 platedet 1판 포함)
+      else if (posted && m.data.auto === true && !/platedet2/.test(String(m.data.model || ''))) pold.push(id);   // T048: 게시 완료 글의 자동 옛 판 — 번호판만 바꾸기 1회(아래 PLATE_ONLY_MAX)
     }
     const tries = Number(td.tries) || 0;
     const want = r.photos.slice(0, REMASK_PHOTOS).filter(function (p) { return p && RE_ATT.test(String(p.id || '')); }).length;   // C259: 첨부 id 꼴만 센다(다른 꼴이 섞인 기록이 done을 영영 못 받던 것)
@@ -106,12 +108,23 @@ async function remaskOld(st, doc, now) {
       return { promo: r.id, mode: 'missing', miss: miss.length, old: old.length, seen: seen, ok: !!s.ok, code: s.code || '', job: s.job || '', mtries: s.ok ? mtries + 1 : mtries, capped: capped, mcapped: mcapped, scanned: scanned };
     }
     if (miss.length && mtries >= MISS_MAX) mcapped++;
+    // T048(PM 11/29 '전부 추천대로'): 게시 완료 글 옛 판 → 새 번호판 경로가 번호판을 잡은 사진만 바꾼다(워커 plate_only — 못 잡은 사진·사람 판은 그대로 · 바꾸기 전 maskbak 보관). 기록당 1회.
+    const ptries = Number(td.ptries) || 0;
+    if (pold.length && ptries < PLATE_ONLY_MAX && !readFail && (!miss.length || mtries >= MISS_MAX)) {   // 검토 ②: 판 없는 사진이 먼저 · 그쪽이 시도 상한에 닿았으면 옛 판은 진행
+      const s = await MK.startForCron(st, { promoId: r.id, ids: pold, force: true, plateOnly: true, by: '자동(게시 글 옛 판 번호판만)', capRatio: REMASK_CAP_RATIO });
+      if (s.ok) await blobSet(st, tk, Object.assign({}, td, { pts: now, ptries: ptries + 1, pjob: s.job, pold: pold.length }));
+      else if (s.code !== 'ALREADY_RUNNING') {
+        if (GLOBAL_CODES[s.code] || /^KICKOFF_/.test(String(s.code))) await blobSet(st, REMASK_GLOBAL_KEY, { until: now + REMASK_PAUSE_MS, code: String(s.code), promo: r.id, ts: now });
+        else await blobSet(st, tk, Object.assign({}, td, { fails: (Number(td.fails) || 0) + 1, code: String(s.code), ts: now }));
+      }
+      return { promo: r.id, mode: 'plate_only', pold: pold.length, seen: seen, ok: !!s.ok, code: s.code || '', job: s.job || '', ptries: s.ok ? ptries + 1 : ptries, capped: capped, mcapped: mcapped, scanned: scanned };
+    }
     if (!old.length || tries >= REMASK_MAX) {
       if (old.length) capped++;
       // done 표식은 사진마다 판이 다 있을 때(또는 상한)만 — 판이 아직 없는 사진은 다음 회차에 다시 본다(검증 #1: 첫 감지 전 회차에 done을 쓰면 폴백 판이 영영 안 걸린다)
       //   C259: 판 없는 사진이 남아 있으면 그 시도 상한에 닿았을 때만 · 읽기 실패가 있던 회차는 쓰지 않는다
       const doneOk = !readFail && (miss.length ? mtries >= MISS_MAX : (seen === want || tries >= REMASK_MAX));
-      if (doneOk) await blobSet(st, tk, Object.assign({}, td, { done: now, v: REMASK_DONE_V, old: old.length, miss: miss.length }));
+      if (doneOk) await blobSet(st, tk, Object.assign({}, td, { done: now, v: REMASK_DONE_V, old: old.length, miss: miss.length }, posted ? { pchk: 1 } : {}));   // T048: 게시 글은 여기까지 왔으면 번호판만 판정을 거친 것
       continue;
     }
     const s = await MK.startForCron(st, { promoId: r.id, ids: old, force: true, by: '자동(검출기 교체 재감지)', capRatio: REMASK_CAP_RATIO });
