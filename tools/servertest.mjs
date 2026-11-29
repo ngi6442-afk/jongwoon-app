@@ -3475,6 +3475,57 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
   }
 }
 
+// 48-C308②(11/29 운영책임자 "전부 추천대로"): 입찰 저장 '바뀐 줄만'(save + patch) — 줄 단위 반영 · 받은 줄 지문이 다르면 그 줄만 409 · health·awards 보존 · 정리 규칙 같은 길 · 거절
+{
+  const keepB = mem.gw_data['col:bids'];
+  const keepV = {}; Object.keys(mem.gw_data).forEach((k) => { if (/^(ver|veridx):bids(:|$)/.test(k)) keepV[k] = mem.gw_data[k]; });
+  const fp = (x) => { const s = JSON.stringify(x); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return s.length + ':' + h.toString(16); };
+  const day = (n) => new Date(Date.now() + 9 * 3600000 - n * 86400000).toISOString().slice(0, 10);
+  try {
+    const A = { id: 'a', title: '가 공고', due: day(-5), status: 'new' }, B = { id: 'b', title: '나 공고 — 특수문자 ‘’·😀', due: day(-6), status: 'new', ext: { lwlt: 87.745 } }, C = { id: 'c', title: '다', due: day(-7), status: '검토' };
+    const put = (at) => { mem.gw_data['col:bids'] = { schema: 1, items: [A, B, C].map((x) => JSON.parse(JSON.stringify(x))), health: { h: 1 }, awards: { w: 2 }, updated_at: at }; };
+    const doc = () => mem.gw_data['col:bids'];
+    const ids = () => (doc().items || []).map((x) => x.id).join(',');
+    // ① 바뀐 줄 b + 새 줄 d(+ 정리 대상 새 줄 old — 마감 20일 지난 new) → 200 · 순서 a,b,c,d · b만 바뀜 · health·awards 그대로 · 정리 규칙(old 빠짐) · 시각 새로
+    put(100);
+    const B2 = Object.assign({}, B, { status: '검토' }), D = { id: 'd', title: '라', due: day(-3), status: 'new' }, OLD = { id: 'old', title: '마', due: day(20), status: 'new' };
+    const r1 = await call({ action: 'save', collection: 'bids', patch: { rows: [B2, D, OLD], base_rows: { b: fp(B), d: null, old: null } }, base: 100 }, tokA);
+    const o1 = r1.code === 200 && ids() === 'a,b,c,d' && doc().items[1].status === '검토' && doc().items[0].status === 'new' && doc().items[2].status === '검토'
+      && JSON.stringify(doc().health) === '{"h":1}' && JSON.stringify(doc().awards) === '{"w":2}' && typeof doc().updated_at === 'number' && doc().updated_at !== 100 && r1.body.updated_at === doc().updated_at;
+    // ② 받은 줄 지문이 다름(남이 b를 고침) → 409 ROW_STALE ids [b] · 문서 무변 / ③ 새 줄인데 서버에 이미 있음 → 409 / ④ 받은 줄이 서버에서 사라짐 → 409
+    put(200);
+    const r2 = await call({ action: 'save', collection: 'bids', patch: { rows: [B2, D], base_rows: { b: fp(Object.assign({}, B, { status: '패스' })), d: null } }, base: 200 }, tokA);
+    const o2 = r2.code === 409 && r2.body.error_code === 'ROW_STALE' && JSON.stringify(r2.body.ids) === '["b"]' && doc().updated_at === 200 && ids() === 'a,b,c';
+    const r3 = await call({ action: 'save', collection: 'bids', patch: { rows: [Object.assign({}, A, { status: '패스' })], base_rows: { a: null } }, base: 200 }, tokA);
+    const r4 = await call({ action: 'save', collection: 'bids', patch: { rows: [{ id: 'zz', title: 'x', status: '패스' }], base_rows: { zz: fp({ id: 'zz', title: 'x', status: 'new' }) } }, base: 200 }, tokA);
+    const o34 = r3.code === 409 && r3.body.error_code === 'ROW_STALE' && r4.code === 409 && r4.body.error_code === 'ROW_STALE' && doc().updated_at === 200;
+    // ⑤ 줄 단위라 문서 시각(base)이 달라도 다른 줄을 고친 수집과는 안 부딪힘 — base 150(옛 판)이어도 b 지문이 같으면 200
+    const r5 = await call({ action: 'save', collection: 'bids', patch: { rows: [B2], base_rows: { b: fp(B) } }, base: 150 }, tokA);
+    const o5 = r5.code === 200 && doc().items[1].status === '검토' && ids() === 'a,b,c';
+    // ⑥ 거절: 직원 403 · 빈 rows·base_rows에 없는 id·지문 꼴 틀림·doc와 patch 함께·같은 id 두 번 = 400 INVALID_ROWS · 서버 문서 없음 = 409 STALE_BASE(앱은 다시 읽고 통째 길)
+    put(300);
+    const bad = await Promise.all([
+      call({ action: 'save', collection: 'bids', patch: { rows: [], base_rows: {} }, base: 300 }, tokA),
+      call({ action: 'save', collection: 'bids', patch: { rows: [B2], base_rows: {} }, base: 300 }, tokA),
+      call({ action: 'save', collection: 'bids', patch: { rows: [B2], base_rows: { b: 7 } }, base: 300 }, tokA),
+      call({ action: 'save', collection: 'bids', doc: { schema: 1, items: [] }, patch: { rows: [B2], base_rows: { b: fp(B) } }, base: 300 }, tokA),
+      call({ action: 'save', collection: 'bids', patch: { rows: [B2, B2], base_rows: { b: fp(B) } }, base: 300 }, tokA)]);
+    const rw = await call({ action: 'save', collection: 'bids', patch: { rows: [B2], base_rows: { b: fp(B) } }, base: 300 }, tokW);
+    delete mem.gw_data['col:bids'];
+    const rn = await call({ action: 'save', collection: 'bids', patch: { rows: [D], base_rows: { d: null } }, base: 0 }, tokA);
+    const o6 = bad.every((r) => r.code === 400 && r.body.error_code === 'INVALID_ROWS') && rw.code === 403 && rn.code === 409 && rn.body.error_code === 'STALE_BASE' && mem.gw_data['col:bids'] === undefined;
+    // ⑦ 종전 통째 save는 그대로(patch 없음)
+    put(400);
+    const r7 = await call({ action: 'save', collection: 'bids', doc: { schema: 1, items: [A, B2] }, base: 400 }, tokA);
+    const o7 = r7.code === 200 && ids() === 'a,b' && doc().health === undefined;
+    T('C308② 입찰 바뀐 줄만 저장(save + patch): ① 줄 단위 반영·새 줄 끝·정리 규칙 같은 길·health·awards 보존·시각 새로 · ② 지문 다름 = 그 줄만 409 ROW_STALE·문서 무변 · ③ 새 줄 중복·④ 서버에서 사라진 줄 = 409 · ⑤ 문서 시각 달라도 줄 지문 같으면 200 · ⑥ 거절 400×5·직원 403·문서 없음 409 STALE_BASE · ⑦ 통째 save 종전',
+      o1 && o2 && o34 && o5 && o6 && o7, JSON.stringify({ o: [o1, o2, o34, o5, o6, o7], r1: [r1.code, r1.body.error_code, ids()], r2: [r2.code, r2.body], bad: bad.map((r) => r.code + ':' + (r.body && r.body.error_code)), rw: rw.code, rn: [rn.code, rn.body.error_code] }));
+  } finally {
+    Object.keys(mem.gw_data).forEach((k) => { if (/^(ver|veridx):bids(:|$)/.test(k)) delete mem.gw_data[k]; }); Object.assign(mem.gw_data, keepV);
+    if (keepB === undefined) delete mem.gw_data['col:bids']; else mem.gw_data['col:bids'] = keepB;
+  }
+}
+
 // 48-T547(11/27 운영책임자 "추천대로"): 스냅샷 제외 컬렉션(입찰·부동산)의 강제 보존본은 최근 7벌만 — 다음 강제 보존(정리 날 ingest) 때 스스로 줄임 · 다른 컬렉션은 20벌 + 30일 하루 1벌 그대로
 {
   const day = (n) => new Date(Date.now() + 9 * 3600000 - n * 86400000).toISOString().slice(0, 10);

@@ -4445,7 +4445,8 @@
     // P1 판24j(C209): 판24i 저장 쪽 세 줄(나가 있는 저장·보낼 때 세대·200이면 기준 — 쓰기 거절이면 안 세움)을 자료마다 베끼지 않고 여기서 — doc은 이 저장만 쓰는 풀어 쓴 사본이라 깊은 복사 없이
     var imV = (typeof imItemsOf === "function" && imColOn(col)) ? imSvGo(col, imItemsOf(col, doc), true) : null;
     if (imV && col === "checklist") imV.rec = (doc && doc.records && typeof doc.records === "object") ? doc.records : {};   // 검토 반영(X2): 보낸 체크 기록 — 200이면 받은 체크 기록으로
-    return gwCall("gw-data", { action: "save", collection: col, doc: doc, base: saveBase }).then(function(res){
+    var bidsP = (col === "bids" && typeof bidsPatchOf === "function") ? bidsPatchOf(doc, saveBase) : null;   // C308 ②: 입찰은 바뀐 줄만(save + patch) — 못 고르면 종전 통째 save · 아래 응답 처리는 같은 길
+    return gwCall("gw-data", bidsP || { action: "save", collection: col, doc: doc, base: saveBase }).then(function(res){
       if (imV) imSvEnd(imV);
       if (res.status === 401){ onSessionInvalid(); return _ghResp(401, {}); }
       // 쓰기권한 없음: 서버가 이미 막았고 재시도해도 결과가 같아 200으로 흘린다(무한 재시도 방지). 단 v331부터 조용히 넘기지 않고 표시한다 —
@@ -4463,13 +4464,40 @@
       _col409[col] = 0;
       if (res.status === 400 && res.body && res.body.error_code === "GATE_CORP_REG") return _ghResp(400, res.body);   // P1 판1 투찰 잠금 — 막힌 줄(blocked)을 doSaveBids가 되돌림
       if (res.status !== 200) return _ghResp(res.status, { error_code: (res.body && res.body.error_code) || "" });   // 저장 실패를 성공으로 위조하면 pending이 풀려 편집이 유실된다 · v456 거절 이유 코드는 넘김(거래처 CLI_BIZ13 안내)
+      // C308 ② 검토 반영: 바뀐 줄 저장(bidsP)의 200은 '내 줄이 들어갔다'일 뿐 서버 문서 전체가 이 화면 목록과 같다는 뜻이 아니다(그사이 수집·남의 다른 줄) —
+      //   기준 시각(_colBase)을 앞당기지 않는다. 앞당기면 그 뒤 통째 save(바뀐 줄 0·절반 초과 등으로 빠질 때)가 낙관락을 통과해 남의 줄을 덮는다.
+      //   그대로 두면 다음 통째 save는 409 → doSaveBids 다시 읽기·병합 길 · 다음 바뀐 줄 저장은 줄 지문으로 따로 본다. 받은 사본은 보낸 목록을 그 옛 시각으로(그사이 더 새 읽기가 있었으면 imSvOk가 안 세움)
+      if (bidsP){ if (imV) imSvOk(imV, saveBase); }
+      else {
       _colBase[col] = (res.body && res.body.updated_at) || Date.now();
       if (imV) imSvOk(imV, _colBase[col]);   // P1 판24j: 저장 200 = 보낸 목록이 서버 사본(세대가 같거나 이 판이 기준 판보다 새로울 때만)
+      }
       // register_warn(문서함 v314): 저장은 됐는데 등재 결재 카드 자동 상신이 실패한 건수 — saveDocuments가 직원에게 알린다(관리자 결재함 폴이 자동 복구)
       return _ghResp(200, { content: { sha: "gw" }, register_warn: (res.body && res.body.register_warn) || 0, lic_kept: (res.body && Array.isArray(res.body.lic_kept)) ? res.body.lic_kept : null, con_kept: (res.body && Array.isArray(res.body.con_kept)) ? res.body.con_kept : null, leave_kept: (res.body && Array.isArray(res.body.leave_kept)) ? res.body.leave_kept : null, task_kept: (res.body && Array.isArray(res.body.task_kept)) ? res.body.task_kept : null });   // C240 A-2a leave_kept: 서버가 받지 않은 휴가 줄 — doSaveLeaves가 다시 읽음   // P1 판24 5차 con_kept: 계약 저장에서 서버가 승인 차수를 지킨 단계   // P1 판28 검토 2: 인허가 저장에서 서버가 담당 단추 기준일을 지킨 행
     }, function(e){ if (imV) imSvEnd(imV); throw e; });
   };
 
+  // C308 ②(운영책임자 11/29 13:17 "전부 추천대로" · 브리핑 09_조사_문서/백업감시_자료_20261127/C308_2_바뀐줄저장_브리핑_1127.md): 입찰 저장은 문서 통째(5.6MB·2,955줄)를
+  //   보내던 것 — 받은 사본(imSt("bids").base — 화면 목록과 다른 객체)과 줄 JSON을 견줘 바뀐 줄·새 줄만 save의 patch 칸으로(doc 없음). 서버가 줄마다 받은 줄 지문(bidRowFp)을
+  //   지금 서버 줄과 견줘 다르면 그 줄들만 409(ROW_STALE) → 이 대역의 409 → doSaveBids의 다시 읽기·병합 길(종전과 같음).
+  //   받은 사본이 없음·base 없음·지운 줄(사본에 있는데 목록에 없음)·id 없는 줄·보낼 줄 0·바뀐 줄이 절반 초과 = null(종전 통째 save — 빠져나갈 길).
+  //   자동 다시 보내기 등록(rsFns)에는 넣지 않음(C242 판 B 결정 — 입찰은 자동 다시 보내기 없음) · 저장 번호(sid)도 종전 입찰 save처럼 없음.
+  function bidRowFp(x){ var s = JSON.stringify(x), h = 0x811c9dc5; for (var i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return s.length + ":" + h.toString(16); }   // 서버 gw-data bidRowFp와 같은 식(FNV-1a 32 · UTF-16 단위)
+  function bidsPatchOf(doc, saveBase){
+    var st = (typeof imSt === "function") ? imSt("bids") : null, items = doc && doc.items;
+    if (!st || !st.has || !saveBase || !Array.isArray(items) || !items.length) return null;
+    var base = st.base || {}, seen = {}, rows = [], br = {};
+    for (var i = 0; i < items.length; i++){
+      var it = items[i]; if (!it || typeof it.id !== "string" || !it.id || seen[it.id]) return null;
+      seen[it.id] = 1;
+      var b = Object.prototype.hasOwnProperty.call(base, it.id) ? base[it.id] : null;
+      if (!b){ rows.push(it); br[it.id] = null; }
+      else if (JSON.stringify(it) !== JSON.stringify(b)){ rows.push(it); br[it.id] = bidRowFp(b); }
+    }
+    for (var k in base){ if (Object.prototype.hasOwnProperty.call(base, k) && !seen[k]) return null; }
+    if (!rows.length || rows.length * 2 > items.length) return null;
+    return { action: "save", collection: "bids", patch: { rows: rows, base_rows: br }, base: saveBase };   // action은 save 그대로 — gwCallWatch의 입찰 늦은 응답 막기(rsPendX·rsSeen)가 종전 save와 같이 걸리게(rs 구간 무변)
+  }
   function getToken(){ return gwToken(); }
   function setToken(t){ setGwToken(t, false); }
   function clearToken(){ setGwToken(null); }

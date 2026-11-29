@@ -26047,5 +26047,52 @@ try {
     r583.ok && M583.every((v) => v === false), JSON.stringify({ r: r583.info, mut: M583 }));
 } catch (e) { console.log('  (v583 검사 생략 — ' + e.message + ')'); fails++; }
 
+// ── C308②(11/29 운영책임자 "전부 추천대로"): 입찰 저장 '바뀐 줄만' — 실제 bidRowFp·bidsPatchOf(앱) ↔ bidRowFp(서버) · 대역 한 줄 · rs 구간 무변(입찰은 rsFns 밖 · 늦은 응답 막기는 save 이름)
+try {
+  const fnSrc308 = (s, name, kw) => { const i = s.indexOf((kw || 'function ') + name + '('); if (i < 0) return ''; let d = 0, st = false; for (let j = s.indexOf('{', i); j < s.length; j++) { const ch = s[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return s.slice(i, j + 1); } } return ''; };
+  const mk308 = (h) => new Function('__st', fnSrc308(h, 'bidRowFp') + '\n' + fnSrc308(h, 'bidsPatchOf') + '\nfunction imSt(){ return __st; }\nreturn { fp: bidRowFp, of: bidsPatchOf };');
+  const srvFp = new Function(fnSrc308(gwd, 'bidRowFp') + '\nreturn bidRowFp;')();
+  const run308 = (h) => {
+    const SAMPLES = [{ id: 'a', t: '가나다 ‘’·😀', n: 87.745, z: null, ar: [1, { b: ' ' }] }, { id: 'b' }, { id: 'c', due: '2026-12-01', status: '검토', ext: { lwlt: 89.745, rng: '-2% ~ +2%' } }];
+    const ap = (__st) => mk308(h)(__st);
+    const F = ap({ has: true, base: {} });
+    const fpSame = SAMPLES.every((x) => F.fp(x) === srvFp(x)) && F.fp(SAMPLES[0]) !== F.fp(SAMPLES[2]);
+    const row = (i, st) => ({ id: 'r' + i, title: '공고 ' + i, status: st || 'new' });
+    const base = {}; for (let i = 0; i < 6; i++) base['r' + i] = row(i);
+    const S = { has: true, base };
+    const list = () => { const l = []; for (let i = 0; i < 6; i++) l.push(row(i)); return l; };
+    const P = (items, sb, st) => ap(st || S).of({ schema: 1, items }, sb === undefined ? 100 : sb);
+    const l1 = list(); l1[2].status = '검토'; l1.push(row(9));
+    const p1 = P(l1);
+    const ok1 = !!p1 && p1.action === 'save' && p1.collection === 'bids' && p1.base === 100 && !('doc' in p1) && p1.patch.rows.map((x) => x.id).join(',') === 'r2,r9'
+      && p1.patch.base_rows.r2 === srvFp(base.r2) && p1.patch.base_rows.r9 === null && Object.keys(p1.patch.base_rows).length === 2;
+    const lHalf = list(); lHalf[0].status = '패스'; lHalf[1].status = '패스'; lHalf[2].status = '패스';
+    const lOver = list(); for (let i = 0; i < 4; i++) lOver[i].status = '패스';
+    const lDel = list().slice(1); lDel[0].status = '검토';
+    const lDup = list(); lDup.push(row(1, '검토'));
+    const lNoId = list(); lNoId.push({ title: 'x' });
+    const nulls = [P(list()), P(lOver), P(lDel), P(lDup), P(lNoId), P(l1, 0), P(l1, undefined, { has: false, base }), P([], 100)];
+    const okHalf = !!P(lHalf) && P(lHalf).patch.rows.length === 3;
+    return { fpSame, ok1, okHalf, nulls: nulls.map((x) => x === null) };
+  };
+  const r308 = run308(html);
+  const ok308 = (r) => r.fpSame && r.ok1 && r.okHalf && r.nulls.every(Boolean);
+  const wire = /var bidsP = \(col === "bids" && typeof bidsPatchOf === "function"\) \? bidsPatchOf\(doc, saveBase\) : null;[^\n]*\n\s*return gwCall\("gw-data", bidsP \|\| \{ action: "save", collection: col, doc: doc, base: saveBase \}\)\.then\(/.test(html);
+  const rsSame = /if \(fn === "gw-data" && body && body\.action === "save" && typeof body\.collection === "string"\)\{/.test(html) && !/^\s*bids: \[function\(\)\{ doSaveBids\(\); \}/m.test(html) && /bids: \[function\(\)\{ return bidsPending; \}, function\(\)\{ bidsPending = true; \}\]/.test(html);
+  const srvWire = /if \(d && d\.action === 'save' && d\.collection === 'bids' && d\.patch !== undefined\) return await handleBidsPatch\(event, d, R\);[^\n]*\n\s*if \(d && d\.action === 'save'\) return await handleSave\(event, d, R\);/.test(gwd);
+  // 검토 반영: 바뀐 줄 저장 200은 기준 시각(_colBase)을 앞당기지 않음(그 뒤 통째 save가 남의 줄을 덮지 않게) — 통째 save 200만 앞당김
+  const baseKeep = /if \(bidsP\)\{ if \(imV\) imSvOk\(imV, saveBase\); \}\s*\n\s*else \{\n\s*_colBase\[col\] = \(res\.body && res\.body\.updated_at\) \|\| Date\.now\(\);\n\s*if \(imV\) imSvOk\(imV, _colBase\[col\]\);[^\n]*\n\s*\}/.test(html);
+  const mu308 = (a, b) => ok308(run308(html.replace(a, b)));
+  const M308 = [
+    mu308('if (!rows.length || rows.length * 2 > items.length) return null;', 'if (!rows.length) return null;'),
+    mu308('&& !seen[k]) return null; }', ') {} }'),
+    mu308('else if (JSON.stringify(it) !== JSON.stringify(b)){', 'else if (false){'),
+    mu308('h = Math.imul(h, 0x01000193) >>> 0;', 'h = (h * 31) >>> 0;'),
+    mu308('if (!st || !st.has || !saveBase ||', 'if (!st ||'),
+    mu308('br[it.id] = bidRowFp(b); }', 'br[it.id] = bidRowFp(it); }')];
+  T('C308② 입찰 바뀐 줄만(실행 — 실제 bidRowFp·bidsPatchOf ↔ 서버 bidRowFp): 지문 앱 = 서버(한글·이모지·\\u2028·숫자) · 바뀐 줄·새 줄만(save + patch · doc 없음 · 받은 줄 지문 · 새 줄 null) · 절반 = 보냄 · 절반 초과·지운 줄·같은 id·id 없음·base 0·받은 사본 없음·보낼 줄 0·빈 목록 = 통째(null) · 대역 한 줄 · 바뀐 줄 200은 기준 시각 안 앞당김(통째 200만) · gwCallWatch save 이름·rsFns 입찰 없음·rsPendX 입찰 그대로 · 서버 분기 · 결함 사본 ' + M308.length + '개 = 모두 ✗',
+    ok308(r308) && wire && baseKeep && rsSame && srvWire && M308.every((v) => v === false), JSON.stringify({ r308, wire, baseKeep, rsSame, srvWire, mut: M308 }));
+} catch (e) { console.log('  (C308② 검사 생략 — ' + e.message + ')'); fails++; }
+
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);

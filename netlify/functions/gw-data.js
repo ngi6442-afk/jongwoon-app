@@ -390,6 +390,49 @@ async function handleSiteEduGap(event, d, R) {
   return jr(200, Object.assign({ status: 'OK', ok: true, has_edu: out.has_edu, has_demo: out.has_demo, gaps: gapsOut }, wkSee ? {} : { wk_n: wkOut }, { request_id: R }));
 }
 
+// C308 ②(운영책임자 11/29 13:17 "전부 추천대로"): 입찰 저장 '바뀐 줄만' — 앱 공통 저장 대역이 받은 사본과 견준 바뀐 줄·새 줄(rows)과 그 줄을 받았을 때의 지문(base_rows: id → 지문 · 새 줄은 null)만 보낸다.
+//   줄마다 지금 서버 줄의 지문과 견줘 다르면(남이 그 줄을 고침 · 새 줄인데 서버에 이미 있음 · 받은 줄이 서버에서 사라짐) 그 줄 id만 409 ROW_STALE → 앱은 종전 다시 읽기·병합 길.
+//   맞으면 서버 문서에 줄을 갈아 끼운(없던 줄은 끝에 붙인) 문서로 handleSave를 그대로 부른다 — 투찰 잠금(corpRegGate · T152 알림)·정리(purgeExpiredBids · C308 ①)·날짜 꼴·감사(줄 단위 diff)·
+//   health·awards 보존(서버 문서 칸 그대로)이 save와 한 길. base = 방금 읽은 서버 시각(그 사이 수집이 쓰면 save의 STALE_BASE 409 → 같은 병합 길).
+//   지문 = 앱 index.html bidRowFp와 같은 식(줄 JSON의 길이 + FNV-1a 32 — UTF-16 단위). 부동산(onbid)·자동 다시 보내기(rsFns)·저장 번호(sid)는 이 판 밖.
+const BIDS_PATCH_MAX = 3000;
+function bidRowFp(x) { const s = JSON.stringify(x); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return s.length + ':' + h.toString(16); }
+async function handleBidsPatch(event, d, R) {
+  const c = await currentMember(event);
+  if (!c.ok) return jr(401, { status: 'UNAUTHORIZED', error_code: c.reason, request_id: R });
+  if (!(await deviceApproved(event, c.member))) return jr(403, { status: 'FORBIDDEN', error_code: 'DEVICE_NOT_APPROVED', request_id: R });
+  if (!c.member.admin) return jr(403, { status: 'FORBIDDEN', error_code: 'ADMIN_ONLY', request_id: R });
+  if (permOf(c.member, 'bids') !== 'do') return jr(403, { status: 'FORBIDDEN', error_code: 'NO_WRITE', request_id: R });
+  const pt = d.patch, rows = pt && pt.rows, br = pt && pt.base_rows;
+  if (!pt || typeof pt !== 'object' || d.doc !== undefined || !Array.isArray(rows) || !rows.length || rows.length > BIDS_PATCH_MAX || !br || typeof br !== 'object' || Array.isArray(br))
+    return jr(400, { status: 'REJECTED', error_code: 'INVALID_ROWS', request_id: R });
+  const seen = {};
+  for (const x of rows) {
+    if (!x || typeof x !== 'object' || Array.isArray(x) || typeof x.id !== 'string' || !x.id || seen[x.id] || !Object.prototype.hasOwnProperty.call(br, x.id)) return jr(400, { status: 'REJECTED', error_code: 'INVALID_ROWS', request_id: R });
+    const f = br[x.id];
+    if (f !== null && typeof f !== 'string') return jr(400, { status: 'REJECTED', error_code: 'INVALID_ROWS', request_id: R });
+    seen[x.id] = 1;
+  }
+  const prev = await blobGet(store(DATA), colKey('bids'));
+  if (!prev.ok && prev.code !== 'NOT_FOUND') return jr(500, { status: 'ERROR', error_code: 'PREV_READ_FAILED', request_id: R });
+  const prevDoc = prev.ok ? prev.data : null;
+  // 서버 문서가 없거나(첫 저장) 꼴이 아니면 줄 단위로 볼 바탕이 없다 — 앱은 409를 받아 다시 읽고 종전 길로
+  if (!prevDoc || !Array.isArray(prevDoc.items)) return jr(409, { status: 'CONFLICT', error_code: 'STALE_BASE', request_id: R });
+  const at = {};
+  prevDoc.items.forEach(function (x, i) { if (x && typeof x.id === 'string' && x.id && at[x.id] === undefined) at[x.id] = i; });
+  const stale = [];
+  rows.forEach(function (x) {
+    const i = at[x.id], f = br[x.id];
+    if (f === null ? i !== undefined : (i === undefined || bidRowFp(prevDoc.items[i]) !== f)) stale.push(x.id);
+  });
+  if (stale.length) return jr(409, { status: 'CONFLICT', error_code: 'ROW_STALE', ids: stale.slice(0, 50), n: stale.length, request_id: R });
+  const items = prevDoc.items.slice();
+  rows.forEach(function (x) { const i = at[x.id]; if (i === undefined) items.push(x); else items[i] = x; });
+  const doc = Object.assign({}, prevDoc, { items: items });
+  delete doc.updated_at; delete doc.updated_by;
+  return await handleSave(event, { action: 'save', collection: 'bids', doc: doc, base: prevDoc.updated_at }, R);
+}
+
 async function handleSave(event, d, R) {
   const c = await currentMember(event);
   if (!c.ok) return jr(401, { status: 'UNAUTHORIZED', error_code: c.reason, request_id: R });
@@ -6991,6 +7034,7 @@ async function handlerInner(event) {
     if (d && d.action === 'meter') return jr(200, { status: 'OK', doc: { schema: 1, rows: [], run: { state: 'done' } }, request_id: R });
     if (d && d.action === 'get') return await handleGet(event, d, R);
     if (d && d.action === 'site_edu_gap') return await handleSiteEduGap(event, d, R);   // v433 현장 대장 특별교육 미이수(이름만 — 안전 권한 없는 현장 권한자용)
+    if (d && d.action === 'save' && d.collection === 'bids' && d.patch !== undefined) return await handleBidsPatch(event, d, R);   // C308 ② 입찰 바뀐 줄만(save + patch — 앱 늦은 응답 막기가 save 이름에 걸려 있어 이름 그대로)
     if (d && d.action === 'save') return await handleSave(event, d, R);
     if (d && d.action === 'veh_due_set') return await handleVehDueSet(event, d, R);   // P1 판2 차량 지시 완료 창 새 만기일(차량 한 줄 한 칸)
     if (d && d.action === 'veh_bg_get') return await handleVehBgGet(event, d, R);   // P1 판27 차량 법령 근거(승격본만 — 아니면 on false)
