@@ -4131,7 +4131,8 @@
     }[col];
     return F ? { save: F[0], pend: F[1], timer: F[2], set: F[3], list: F[4] } : null;
   }
-  function rsDrop(col){ var e = rsQ[col], oc = setOffline.cols; if (e && e.t) clearTimeout(e.t); delete rsQ[col]; if (oc && oc[col]){ delete oc[col]; oc.boot = 1; } }   // 더 다시 보내지 않으면 띠는 종전 규칙(어느 요청이든 성공하면 꺼짐)으로
+  function rsDrop(col){ if (typeof sbDropMark === "function") sbDropMark(col);   // C331: 띠 글을 실제 상태로 다시(다시 보내기 동작 밖 — 이 한 줄만 더함)
+    var e = rsQ[col], oc = setOffline.cols; if (e && e.t) clearTimeout(e.t); delete rsQ[col]; if (oc && oc[col]){ delete oc[col]; oc.boot = 1; } }   // 더 다시 보내지 않으면 띠는 종전 규칙(어느 요청이든 성공하면 꺼짐)으로
   function rsArm(col, e){ if (!e.t && !e.stop && e.n < RS_DELAYS.length) e.t = setTimeout(function(){ rsFire(col, "timer"); }, RS_DELAYS[e.n]); }
   //   사람 저장의 응답: st = 응답 코드(0 = 끊김) · uid = 그 저장을 보낸 때의 회원(토큰·화면·목록의 회원이 서로 다르면 빈 글)
   //   k = 그 저장의 보낸 차례 — 뒤에 보낸 저장이 실패한 채인데 앞 저장의 200이 늦게 오면 적은 것을 지우지 않고 대기를 다시 켬(그 200이 푼 대기 표시가 뒤 고침까지 푸는 것)
@@ -4270,7 +4271,7 @@
       var fin = function(st, ec){ rsOut[col]--; delete rsFly[col][k]; if (st === 409 && rsFns(col)){ rsRe[col] = 1; rsSoon(function(){ delete rsRe[col]; }); } if (g === rsGen) rsSeen(col, st, uid, k, ec); };   // 409 바로 뒤 이 자료의 첫 읽기 = 그 저장 함수의 다시 읽기(같은 약속 줄기 안에서 나감)
       p.then(function(res){ fin((res && res.status) || 0, res && res.body && res.body.error_code); }, function(){ fin(0); });
       //   C331 판 B-1(결정 1의 전제 · 오류기록_끊김확인_1127): 사람 저장이 200이 아니거나 끊기면 관리자 오류 기록에 '저장 실패 <자료> <응답 번호|끊김>' — 409 한 번은 정상 흐름(병합 길)이라 안 적음 · 겹침 멈춤(412)은 대역이 적음(saveConflictStop)
-      if (typeof sbLog === "function") p.then(function(res){ var s = (res && res.status) || 0; if (s !== 200 && s !== 409) sbLog(col, s); }, function(){ sbLog(col, 0); });
+      if (typeof sbLog === "function") p.then(function(res){ var s = (res && res.status) || 0; if (s !== 200 && s !== 409) sbLog(col, s); if (s === 200 && sbBand.st) delete sbBand.st[col]; }, function(){ sbLog(col, 0); });   // 200 = 그 자료의 사람 저장 실패 기록 지움(띠 '다음 저장 때')
       return;
     }
     if (fn === "gw-data" && body && body.action === "get" && rsFns(body.collection)){
@@ -4358,6 +4359,7 @@
     abLearnDone = {}; abLearnOpen = ""; abLearnNew = ""; abNrDraft = null;
     stmtReset();   // 29 판② 월말명세서 — 연 달·상세·고치던 줄
     if (typeof saveRetryReset === "function") saveRetryReset();   // C242 판 A: 다시 보내기 등록부 정지·비움(앞사람 고침을 다시 보내지 않게 — 그 전에 나간 저장의 늦은 응답도 적지 않음)
+    if (typeof sbReset === "function") sbReset();   // C331: 띠·실패 기록·떠 있는 알림 비움(다음 사람 화면에 앞사람 띠가 남지 않게)
   }
   // v452(원장 C104 — 개인정보): 로그인 창 '전환'(로그아웃 없이 다른 사람으로 다시 로그인 — 새로고침 없음)과 세션 만료 뒤 다른 사람의 로그인은 clearSessionData를 거치지 않아
   //   앞사람이 읽은 일용직 명부(workers)·체크 칸 기록(edu — 교육·건강진단)이 메모리에 남았다 — 일용직 권한이 없는 다음 사람에게 석면해체계획서 생성 창 투입 인력 목록(renderXgWorkers)·
@@ -4382,6 +4384,7 @@
     if (sessViewerId === null){ sessViewerId = who; return false; }
     sessViewerId = who;
     if (typeof saveRetryReset === "function") saveRetryReset();   // C242 판 A: 보는 사람이 바뀜 = 다시 보내기 정지·비움(앞사람 고침을 뒷사람 이름으로 자동으로 보내지 않게)
+    if (typeof sbReset === "function") sbReset();   // C331: 앞사람 띠·실패 기록·알림 비움
     if (typeof sessReadReset === "function") sessReadReset();   // P1 판24h 검토: 기준 시각(계약 밖)·403 표시·읽음 표시·개인 목록(위) — 계약은 v493 그대로
     if (typeof csTplInvalidate === "function") csTplInvalidate();   // T216 검토: 로그인 창 '전환' — 직원이 받은 양식 목록(관리자 전용 키 빠짐)으로 관리자 화면이 '미등록'·교체 확인 없이 덮기가 되지 않게
     if (wkSaveTimer){ clearTimeout(wkSaveTimer); wkSaveTimer = null; }
@@ -4585,21 +4588,48 @@
   // C242 판 A(줄기 D 「원천」): 띠를 컬렉션별로 — 종전엔 전역 띠 하나를 체크·지시·차량·기성·인허가 다섯이 켜고 꺼서, 지시 저장 500 뒤 차량 읽기 200이 띠를 껐다(지시는 여전히 대기).
   //   11/25 검토 확정(후보 ㉯ 재현): 읽기 한 번 실패로 켠 띠는 그 컬렉션을 다시 읽는 일이 없으면 영영 안 꺼졌다 → 다시 보낼 저장이 적혀 있는 컬렉션(rsQ)만 제 이름으로 켜고, 나머지(읽기 실패·다시 안 보내는 400·412)는 종전대로 어느 요청이든 성공하면 꺼짐("boot")
   //   col = 켜고 끄는 컬렉션(없으면 "boot" — 오프라인 콜드스타트) · 띠·isOffline은 켜 둔 컬렉션이 하나라도 있을 때만 · 끄면 제 컬렉션과 "boot"만 끔(어느 요청이든 성공 = 연결은 됨) · 띠 글·모양 그대로
-  //   C331 판 B-1: 띠 글을 까닭대로(sbPaint) — 켜고 끄는 규칙은 그대로 · 자동 없는 저장 실패가 켠 "boot" 띠는 그 글(sbBand가 setOffline.naNext로 넘김)
+  //   C331 판 B-1: isOffline(켜 둔 컬렉션이 하나라도 있음)은 종전 규칙 그대로 — 띠를 보이고 그 글을 고르는 것은 sbPaint가 실제 상태로(보낼 것이 남은 띠 자료 · sbBandState)
+  //     독립 확인(11/29): 대기 중인 자료를 다시 읽으면(setOffline(false, col)) 띠가 꺼지고 자동이 멈춰도 무소식 · 자동이 꺼진 뒤 '자동으로 다시 보냅니다'가 남던 것 — 띠는 isOffline이 아니라 상태로
   function setOffline(state, col){
-    var na = setOffline.naNext; setOffline.naNext = null;
-    if (state && typeof rsQuiet !== "undefined" && rsQuiet){ sbPaint(); Promise.resolve().then(sbPaint); return; }   // 자동 줄기의 실패 — 켜고 끄기는 그대로(이미 사람 저장의 실패가 켬) · 글만 다시(멈춤·적은 것 지움 뒤)
+    if (state && typeof rsQuiet !== "undefined" && rsQuiet){ sbPaint(); Promise.resolve().then(sbPaint); return; }   // 자동 줄기의 실패 — 켜 둔 컬렉션은 그대로 · 띠는 상태로 다시(멈춤·적은 것 지움 뒤)
     var oc = setOffline.cols || (setOffline.cols = {});
     col = col || "boot";
     if (state && col !== "boot" && !(col === "checklist" && typeof ckQ !== "undefined" && ckQ) && !(typeof rsQ !== "undefined" && rsQ[col])){ delete oc[col]; col = "boot"; }   // C329 검토: 체크는 ckQ(체크 다시 보내기)가 적혀 있을 때 제 이름
     if (state) oc[col] = 1; else { delete oc[col]; delete oc.boot; }
-    if (state && col === "boot" && na) setOffline.na = na;
-    if (!oc.boot) setOffline.na = null;
+    if (state && col === "boot") setOffline.dropBoot = 0;   // 오프라인으로 켬·읽기 실패의 "boot" — 자동이 지워져 옮겨진 "boot"(sbDropMark)와 가름
     isOffline = Object.keys(oc).length > 0;
-    var b = document.getElementById("offlineBanner");
-    if (isOffline) b.classList.add("show"); else b.classList.remove("show");
-    sbPaint();
+    sbPaint(); Promise.resolve().then(sbPaint);   // 저장 200 길은 이 부름 뒤에 대기 표시를 내림 — 그 뒤 한 번 더
   }
+  //   띠로 알리는 자료(보낼 것이 남으면 띠) · 그 자료의 대기 표시
+  function sbBandCols(){ return ["tasks", "vehicles", "receivables", "licenses", "checklist"]; }
+  function sbPend(col){
+    if (col === "tasks") return typeof tasksPending !== "undefined" && !!tasksPending;
+    if (col === "vehicles") return typeof vehPending !== "undefined" && !!vehPending;
+    if (col === "receivables") return typeof recPending !== "undefined" && !!recPending;
+    if (col === "licenses") return typeof licPending !== "undefined" && !!licPending;
+    if (col === "checklist") return typeof pendingSave !== "undefined" && !!pendingSave;
+    return false;
+  }
+  //   "a" = 자동 다시 보내기가 적혀 있음 · "n" = 자동은 없고(꺼짐·지워짐) 사람 저장이 실패한 채 대기가 남음 · "" = 보낼 것 없음(실패 기록도 지움)
+  function sbBandState(col){
+    if (sbQ(col)) return "a";
+    var r = sbBand.st || {};
+    if (r[col] === undefined) return "";
+    if (!sbPend(col)){ delete r[col]; return ""; }
+    return "n";
+  }
+  //   자동이 지워질 때(rsDrop·ckDrop 첫 줄 — 그 함수 본문은 이 한 줄만 더함): 그 자료 띠가 "boot"로 옮겨지면 표시 — 옛 오프라인 띠 글(sbMsg 기본)로 띠만 남지 않게 · 다 지운 뒤 다시 그림
+  function sbDropMark(col){ try { var oc = setOffline.cols; if (oc && oc[col] && !oc.boot) setOffline.dropBoot = 1; Promise.resolve().then(sbPaint); } catch(e){} }
+  //   로그아웃·보는 사람 바뀜: 띠·실패 기록·떠 있는 알림을 비움(다음 사람 화면에 앞사람 띠·글이 남지 않게)
+  function sbReset(){
+    try {
+      setOffline.cols = {}; setOffline.dropBoot = 0; sbBand.st = {}; isOffline = false; sbStopSay.at = {};
+      if (typeof gwToastTimer !== "undefined" && gwToastTimer){ clearTimeout(gwToastTimer); gwToastTimer = null; }
+      var t = document.getElementById("gwToast"); if (t) t.className = "gw-toast";
+      sbPaint();
+    } catch(e){}
+  }
+  try { window.addEventListener("online", function(){ sbPaint(); }); window.addEventListener("offline", function(){ sbPaint(); }); } catch(e){}   // 끊김·연결로 띠 글(끊김/저장 대기)을 다시
   // C331 판 B-1(원장 C331 · 시안 C242_판B_시안_1127 결정 1·2·5·7): 저장이 안 됐을 때의 화면 글을 상황별 한 글로 — 다시 보내기 동작(rs…·ck… 함수)은 그대로, 그 상태(rsQ·ckQ의 last·stop)를 읽기만
   function sbName(col){ return { tasks: "지시", vehicles: "차량", receivables: "기성", licenses: "인허가", checklist: "주기업무", leaves: "휴가", onbid: "공매·부동산", quotes: "견적서", promo: "홍보 기록", workers: "일용직 명부", family: "가족친화 대장", asbestos: "현장 대장", edu: "안전 › 체크 칸 기록", clients: "거래처 대장", bids: "입찰 공고", mytasks: "내 할 일", documents: "문서함", contracts: "계약" }[col] || ""; }
   function sbCol(what){ var C = ["tasks", "vehicles", "receivables", "licenses", "checklist", "leaves", "onbid", "quotes", "promo", "workers", "family", "asbestos", "edu", "clients", "bids", "mytasks", "documents", "contracts"]; for (var i = 0; i < C.length; i++) if (sbName(C[i]) === what) return C[i]; return ""; }
@@ -4620,23 +4650,35 @@
     return "오프라인 — 연결되면 자동 저장";   // 저장 실패가 아닌 띠(오프라인으로 켜기·목록 읽기 실패) — 종전 글 그대로
     //   권한 없음·승인 안 된 기기 글은 saveDeniedToast 한 곳(대역이 403을 200 + 거절 표시로 넘겨 saveFailToast까지 403이 오지 않음)
   }
-  //   띠 글: 자동이 멈춘 자료 > 끊김 > 서버 오류(자동) · 이름 없는 띠("boot")는 자동 없는 저장 실패가 넘긴 글, 없으면 종전 글
+  //   띠 글: 자동이 멈춘 자료 > 자동 있음(끊김 / 서버 오류) > 자동 없이 대기 남음(끊김 / '다음 저장 때') > 그 밖 "boot"(오프라인으로 켬·읽기 실패 — 종전 글)
   function sbBandText(){
-    var oc = setOffline.cols || {}, cs = Object.keys(oc).filter(function(c){ return c !== "boot"; }), i, q, off = typeof navigator !== "undefined" && navigator.onLine === false;
-    for (i = 0; i < cs.length; i++){ q = sbQ(cs[i]); if (q && q.stop) return sbMsg(sbName(cs[i]), "stop"); }
-    if (cs.length){ for (i = 0; i < cs.length; i++) if (sbLast(cs[i]) === 0) off = true; return sbMsg("", off ? "netA" : "bandA"); }
-    return setOffline.na || sbMsg("", "");
+    var cs = sbBandCols(), i, q, s, auto = [], na = [], off = typeof navigator !== "undefined" && navigator.onLine === false;
+    for (i = 0; i < cs.length; i++){ s = sbBandState(cs[i]); if (s === "a") auto.push(cs[i]); else if (s === "n") na.push(cs[i]); }
+    for (i = 0; i < auto.length; i++){ q = sbQ(auto[i]); if (q && q.stop) return sbMsg(sbName(auto[i]), "stop"); }
+    if (auto.length){ for (i = 0; i < auto.length; i++) if (sbLast(auto[i]) === 0) off = true; return sbMsg("", off ? "netA" : "bandA"); }
+    if (na.length) return (off || sbLast(na[0]) === 0) ? sbMsg("", "netN") : sbMsg(sbName(na[0]), "next");
+    return sbMsg("", "");
   }
-  function sbPaint(){ try { var b = document.getElementById("offlineBanner"), t = sbBandText(); if (b && b.textContent !== t) b.textContent = t; } catch(e){} }
-  //   띠로 알리는 자료(지시·차량·기성·인허가·체크)의 끊김·5xx — 응답을 적고 띠를 켬(자동이 없으면 '다음 저장 때' 글로)
+  //   띠를 보임 = 보낼 것이 남은 띠 자료가 있음 · 또는 isOffline(자동이 지워져 옮겨진 "boot"만 남은 때는 빼고)
+  function sbPaint(){
+    try {
+      var b = document.getElementById("offlineBanner"); if (!b) return;
+      var oc = setOffline.cols || {}, ks = Object.keys(oc), st = sbBandCols().some(function(c){ return !!sbBandState(c); });
+      var on = st || (isOffline && !(setOffline.dropBoot && ks.length === 1 && ks[0] === "boot"));
+      if (on) b.classList.add("show"); else b.classList.remove("show");
+      var t = sbBandText(); if (b.textContent !== t) b.textContent = t;
+    } catch(e){}
+  }
+  //   띠로 알리는 자료(지시·차량·기성·인허가·체크)의 끊김·5xx — 실패를 적고(사람 저장) 켬 · 자동이 없으면 띠 글이 '다음 저장 때'
   function sbBand(col, st){
     if (!(typeof rsQuiet !== "undefined" && rsQuiet)) (sbBand.st || (sbBand.st = {}))[col] = st;
-    setOffline.naNext = sbMsg(sbName(col), st ? "next" : "netN");
     setOffline(true, col);
   }
   //   지시·차량·기성·인허가 저장 실패(catch): 412 = 겹침 멈춤(충돌 글만 · 띠 없음) · 그 밖 4xx = 거절 글(다시 안 보내므로 띠 없음) · 끊김·5xx = 띠
+  //     자동 줄기의 실패(조용히 도는 길)로 상한에 닿아 멈추면 알림 자료와 같이 '계속 안 됩니다'를 한 번(sbStopSay) — 띠도 그 글
   function saveBandFail(col, e){
     var m = /^HTTP (\d+)$/.exec(String((e && e.message) || "")), st = m ? Number(m[1]) : 0;
+    if (typeof rsQuiet !== "undefined" && rsQuiet) sbStopSay(col);
     if (st === 412) return;
     if (st >= 400 && st < 500){ saveFailToast(sbName(col), st); return; }
     sbBand(col, st);
@@ -4683,7 +4725,7 @@
   //   st = 응답 코드(없으면 끊김) · redo = 대기로 남지 않는 자료(문서함) · 자동 = 그 자료에 다시 보내기가 적혀 있음(rsQ·ckQ — 저장 응답을 지켜보는 자리가 이 글보다 먼저 적음)
   function sbFailMsg(what, st, redo){
     var q = sbQ(sbCol(what));
-    if (redo) return sbMsg(what, "redo");
+    if (redo && !(st >= 400 && st < 500 && st !== 409 && st !== 412)) return sbMsg(what, "redo");   // 문서함: 서버 오류·끊김·겹침 = '새로 고친 뒤 없으면 다시'(대기로 안 남음) · 내용 거절은 다시 해도 같은 거절이라 거절 글
     if (st === 409 || st === 412) return sbMsg(what, "conflict");   // 다시 읽어 한 번 더 보낸 뒤에도 겹침(거래처 등) — 고친 것은 남아 다음 저장이 보냄
     if (st && st < 500) return sbMsg(what, "reject");
     if (q && q.stop) return sbMsg(what, "stop");
@@ -7236,7 +7278,8 @@
   //   · 남이 그사이 저장했으면 서버가 409 → 종전 병합 길(resolveConflictAndRetry — 칸 단위 세 갈래·로컬 우선)이 다시 읽어 합친 뒤 보냄 · 자동 줄기의 실패는 알림을 다시 띄우지 않음
   var ckQ = null;
   //   띠: 다시 보낼 것이 적혀 있는 동안은 체크 이름으로 켬(setOffline이 ckQ를 봄 — 12자료 rsQ와 같은 원칙) · 지우면 종전 규칙(어느 요청이든 성공하면 꺼짐)으로
-  function ckDrop(){ var oc = setOffline.cols; if (ckQ && ckQ.t) clearTimeout(ckQ.t); ckQ = null; if (oc && oc.checklist){ delete oc.checklist; oc.boot = 1; } }
+  function ckDrop(){ if (typeof sbDropMark === "function") sbDropMark("checklist");   // C331: 띠 글을 실제 상태로 다시(다시 보내기 동작 밖 — 이 한 줄만 더함)
+    var oc = setOffline.cols; if (ckQ && ckQ.t) clearTimeout(ckQ.t); ckQ = null; if (oc && oc.checklist){ delete oc.checklist; oc.boot = 1; } }
   function ckArm(){ var e = ckQ; if (e && !e.t && !e.stop && e.n < RS_DELAYS.length) e.t = setTimeout(function(){ e.t = null; if (ckQ === e) ckFire("timer"); }, RS_DELAYS[e.n]); }
   //   체크 저장 한 번의 끝: st = 응답 코드(0 = 끊김 · 200 = 들어감) · uid·g = 보낼 때의 회원·세션 · k = 그 저장의 보낸 차례(gwCallWatch의 rsSeq — 응답마다 rsLate가 먼저 셈)
   //   C329 검토: 차례로 판단 — 200이어도 그보다 뒤에 보낸 체크 저장이 나가 있거나 실패한 채(rsFly·rsBad)면 적은 것을 지우지 않음(앞 저장의 늦은 200이 뒤 고침의 다시 보내기를 지우던 것)

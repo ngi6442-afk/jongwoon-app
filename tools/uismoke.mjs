@@ -18402,7 +18402,8 @@ try {
     { const E = mkH(H); E.ex('loadDocuments()'); await E.flush(); E.saveFail.documents = 1; E.ex('documents.push({ id: "n1" }); saveDocuments();'); await E.flush();
       E.saveRej.documents = 1; E.ex('saveDocuments()'); await E.flush();
       E.S.documents.updated_at = 1500; E.getFail.documents = 1; E.ex('saveDocuments()'); await E.flush();
-      R.doc = E.toasts.filter((t) => t === '문서함 저장이 안 됐습니다 — 새로 고친 뒤 없으면 다시 해 주세요.').length + '|' + E.cs('documents'); R.docok = R.doc === '3|500,끊김,409,409'; }   // 검토: 문서함은 다시 읽으면 화면에서 빠져 '다시 해 주세요' 글 · C331 판 B-1: 500·끊김·409 모두 시안 문서함 한 글(번호 없음)
+      E.getFail.documents = 0; E.saveOrphan.documents = 1; E.ex('docSaveRetried = false; saveDocuments()'); await E.flush(); E.saveOrphan.documents = 0;   // C331 독립 확인: 내용 거절 400 = 거절 글(다시 해도 같은 거절)
+      R.doc = E.toasts.filter((t) => t === '문서함 저장이 안 됐습니다 — 새로 고친 뒤 없으면 다시 해 주세요.').length + '|' + E.toasts.filter((t) => t === '문서함 저장이 거절됐습니다 — 다시 보내지 않습니다. 관리자에게 알려 주세요.').length + '|' + E.cs('documents'); R.docok = R.doc === '3|1|500,끊김,409,409,400'; }   // 검토: 문서함은 다시 읽으면 화면에서 빠져 '다시 해 주세요' 글 · C331 판 B-1: 500·끊김·409 모두 시안 문서함 한 글(번호 없음)
     // 내 할 일: 읽기 실패 화면에서 더하기 = 막고 알림 + 다시 읽기 · 서버 3건 그대로 → 읽힌 뒤 더하기 = 서버 4건 · 못 읽은 채 저장 함수 = 보내지 않음 · 저장 500·끊김 = 알림
     { const E = mkH(H); E.getFail.mytasks = 1; E.ex('loadMyTasks()'); await E.flush();
       E.ex('document.getElementById("myTodoInput").value = "할 일 하나"; addMyTodo();');
@@ -24144,7 +24145,7 @@ try {
     await up(); E.next['save:vehicles'] = ['hold', 400]; E.ex('vehicles[0].a = 1; vehPending = true; doSaveVeh()'); await E.fl(); E.ex('vehicles[1].a = 5; vehPending = true; doSaveVeh()'); await E.fl(); await E.rel(); o.c298d = [E.pend(), E.srv.items[1].a];
     await up(); E.ex('rsTaint("vehicles")'); E.next['save:vehicles'] = ['hold', 'hold0']; E.ex('vehicles[0].a = 1; vehPending = true; doSaveVeh()'); await E.fl(); E.ex('vehicles[1].a = 5; vehPending = true; doSaveVeh()'); await E.fl(); await E.rel(); const c1 = E.pend(); await E.rel(502); o.c298c = [c1, E.pend(), E.srv.items[1].a];
     await up(); E.next['save:vehicles'] = ['hold', 'hold0']; E.ex('vehicles[0].a = 1; vehPending = true; doSaveVeh()'); await E.fl(); E.ex('vehicles[1].a = 5; vehPending = true; doSaveVeh()'); await E.fl(); await E.rel(); const e1 = E.pend(); E.srv.at = E.srv.at; await E.rel(200); o.c298e = [e1, E.pend()];   // 뒤 저장 200 = 풂
-    await up(); E.next['save:vehicles'] = ['hold']; E.ex('vehicles[0].a = 1; vehPending = true; doSaveVeh()'); await E.fl(); await E.edit(502, 'vehicles[1].a = 5'); const b0 = E.banner; await E.rel(); o.c298b = [b0, E.banner, E.pend()];
+    await up(); E.next['save:vehicles'] = ['hold']; E.ex('vehicles[0].a = 1; vehPending = true; doSaveVeh()'); await E.fl(); await E.edit(502, 'vehicles[1].a = 5'); const b0 = E.banner; await E.rel(); o.c298b = [b0, E.banner, E.pend(), E.ex('isOffline')];   // C331: 띠 보이기는 상태로(sbPaint) — rsHoldK가 되켜는 것은 isOffline으로 봄
     await up(); E.next['save:checklist'] = ['hold0', 'hold0']; E.ex('ENV.ck = function(){ pendingSave = true; gwCall("gw-data", { action: "save", collection: "checklist", doc: {} }).then(function(r){ if (r.status === 200) pendingSave = false; }); }; ENV.ck(); ENV.ck()'); await E.fl(); await E.rel(200); await E.rel(502); o.c298x = [E.ex('pendingSave')];
     // C298 2차: 저장 셋 — k1(서버엔 듦·응답 늦음) · k2(늦게 실패) · k3 409 → 병합 → 200(다 담김)이 먼저 → k2 502 → k1 200 = 대기 풂 · 쓰기 거절 403은 저장 함수가 내린 대기 그대로(앞 늦은 200·뒤 실패 모두)
     await up(); E.next['save:vehicles'] = ['hold', 'hold0']; E.ex('vehicles[0].a = 1; vehPending = true; doSaveVeh()'); await E.fl(); E.ex('vehicles[1].a = 5; vehPending = true; doSaveVeh()'); await E.fl(); await E.edit('ok', 'vehicles[1].b = 6'); E.hold.reverse(); await E.rel(502); await E.rel(); o.c298j = [E.pend(), E.srv.items[0].a, E.srv.items[1].a, E.srv.items[1].b];
@@ -24170,7 +24171,7 @@ try {
   };
   const exp242 = JSON.stringify({ ok: [1, []], s5: [[15000], 2, 0, 1, false], net: [15000], otherTab: [1, 1], otherTabEdit: [], viewer: [1, 1], screen: [1, 1], late: [], r404: [], r403: [1, 1], readOther: [], noRead: [], r500: [15000], reset: [[], []],
     s400: [2, [], true, 0, 0, false], s401: [2, [], true, 0, 0, false], s403: [2, [], true, 0, 0, false], s412: [2, [], true, 0, 0, false], quiet: [3, 0, [300000]], c409: [2, 0, 7, true, false, 1], c409on: [15000], h409: [], c409loop: [2, []],
-    pendRead: [1, 9], pendReadOk: [1, 0, 7], pendReadSame: [2, 1], reRead: [false, 2, 0], cutDel: [1, true, 0], cutRow: [1, true, 2], partRead: [1, 2], sameNew: 1, lateRead: [], s4b: [true, true, 1, 5, false], s4a: [true, 1, 5, false], s4t: [true, true], hh1: [true, true, 1, 5, false], hh2: [true, true, 5, false], hh3: [false, false, 5], sidForm: true, sidAgain: [2, true, false, true, 1, []], sidMine: [3, true, false, 5, 0, 1, true], sidOther: [3, 7, 5, 2, false], sidRevert: [0, false], sidRevert2: [0, false], sidReset: [2, true], sidLater: [2, false, true, 7], rvBack: [0, false, true], humanSame: [3, true], fkLate: [false, 3, 6], c298a: [true, 0, false], c298d: [true, 0], c298c: [true, true, 0], c298e: [true, false], c298b: [true, true, true], c298x: [true], c298j: [false, 1, 5, 6], c298w: [false], c298w2: [false, false], c298w3: [false, false], c298sd: [true, true, false, true, false, false, false, false], lostOwn: [2, false], human: ['vehicles:m1,vehicles:m1,vehicles:m2', 3, false, 0], late200: [true, 10], s4u: [true, true], after401: [4, false], gz: [1, true], cap: 9, cache: [1, 0], band: [true, false, true, true, false], bandReset: false, boxfix: [0, 0, 1] });
+    pendRead: [1, 9], pendReadOk: [1, 0, 7], pendReadSame: [2, 1], reRead: [false, 2, 0], cutDel: [1, true, 0], cutRow: [1, true, 2], partRead: [1, 2], sameNew: 1, lateRead: [], s4b: [true, true, 1, 5, false], s4a: [true, 1, 5, false], s4t: [true, true], hh1: [true, true, 1, 5, false], hh2: [true, true, 5, false], hh3: [false, false, 5], sidForm: true, sidAgain: [2, true, false, true, 1, []], sidMine: [3, true, false, 5, 0, 1, true], sidOther: [3, 7, 5, 2, false], sidRevert: [0, false], sidRevert2: [0, false], sidReset: [2, true], sidLater: [2, false, true, 7], rvBack: [0, false, true], humanSame: [3, true], fkLate: [false, 3, 6], c298a: [true, 0, false], c298d: [true, 0], c298c: [true, true, 0], c298e: [true, false], c298b: [true, true, true, true], c298x: [true], c298j: [false, 1, 5, 6], c298w: [false], c298w2: [false, false], c298w3: [false, false], c298sd: [true, true, false, true, false, false, false, false], lostOwn: [2, false], human: ['vehicles:m1,vehicles:m1,vehicles:m2', 3, false, 0], late200: [true, 10], s4u: [true, true], after401: [4, false], gz: [1, true], cap: 9, cache: [1, 0], band: [true, false, true, true, false], bandReset: false, boxfix: [0, 0, 1] });
   const got242 = await run242(html);
   const MUT242 = [['hit = own && lf && lf.j === j ? lf : null', 'hit = lf && lf.j === j ? lf : null'], ['hit = own && lf && lf.j === j ? lf : null', 'hit = null'],
     ['if (late){ rsHoldK(col, f, k); if (e && (rsBad[col] || 0) > k) return; }', 'if (late){ rsHoldK(col, f, k); }'], ['if (late){ rsHoldK(col, f, k);', 'if (late){'],
@@ -24269,9 +24270,10 @@ try {
     //   온라인 복귀의 다시 읽기가 실패(500)해도 2초 뒤 확인이 보냄
     await up(); E.online = false; await E.tog('x4', 'net'); E.next.get = [500]; E.online = true; E.L['w:online'](); await E.fl(); const n2 = E.saves.length; await E.fire(2000); o.offGet500 = [n2, E.saves.length, E.ids()].concat(E.st());
     //   띠: 다시 보낼 것이 적혀 있는 동안은 다른 자료의 성공이 끄지 않음 · 거절(400)로 지운 뒤엔 종전대로 꺼짐
-    await up(); await E.tog('v1', 500); E.ex('setOffline(false, "tasks")'); const bd1 = E.banner; E.next.save = []; await E.tog('v2', 400); E.ex('setOffline(false, "tasks")'); o.band = [bd1, E.banner, E.ex('ckQ === null')];
+    //   C331: 띠 보이기는 상태로(보낼 것이 남은 체크 = 띠 '다음 저장 때') — 켜 둔 컬렉션(체크 제 이름 · 지우면 "boot")은 isOffline으로 봄
+    await up(); await E.tog('v1', 500); E.ex('setOffline(false, "tasks")'); const bd1 = E.banner, io1 = E.ex('isOffline'); E.next.save = []; await E.tog('v2', 400); E.ex('setOffline(false, "tasks")'); o.band = [bd1, E.banner, E.ex('ckQ === null'), io1, E.ex('isOffline')];
     //   계정이 바뀌어 자동이 적은 것을 버리면(ckFire) 띠도 종전 규칙으로 — 다른 자료의 성공이 끔
-    await up(); await E.tog('v3', 500); E.tok = b64u329({ mid: 'm2' }) + '.sig'; await E.fire(); E.ex('setOffline(false, "tasks")'); o.band2 = [E.ex('ckQ === null'), E.banner];
+    await up(); await E.tog('v3', 500); E.tok = b64u329({ mid: 'm2' }) + '.sig'; await E.fire(); E.ex('setOffline(false, "tasks")'); o.band2 = [E.ex('ckQ === null'), E.banner, E.ex('isOffline')];
     // ② 서버 500 → 브라우저는 온라인 그대로 → 15초 타이머로 다시 보냄(들어감)
     await up(); await E.tog('y1', 500); const t1 = E.live().join('/'); await E.fire(); o.s500 = [t1, E.saves.join(' '), E.ids(), E.toasts].concat(E.st());
     // ③ 400·412 거절 = 다시 보내지 않음(타이머 없음 · 다시 읽기·온라인·화면 복귀·폴에도 안 나감 · 대기는 남음)
@@ -24318,7 +24320,7 @@ try {
     await up(); await E.tog('r3', 'hold0'); await E.tog('r4', 'ok'); await E.rel('net'); o.revNet = [E.ids(), E.live().filter((x) => x > 0).length].concat(E.st());
     return JSON.stringify(o);
   };
-  const exp329 = JSON.stringify({ off: ['15000', true, 3, 4, 4, 'x1,x2,x3', 3, false, false, false], offGet500: [1, 2, 'x4', false, false, false], band: [true, false, true], band2: [true, false], s500: ['15000', 'm1:500 m1:ok', 'y1', 1, false, false, false], s400: [0, 1, true], s412: [0, 1], s403: [0, 1, false],
+  const exp329 = JSON.stringify({ off: ['15000', true, 3, 4, 4, 'x1,x2,x3', 3, false, false, false], offGet500: [1, 2, 'x4', false, false, false], band: [true, true, true, true, false], band2: [true, true, false], s500: ['15000', 'm1:500 m1:ok', 'y1', 1, false, false, false], s400: [0, 1, true], s412: [0, 1], s403: [0, 1, false],
     other: ['o1,w1', 2], other409: ['o2,w2', 3], c409: [1, '60000', 3], otherDel: 'w3', swap: ['m1:net', ''], tok: 'm1:500', oldGen: [true, 0], cap: [9, 9, 2, 1],   // C331 판 B-1: 알림 = 사람 저장 실패 1 + 자동이 상한으로 멈춘 때 '계속 안 됩니다' 1(자동 실패마다는 0)
     visGo: [4, 5, 'g1', false, false, false], pollGo: [5, 'g2', false, false, false], ok: [1, 0, false, false, false], timer: 1,
     late: [[true, true, true], ['b1', true, true, true], ['b1,b2', false, false, false], 'm1:500 m1:hold m1:500 m1:ok'], late2: [['a1', true, true, true], ['a1,a2', false, false, false]], late3: [['d1', true, true, true], ['d1,d2', false, false, false]], late4: [1, '60000', 1], late5: [0, '15000', 'h1,h2,h3', false, false, false],
@@ -24349,14 +24351,19 @@ try {
   const b64uB = (o) => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const WKB = '2026-11-23';
   const mkB = (h) => {
-    const E = { now: 1e6, me: 'm1', tok: b64uB({ mid: 'm1' }) + '.sig', timers: [], saves: [], next: {}, toasts: [], online: true, dom: {}, errs: [], srv: { vehicles: 10, onbid: 10, clients: 10, checklist: 10 } };
+    const E = { now: 1e6, me: 'm1', tok: b64uB({ mid: 'm1' }) + '.sig', timers: [], saves: [], next: {}, toasts: [], online: true, dom: {}, errs: [], L: {}, appr: [], alerts: [], srv: { vehicles: 10, onbid: 10, clients: 10, checklist: 10 } };
     const src = ['var sessViewerId = "m1", pendingSave = false, saveTimer = null, isOffline = false, records = {}, checkRecTs = {}, customItems = {}, checkScopes = {}, checkScopeTs = {}, checkAssignee = {}, checkAssigneeTs = {}, checkReview = {}, checkReviewTs = {}, currentSha = null;',
       'var API = "https://api.github.com/repos/o/r/contents/data/", CHECK_API = API + "checklist.json", VEH_API = API + "vehicles.json", ONBID_API = API + "onbid.json", CLIENT_API = API + "clients.json", GW_GZ_MIN = 1048576;',
       'var vehicles = [{ id: "v1", no: "가짜1" }], vehSha = "gw", vehPending = false, vehSaveTimer = null, onbids = [{ id: "o1" }], onbidSha = "gw", onbidPending = false, onbidSaveTimer = null, clients = [{ id: "c1" }], cliSha = "gw", cliLoaded = true, cliDirty = {};',
       'var tasksPending = false, recPending = false, licPending = false, licenses = [], duties = [], CLI_BIZ13_MSG = "십삼";',
       'var _colBase = { vehicles: 10, onbid: 10, clients: 10, checklist: 10 }, _col409 = {}, _col409t = {}, _COL409_MS = 30000, _colRead403 = {};',
       'var document = { addEventListener: function(){}, hidden: false, getElementById: function(id){ var D = ENV.dom; if (!D[id]) D[id] = { id: id, textContent: "", className: "", shown: false, classList: { add: function(c){ if (c === "show") D[id].shown = true; }, remove: function(c){ if (c === "show") D[id].shown = false; } } }; return D[id]; } };',
-      'var window = { addEventListener: function(){} };',
+      'var window = { addEventListener: function(n, f){ (ENV.L[n] = ENV.L[n] || []).push(f); } };',   // 실제 online/offline 듣는 곳을 부르려고 적어 둠
+      'var tasks = [{ id: "t1", title: "가짜지시" }], tasksSha = "gw", tasksPending = false, tasksSaveTimer = null, TASKS_API = API + "tasks.json", fam = [{ id: "f1" }], famPending = false, famSaveTimer = null, famBase = 10;',
+      'var myTodos = [{ id: "y1", text: "가짜" }], myTodoSha = "gw", myTodoLoaded = true, MYTASKS_API = API + "mytasks.json", MYTODO_UNREAD_MSG = "못 읽음", SNAP_REQUIRED_MSG = "x";',
+      'var apprPendingCreates = [], apprFlushBusy = false, CUR = { id: "m1", name: "가짜", admin: false };',
+      'function curMember(){ return CUR; } function isAdmin(){ return false; } function apprRefresh(){} function apprToastShow(m){ ENV.appr.push(String(m)); } function alert(m){ ENV.alerts.push(String(m)); } var localStorage = { setItem: function(){}, getItem: function(){ return null; } };',
+      'function saveTasksCache(){} function mergeTasks(a){ return a; } function renderTasks(){} function renderSummary(){} function csAlignTasksAll(){} function loadTasks(){} function gwKeptReload(){} function mergeFam(a){ return a; }',
       'function myId(){ return ENV.me; } function gwToken(){ return ENV.tok; } function getToken(){ return ENV.tok; } function ghHeaders(){ return {}; } function gwHeaders(){ return {}; } function gwToast(m){ ENV.toasts.push(String(m)); } function onSessionInvalid(){ ENV.inval = (ENV.inval || 0) + 1; }',
       'function b64DecodeUnicode(s){ return B64D(s); } function b64EncodeUnicode(s){ return B64E(s); } function saveCache(){} function loadCache(){ return null; } function renderList(){} function renderSummary(){} function clearToken(){} function showTokenScreen(){} function saveVehiclesCache(){} function _rawFetch(){ throw new Error("raw"); }',
       'function hasOwnKey(o, k){ return Object.prototype.hasOwnProperty.call(o, k); } function mgEq(a, b){ return JSON.stringify(a) === JSON.stringify(b); } function mergeBidsLocal(a){ return a; } function cliMergeRemote(b){ return { items: b }; }',
@@ -24370,13 +24377,15 @@ try {
       'function applyScopeMerge(){ return 0; } function mergeCustom(l){ return l; } function mergeVeh(a){ return a; } function renderVehicles(){} function renderDashboard(){}',
       'function fetch(u, o){ return window.fetch(u, o); }',
       'function tog(id){ if (!records.weekly) records.weekly = {}; if (!records.weekly["' + WKB + '"]) records.weekly["' + WKB + '"] = {}; records.weekly["' + WKB + '"][id] = "2026-11-27"; pendingSave = true; doSave(); }',
-      'rsOk.vehicles = 1; rsOk.onbid = 1;',   // 온전한 읽기 뒤(자동 켜짐) — 끄는 장면은 rsOk를 지움
+      fnB(h, 'scheduleTasksSave'), fnB(h, 'doSaveTasks'), fnB(h, 'resolveTasksConflictAndRetry'), fnB(h, 'doSaveFam'), fnB(h, 'saveMyTasks'), fnB(h, 'apprSavePending'), fnB(h, 'apprFlushCreates'),
+      fnB(h, 'cleanIdent'), fnB(h, 'doMemberLogin'), fnB(h, 'saveChangePin'),   // C331 검토 빈틈: 로그인·PIN 5xx · 상신 대기 401 · 지시·가족친화·내 할 일 실패 글을 실제 함수로
+      'rsOk.vehicles = 1; rsOk.onbid = 1; rsOk.tasks = 1;',   // 온전한 읽기 뒤(자동 켜짐) — 끄는 장면은 rsOk를 지움
       'return { ex: function(s){ return eval(s); } };'].join('\n');
     //   서버 꼴: 저장 = 그 자료의 다음 응답(ok · 숫자 · net 끊김 · d403(기기) · w403(권한)) · err_log = 한 줄 적음
     E.reply = (b) => {
       if (b.action === 'err_log') { E.errs.push(b.msg); return Promise.resolve({ status: 200, body: {} }); }
       if (b.action === 'get') return Promise.resolve({ status: 200, body: { doc: { items: [], records: {}, updated_at: E.srv[b.collection] || 1 } } });
-      if (b.action !== 'save') return Promise.resolve({ status: 200, body: {} });
+      if (b.action !== 'save') { const qa = E.next[b.action], sa = qa && qa.length ? qa.shift() : 200; return Promise.resolve({ status: sa, body: {} }); }   // 로그인·PIN·상신 = 그 동작의 다음 응답
       const q = E.next[b.collection], st = q && q.length ? q.shift() : 'ok'; E.saves.push(b.collection + ':' + st);
       if (st === 'net' || !E.online) return Promise.reject(new TypeError('Failed to fetch'));
       if (st === 'w403') return Promise.resolve({ status: 403, body: { error_code: 'NO_WRITE' } });
@@ -24392,7 +24401,10 @@ try {
     E.band = () => { const b = E.dom.offlineBanner; return b && b.shown ? b.textContent : ''; };
     E.last = () => E.toasts[E.toasts.length - 1] || '';
     E.save = async (what, st) => { E.next[what === 'checklist' ? 'checklist' : what] = [].concat(st); if (what === 'vehicles') E.ex('vehicles[0].memo = "x' + E.now++ + '"; scheduleVehSave()'); if (what === 'onbid') E.ex('onbids[0].memo = "x' + E.now++ + '"; scheduleOnbidSave()');
-      if (what === 'clients') E.ex('cliDirty.c1 = (cliDirty.c1 || 0) + 1; saveClients()'); if (what === 'checklist') E.ex('tog("k' + E.now++ + '")'); await E.fl(); await E.tick(); };
+      if (what === 'clients') E.ex('cliDirty.c1 = (cliDirty.c1 || 0) + 1; saveClients()'); if (what === 'checklist') E.ex('tog("k' + E.now++ + '")');
+      if (what === 'tasks') E.ex('tasks[0].memo = "x' + E.now++ + '"; scheduleTasksSave()'); if (what === 'family') E.ex('famPending = true; doSaveFam()'); if (what === 'mytasks') E.ex('saveMyTasks()'); await E.fl(); await E.tick(); };
+    E.win = async (n) => { (E.L[n] || []).forEach((f) => f()); await E.fl(); };   // 실제 online/offline 듣는 곳(띠 글)
+    E.toastShown = () => !!(E.dom.gwToast && /\bshow\b/.test(E.dom.gwToast.className || ''));
     E.kick = async (n, st, w) => { for (let i = 0; i < n; i++) { E.next[w] = [st]; E.ex(w === 'checklist' ? 'ckRetryKick("online")' : 'saveRetryKick("online")'); await E.fl(); await E.tick(); } };
     return E;
   };
@@ -24429,18 +24441,42 @@ try {
     const sv = E.errs.filter((m) => /^저장 실패 /.test(m)).length, sc = E.errs.filter((m) => m === '화면 오류 하나').length;
     for (let i = 0; i < 12; i++) E.ex('reportErr("화면 오류 ' + i + '", "app.js:2")'); await E.fl(); E.ex('sbLog("onbid", 500)'); await E.fl();
     o.quota = [sv, sc, E.errs.filter((m) => /^화면 오류/.test(m)).length, E.errs.filter((m) => /^저장 실패 /.test(m)).length];
+    // ── 독립 확인(11/29) 결함 1: 자동이 꺼지거나 비워진 뒤 띠 = 실제 상태(대기 남음 = '다음 저장 때' · 없음 = 끔) · 로그아웃 = 띠·알림 비움
+    up(); E.ex('imSt("vehicles").base = { v1: { id: "v1", no: "가짜1" } }'); await E.save('vehicles', 500); const cu0 = E.band(); E.ex('vehicles.length = 0'); await E.kick(1, 500, 'vehicles'); o.cuts = [cu0, E.band(), E.ex('!!rsQ.vehicles'), E.ex('vehPending')];   // 줄 빼는 목록 = 자동이 지움(rsCuts)
+    up(); await E.save('vehicles', 500); E.ex('saveRetryReset()'); await E.fl(); o.reset = [E.band(), E.ex('vehPending')];   // 세션 만료(onSessionInvalid가 부르는 그 함수)
+    up(); await E.save('vehicles', 500); E.dom.gwToast = E.dom.gwToast || { classList: { add() {}, remove() {} } }; E.dom.gwToast.className = 'gw-toast show warn'; E.ex('saveRetryReset(); sbReset()'); /* clearSessionData·sessViewerSwap의 두 줄 순서 그대로(정적 검사 rst331) */ await E.fl(); o.logout = [E.band(), E.dom.gwToast.className, E.ex('isOffline')];
+    up(); await E.save('vehicles', 500); E.ex('vehPending = false; rsDrop("vehicles")'); await E.fl(); o.dropNone = [E.band(), E.ex('isOffline')];   // 대기도 없음 = 띠 끔(옛 '오프라인 — 연결되면 자동 저장' 글로 남지 않음 · isOffline은 종전대로 "boot")
+    up(); await E.save('checklist', 500); E.tok = b64uB({ mid: 'm2' }) + '.sig'; await E.kick(1, 500, 'checklist'); o.kDrop = [E.band(), E.ex('ckQ === null')];   // 체크: 계정이 바뀌어 ckFire가 지움(ckDrop)
+    // 결함 2: 대기 중 그 자료를 다시 읽어도(setOffline(false, col)) 띠 남음 · 자동이 멈추면 띠 '계속 안 됨' + 알림 한 번
+    up(); await E.save('vehicles', 500); E.ex('setOffline(false, "vehicles")'); await E.fl(); const ro = E.band(); await E.kick(8, 500, 'vehicles'); o.readOff = [ro, E.band(), E.toasts.filter((t) => t === stop_('차량')).length, E.ex('isOffline')];
+    //   자동 없이 실패한 뒤 이 자료의 200(저장 타이머가 또 걸려 대기 표시가 남아도) = 실패 기록 지움 → 띠 끔
+    up(); E.ex('delete rsOk.vehicles'); await E.save('vehicles', 500); const rc0 = E.band(); E.next.vehicles = ['ok']; E.ex('vehSaveTimer = 77; doSaveVeh()'); await E.fl(); o.recClear = [rc0, E.band(), E.ex('vehPending')];
+    // 결함 3: 서버 오류 띠가 켜진 채 실제로 끊김·연결 = 실제 online/offline 듣는 곳이 글을 다시
+    up(); await E.save('vehicles', 500); const of0 = E.band(); E.online = false; await E.win('offline'); const of1 = E.band(); E.online = true; await E.win('online'); o.off = [of0, of1, E.band()];
+    // 검사 빈틈(실제 함수): 지시 쓰기 거절·기기 · 가족친화 403 둘 · 내 할 일 409 · 공매 기기 · 로그인 5xx/401 · PIN 5xx/형식 · 상신 대기 401/503
+    up(); await E.save('tasks', 'w403'); o.tW = [E.band(), E.toasts.join(' | ')]; up(); await E.save('tasks', 'd403'); o.tD = E.toasts.join(' | ');
+    up(); await E.save('family', 'w403'); o.fW = [E.toasts.join(' | '), E.ex('famPending')]; up(); await E.save('family', 'd403'); o.fD = E.toasts.join(' | ');
+    up(); await E.save('mytasks', 409); o.my409 = E.toasts.join(' | '); up(); await E.save('onbid', 'd403'); o.oD = E.toasts.join(' | ');
+    up(); E.ex('document.getElementById("memberUid").value = "m1"; document.getElementById("memberPin").value = "1234"; document.getElementById("memberKeep").checked = false'); E.next.login = [503]; E.ex('doMemberLogin()'); await E.fl(); const lg = E.dom.memberErr.textContent; E.next.login = [401]; E.ex('doMemberLogin()'); await E.fl(); o.login = [lg, E.dom.memberErr.textContent];
+    up(); E.ex('document.getElementById("pinCur").value = "1111"; document.getElementById("pinNew").value = "2222"'); E.next.set_pin = [500]; E.ex('saveChangePin()'); await E.fl(); const pn = E.dom.pinErr.textContent; E.next.set_pin = [400]; E.ex('saveChangePin()'); await E.fl(); o.pin = [pn, E.dom.pinErr.textContent];
+    up(); E.ex('apprPendingCreates = [{ mid: "m1", kind: "x", title: "가짜 상신" }]'); E.next.approval_create = [401]; E.ex('apprFlushCreates()'); await E.fl(); const ap = [E.ex('ENV.inval || 0'), E.appr.length]; E.next.approval_create = [503]; E.ex('apprFlushCreates()'); await E.fl(); o.appr = ap.concat([E.appr.join(' | '), E.ex('apprPendingCreates.length')]);
     return JSON.stringify(o);
   };
-  const expB = JSON.stringify({ v500: [W_, ''], vStop: [stop_('차량'), '', 8, true], vNet: [A_, ''], vNa: [next_('차량'), ''], v400: ['', rej_('차량')], v412: ['', CF_, 3, true], vW: ['', deny_('차량')], vD: ['', DV_],
+  const expB = JSON.stringify({ v500: [W_, ''], vStop: [stop_('차량'), stop_('차량'), 8, true], vNet: [A_, ''], vNa: [next_('차량'), ''], v400: ['', rej_('차량')], v412: ['', CF_, 3, true], vW: ['', deny_('차량')], vD: ['', DV_],
     ok: ['', '', 0, 'vehicles:ok onbid:ok clients:ok checklist:ok'], v409: ['', '', ''], vBack: ['', ''],
     o500: ['', wait_('공매·부동산')], oStop: [1, 2, ''], oNet: ['', A_], o400: ['', rej_('공매·부동산')], oW: ['', deny_('공매·부동산')],
     c500: ['', next_('거래처 대장')], cNet: ['', N_], c400: ['', rej_('거래처 대장')], cD: ['', DV_],
     k500: [W_, wait_('주기업무')], kStop: [stop_('주기업무'), 1, 2], kNet: [A_, A_], k400: ['', rej_('주기업무')], k412: ['', CF_], kW: ['', deny_('주기업무')], kD: ['', DV_],
-    log: ['저장 실패 차량 500', '저장 실패 차량 끊김', '저장 실패 공매·부동산 403', '저장 실패 주기업무 400', '저장 실패 차량 412'], quota: [5, 1, 10, 5] });
+    log: ['저장 실패 차량 500', '저장 실패 차량 끊김', '저장 실패 공매·부동산 403', '저장 실패 주기업무 400', '저장 실패 차량 412'], quota: [5, 1, 10, 5],
+    cuts: [W_, next_('차량'), false, true], reset: [next_('차량'), true], logout: ['', 'gw-toast', false], dropNone: ['', true], kDrop: [next_('주기업무'), true],
+    readOff: [W_, stop_('차량'), 1, false], recClear: [next_('차량'), '', true], off: [W_, A_, W_],
+    tW: ['', deny_('지시')], tD: DV_, fW: [deny_('가족친화 대장'), true], fD: DV_, my409: CF_, oD: DV_,
+    login: ['서버 오류로 로그인하지 못했습니다 — 잠시 뒤 다시 해 주세요.', '아이디 또는 PIN이 올바르지 않습니다.'], pin: ['서버 오류로 바꾸지 못했습니다 — 잠시 뒤 다시 해 주세요.', '변경 실패 — PIN 형식 확인.'],
+    appr: [1, 0, '상신 대기 중 — 자동으로 다시 보냅니다', 1] });
   const gotB = await runB(html);
   //   결함 사본: 글·띠 고르기를 하나씩 되돌림 — 같은 장면에서 결과가 달라져야 함
   const MUTB = [
-    ['    for (i = 0; i < cs.length; i++){ q = sbQ(cs[i]); if (q && q.stop) return sbMsg(sbName(cs[i]), "stop"); }', ''],   // 띠: 멈춤 글 걷음
+    ['    for (i = 0; i < auto.length; i++){ q = sbQ(auto[i]); if (q && q.stop) return sbMsg(sbName(auto[i]), "stop"); }', ''],   // 띠: 멈춤 글 걷음
     ['    if (st === 412) return;\n    if (st >= 400 && st < 500){ saveFailToast(sbName(col), st); return; }', '    if (st === 412){ sbBand(col, st); return; }\n    if (st >= 400 && st < 500){ saveFailToast(sbName(col), st); return; }'],   // 412에도 띠(종전 꼴)
     ['    if (st >= 400 && st < 500){ saveFailToast(sbName(col), st); return; }\n    sbBand(col, st);', '    sbBand(col, st);'],   // 거절도 띠
     ['    return sbMsg(what, q ? "wait" : "next");', '    return sbMsg(what, "next");'],   // 자동 있는 자료도 '다음 저장 때'
@@ -24458,7 +24494,18 @@ try {
     ['else saveFailToast("거래처 대장", 400); });', '});'],   // 거래처 그 밖 400 무소식(종전)
     ['(sv ? errSaveCount>=5 : errCount>=10)', 'errCount>=10'],   // 몫 하나(종전) — 저장 실패가 화면 오류 몫을 먹음
     ['errSent[k]=1; if(sv) errSaveCount++; else errCount++;', 'errSent[k]=1; errCount++;'],   // 저장 실패도 화면 오류 몫으로 셈
-    ['sv ? errSaveCount>=5 :', 'sv ? errSaveCount>=10 :']];   // 저장 실패 몫 10
+    ['sv ? errSaveCount>=5 :', 'sv ? errSaveCount>=10 :'],   // 저장 실패 몫 10
+    // 독립 확인(11/29)의 되돌림 7가지(my_mut_all.mjs 그대로) — 실제 함수 장면으로 잡힘
+    ['    if (st === 409 || st === 412) return sbMsg(what, "conflict");', ''], ['saveDeniedToast("공매·부동산", json.deny)', 'saveDeniedToast("공매·부동산")'], ['        if (json.write_denied) saveDeniedToast("지시", json.deny);', ''],
+    ['      else if(res.status===403) saveDeniedToast("가족친화 대장", res.body&&res.body.error_code);', ''], ['res.status >= 500 ? "서버 오류로 로그인하지 못했습니다 — 잠시 뒤 다시 해 주세요." : "아이디 또는 PIN이 올바르지 않습니다."', '"아이디 또는 PIN이 올바르지 않습니다."'],
+    ['        if (res.status === 401 && typeof onSessionInvalid === "function") onSessionInvalid();', '        if (0) onSessionInvalid();'], ['          : res.status >= 500 ? "서버 오류로 바꾸지 못했습니다 — 잠시 뒤 다시 해 주세요."   // C331 판 B-1(시안 상황 10)\n', ''],
+    // 결함 1·2·3 고침을 하나씩 되돌림
+    ['  function rsDrop(col){ if (typeof sbDropMark === "function") sbDropMark(col);', '  function rsDrop(col){'], ['  function ckDrop(){ if (typeof sbDropMark === "function") sbDropMark("checklist");', '  function ckDrop(){'],
+    ['      var on = st || (isOffline && !(setOffline.dropBoot && ks.length === 1 && ks[0] === "boot"));', '      var on = isOffline;'], ['      var on = st || (isOffline && !(setOffline.dropBoot && ks.length === 1 && ks[0] === "boot"));', '      var on = st || isOffline;'],
+    ['    if (typeof rsQuiet !== "undefined" && rsQuiet) sbStopSay(col);\n    if (st === 412) return;', '    if (st === 412) return;'], ['    if (!sbPend(col)){ delete r[col]; return ""; }', ''],
+    [' if (s === 200 && sbBand.st) delete sbBand.st[col];', ''], ['      setOffline.cols = {}; setOffline.dropBoot = 0; sbBand.st = {}; isOffline = false; sbStopSay.at = {};', '      sbStopSay.at = {};'],
+    ['  try { window.addEventListener("online", function(){ sbPaint(); }); window.addEventListener("offline", function(){ sbPaint(); }); } catch(e){}', ''],
+    ['    sbPaint(); Promise.resolve().then(sbPaint);   // 저장 200 길은', '    sbPaint();   // 저장 200 길은']];
   const mB = [];
   for (const [a, b] of MUTB) { if (html.split(a).length !== 2) { mB.push('자리 ' + (html.split(a).length - 1) + ' ' + a.slice(0, 50)); continue; } let r; try { r = await runB(html.replace(a, () => b)); } catch (e) { r = 'err'; } mB.push(r === gotB ? '못 잡음 ' + a.slice(0, 60) : 1); }
   //   오류 기록 한 줄에 자료 이름·응답 번호 말고는 없음(사람 이름·id·칸 값) — 모든 장면의 기록 꼴
@@ -24466,7 +24513,9 @@ try {
   //   화면에서 응답 번호를 빼고(옛 '(서버 응답 '·'(연결 끊김)' 글 0) · 옛 띠 글은 저장 실패가 아닌 띠에만(sbMsg 기본 한 곳 + 띠 처음 글)
   //   알림 상자 폭: 폰 폭(480 이하)에서만 글 길이만큼(최대 92vw) · PC 규칙 줄 그대로(실제 화면 폭 재기는 C331_판B1_전수표_1129.md)
   const css331 = html.split('  @media (max-width:480px){ .gw-toast{width:max-content;box-sizing:border-box;} }').length === 2 && html.indexOf('  .gw-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:92vw;background:#2B2B2B;color:#fff;') > 0;
-  const st331 = css331 && html.indexOf('"(서버 응답 "') < 0 && html.indexOf('"(연결 끊김)"') < 0 && html.split('오프라인 — 연결되면 자동 저장').length === 3 && html.indexOf('변경을 서버가 받지 않았습니다(저장 권한이나 기기 승인을 확인해 주세요)') < 0;
+  //   로그아웃(clearSessionData)·보는 사람 바뀜(sessViewerSwap)이 sbReset을 부름(sbReset 동작은 위 logout 장면)
+  const rst331 = /if \(typeof saveRetryReset === "function"\) saveRetryReset\(\);[^\n]*\n    if \(typeof sbReset === "function"\) sbReset\(\);/.test(fnB(html, 'clearSessionData')) && /saveRetryReset\(\);[^\n]*\n    if \(typeof sbReset === "function"\) sbReset\(\);/.test(fnB(html, 'sessViewerSwap'));
+  const st331 = rst331 && css331 &&html.indexOf('"(서버 응답 "') < 0 && html.indexOf('"(연결 끊김)"') < 0 && html.split('오프라인 — 연결되면 자동 저장').length === 3 && html.indexOf('변경을 서버가 받지 않았습니다(저장 권한이나 기기 승인을 확인해 주세요)') < 0;
   T('C331 판 B-1 저장 실패 화면 글(실행 — 실제 공통 길·등록부·setOffline·띠 글·실패 글·saveDeniedToast·차량·공매·거래처·체크 저장·ck 다시 보내기·reportErr): 띠 자료 500 = 띠 "저장 대기 — 자동으로 다시 보냅니다" · 끊김 = "인터넷 연결 끊김 — 연결되면 자동으로 다시 보냅니다" · 자동 꺼짐 = "… 다음에 저장할 때 같이 보냅니다" · 8번 더 = "… 계속 안 됩니다" · 400 = 거절 글(띠 없음) · 409 셋(412) = 충돌 글(띠 없음) · 403 = 권한·기기 글 가름 · 회복 200 = 띠 꺼짐 · 알림 자료 = 자동/끊김/멈춤 한 번/거절/권한 · 자동 없는 자료 = 다음 저장 때·그 밖 400 거절 · 체크 = 띠+글·멈춤 한 번·400 거절·412 충돌만 · 정상 200 = 글·띠·기록 0 · 오류 기록 "저장 실패 <자료> <번호|끊김>"(자료 이름·번호만 · 같은 글 한 번 · 409 한 번 안 적음) · 몫 나누기(저장 실패 11가지 = 5줄 · 그 뒤 화면 오류 한 줄 들어감 · 화면 오류 10줄 한도 그대로) · 결함 사본 ' + MUTB.length,
     gotB === expB && logShape && st331 && mB.every((x) => x === 1), JSON.stringify({ same: gotB === expB, got: gotB, logShape, st331, mut: mB.filter((x) => x !== 1) }));
 } catch (e) { console.log('  (C331 검사 생략 — ' + e.message + ')'); fails++; }
