@@ -26022,6 +26022,33 @@ try {
   T('C322 결함 사본 ' + MU322.length + '벌(고친 줄을 하나씩 되돌림)이 전부 ✗', mres322.length === 0, mres322.join(' · '));
 } catch (e) { console.log('  (C322 검사 생략 — ' + e.message + ')'); fails++; }
 
+// ── C333(원장 C333 · 11/29): 자기평점 창 신용 칸 BB−(기업어음 B°)를 BBB−~BB°와 나눔 — 예규 별표5 BB− 9.8(제393호 PDF 113쪽) · 별표6 9.8 × 5/10 = 4.9(PDF 117쪽) · 별표7 = 별표6 신용 점수(PDF 119쪽)
+//    · 교육청(경북 2023) 3. 경영상태평가 표는 BBB−·BB+·BB°·BB−가 한 칸(9.5/4.8/4.8)이라 t2와 같은 값 · 회사 기본값(건설 t3 · 환경 t2 = BB°) 그대로 · 예규 판(373·393)과 무관
+try {
+  const fn333 = (src, name) => { const i = src.indexOf('function ' + name + '('); if (i < 0) throw new Error('함수 없음: ' + name); let d = 0, st = false; for (let j = i; j < src.length; j++) { const ch = src[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return src.slice(i, j + 1); } } throw new Error('짝 없음'); };
+  const var333 = (src, name) => { const i = src.indexOf('var ' + name + '='); if (i < 0) throw new Error('값 없음: ' + name); if (src[i + name.length + 5] !== '{') return src.slice(i, src.indexOf(';', i) + 1); let d = 0, st = false; for (let j = i; j < src.length; j++) { const ch = src[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return src.slice(i, src.indexOf(';', j) + 1); } } throw new Error('짝 없음'); };
+  const run333 = (src) => {
+    const S = new Function([...['QUAL_CFG', 'QUAL_LG7', 'QUAL_LG6', 'QUAL_LG5', 'QUAL_DEF', 'QUAL_YE393_FROM'].map((n) => var333(src, n)), fn333(src, 'qualSmallFull'), fn333(src, 'qualScores'), 'return { s:qualScores, def:QUAL_DEF };'].join('\n'))();
+    const m = (basis, tier, credit, ye) => S.s({ basis, tier, perf: 1e9, credit, safety: 'none_new', local: false, pledge: false, tax: false, bid: 0, pre: 0, a: 0, ye: ye || 0, bud: 150000000 }).mgmt;
+    const r = {};
+    const B = [['lg7', 'mid'], ['lg6', 'mid'], ['lg5', 'mid'], ['gbe', 'hi'], ['gbe', 'mid'], ['gbe', 'lo']];
+    r.bbm = B.map((b) => m(b[0], b[1], 't2m')).join() === '4.9,4.9,9.8,9.5,4.8,4.8';
+    r.t2 = B.map((b) => m(b[0], b[1], 't2')).join() === '5,5,10,9.5,4.8,4.8' && B.map((b) => m(b[0], b[1], 't3')).join() === '4.8,4.8,9.6,9,4.5,4.5';
+    r.ye = B.every((b) => m(b[0], b[1], 't2m', 373) === m(b[0], b[1], 't2m', 393));
+    r.def = S.def.con.credit.v === 't3' && S.def.env.credit.v === 't2';
+    const sel = (src.match(/<select id="xqCredit"[\s\S]*?<\/select>/) || [''])[0];
+    r.opt = /<option value="t2">BBB− ~ BB° \(A3−~B\+\)<\/option>\s*<option value="t2m">BB− \(B°\)<\/option>/.test(sel) && (sel.match(/<option /g) || []).length === 6;
+    return r;
+  };
+  const R333 = run333(html), ok333 = (r) => Object.values(r).every((v) => v === true);
+  T('C333 신용 칸 BB−: 별표7·6 4.9 · 별표5 9.8 · 교육청 3구간 9.5/4.8/4.8(t2와 같음) · BBB−~BB°·B급 값 그대로 · 예규 373·393 같음 · 회사 기본값 건설 t3·환경 t2 · 창 칸 여섯(BB− 따로)', ok333(R333), JSON.stringify(R333));
+  const MU333 = [['별표7 BB−', 'mgmt:{t1:5,t2:5,t2m:4.9,t3:4.8,t4:3}, mgmtNone:3,\n    price:90, priceEx:85, exRate:0.9025, pivot:0.90, ability:10, local:1 };\n  // C244', 'mgmt:{t1:5,t2:5,t2m:5,t3:4.8,t4:3}, mgmtNone:3,\n    price:90, priceEx:85, exRate:0.9025, pivot:0.90, ability:10, local:1 };\n  // C244'],
+    ['별표5 BB−', 'mgmt:{t1:10,t2:10,t2m:9.8,', 'mgmt:{t1:10,t2:10,t2m:10,'], ['교육청 BB−', 'mgmt:{t1:10,t2:9.5,t2m:9.5,', 'mgmt:{t1:10,t2:9.5,'],
+    ['창 칸', '\n          <option value="t2m">BB− (B°)</option>', '']];
+  const mres333 = MU333.map((x) => { if (html.indexOf(x[1]) < 0) return x[0] + ':원문 없음'; let rr; try { rr = run333(html.split(x[1]).join(x[2])); } catch (e) { return x[0] + ':실행 오류 ' + e.message; } return ok333(rr) ? x[0] + ':못 잡음' : ''; }).filter(Boolean);
+  T('C333 결함 사본 ' + MU333.length + '벌이 전부 ✗', mres333.length === 0, mres333.join(' · '));
+} catch (e) { console.log('  (C333 검사 생략 — ' + e.message + ')'); fails++; }
+
 // ── v583(C322 적격 계산기 예규 판 · 원장 C322): 실행 검사는 위 C244 입찰·C322 블록 · 여기는 문서·판 번호 정확 검사
 try {
   const rd583 = (p) => readFileSync(join(ROOT, p), 'utf8');
