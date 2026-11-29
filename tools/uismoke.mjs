@@ -24364,7 +24364,7 @@ try {
       'function gwGzip(){ return Promise.resolve(null); } function gwSend(fn, txt){ return ENV.reply(JSON.parse(txt)); }',
       cutB(h, '  function gwCall(fn, body){', '  function _ghResp('), cutB(h, '  function _ghResp(', '  function onSessionInvalid('), cutB(h, '  window.fetch = function(url, opts){', '  function getToken(){'),
       cutB(h, '  function setOffline(state, col){', '  // 화면 알림(v331)'), cutB(h, '  function saveConflictToast(){', '  // P1 판24h(C206 D5)'), cutB(h, '  function saveFailToast(', '  // ── 저장 ↔ 화면 갱신 분리'),
-      cutB(h, '  var errSent={}, errCount=0;', '  window.addEventListener("error"'),
+      cutB(h, '  var errSent={}, errCount=0', '  window.addEventListener("error"'),
       fnB(h, 'scheduleVehSave'), fnB(h, 'doSaveVeh'), fnB(h, 'resolveVehConflictAndRetry'), fnB(h, 'scheduleOnbidSave'), fnB(h, 'doSaveOnbid'), fnB(h, 'saveClients'), fnB(h, 'cliSaveConflict'),
       cutB(h, '  function recTsAt(', '  function mergeKV('), cutB(h, '  function recTsMax(', '  function mergeCustom('), cutB(h, '  function fetchRemote(){', '  // ---- 저장: 지시(tasks.json) ----'),   // 체크 저장·다시 보내기·409 병합(C329 블록과 같은 자리)
       'function applyScopeMerge(){ return 0; } function mergeCustom(l){ return l; } function mergeVeh(a){ return a; } function renderVehicles(){} function renderDashboard(){}',
@@ -24424,6 +24424,11 @@ try {
     up(); await E.save('checklist', 'w403'); o.kW = pick(); up(); await E.save('checklist', 'd403'); o.kD = pick();
     // 오류 기록: 한 줄 꼴 = '저장 실패 <자료> <번호|끊김>'(자료 이름·응답 번호만) · 같은 글은 한 세션 한 번 · 409 한 번은 안 적음
     up(); await E.save('vehicles', 500); await E.save('vehicles', 500); await E.save('vehicles', 'net'); await E.save('onbid', 'w403'); await E.save('checklist', 400); await E.save('vehicles', [409, 409, 409]); o.log = E.errs.slice();
+    //   몫 나누기: 저장 실패(src gwSave)는 따로 5건까지 — 서로 다른 저장 실패 11가지(실제 sbLog) 뒤에도 화면 오류 한 줄이 들어감 · 화면 오류 쪽은 종전대로 10건까지
+    up(); for (let i = 0; i < 11; i++) E.ex('sbLog("vehicles", ' + (500 + i) + ')'); await E.fl(); E.ex('reportErr("화면 오류 하나", "app.js:1")'); await E.fl();
+    const sv = E.errs.filter((m) => /^저장 실패 /.test(m)).length, sc = E.errs.filter((m) => m === '화면 오류 하나').length;
+    for (let i = 0; i < 12; i++) E.ex('reportErr("화면 오류 ' + i + '", "app.js:2")'); await E.fl(); E.ex('sbLog("onbid", 500)'); await E.fl();
+    o.quota = [sv, sc, E.errs.filter((m) => /^화면 오류/.test(m)).length, E.errs.filter((m) => /^저장 실패 /.test(m)).length];
     return JSON.stringify(o);
   };
   const expB = JSON.stringify({ v500: [W_, ''], vStop: [stop_('차량'), '', 8, true], vNet: [A_, ''], vNa: [next_('차량'), ''], v400: ['', rej_('차량')], v412: ['', CF_, 3, true], vW: ['', deny_('차량')], vD: ['', DV_],
@@ -24431,7 +24436,7 @@ try {
     o500: ['', wait_('공매·부동산')], oStop: [1, 2, ''], oNet: ['', A_], o400: ['', rej_('공매·부동산')], oW: ['', deny_('공매·부동산')],
     c500: ['', next_('거래처 대장')], cNet: ['', N_], c400: ['', rej_('거래처 대장')], cD: ['', DV_],
     k500: [W_, wait_('주기업무')], kStop: [stop_('주기업무'), 1, 2], kNet: [A_, A_], k400: ['', rej_('주기업무')], k412: ['', CF_], kW: ['', deny_('주기업무')], kD: ['', DV_],
-    log: ['저장 실패 차량 500', '저장 실패 차량 끊김', '저장 실패 공매·부동산 403', '저장 실패 주기업무 400', '저장 실패 차량 412'] });
+    log: ['저장 실패 차량 500', '저장 실패 차량 끊김', '저장 실패 공매·부동산 403', '저장 실패 주기업무 400', '저장 실패 차량 412'], quota: [5, 1, 10, 5] });
   const gotB = await runB(html);
   //   결함 사본: 글·띠 고르기를 하나씩 되돌림 — 같은 장면에서 결과가 달라져야 함
   const MUTB = [
@@ -24450,14 +24455,19 @@ try {
     ['      if (ckSt >= 400 && ckSt < 500){ if (!auto) saveFailToast("주기업무", ckSt); return; }\n', ''],   // 체크 거절도 띠·'자동' 글
     ['      if (!auto) gwToast(sbFailMsg("주기업무", ckSt), true); else sbStopSay("checklist");', '      if (!auto) gwToast(sbFailMsg("주기업무", ckSt), true);'],   // 체크 멈춤 알림 걷음
     ['  function sbLog(col, st){ try { if (typeof reportErr === "function") reportErr("저장 실패 " + (sbName(col) || String(col || "").slice(0, 20)) + " " + (st || "끊김"), "gwSave"); } catch(e){} }', '  function sbLog(col, st){ try { if (typeof reportErr === "function") reportErr("저장 실패 " + col + " " + st, "gwSave"); } catch(e){} }'],   // 기록 꼴(이름·끊김)
-    ['else saveFailToast("거래처 대장", 400); });', '});']];   // 거래처 그 밖 400 무소식(종전)
+    ['else saveFailToast("거래처 대장", 400); });', '});'],   // 거래처 그 밖 400 무소식(종전)
+    ['(sv ? errSaveCount>=5 : errCount>=10)', 'errCount>=10'],   // 몫 하나(종전) — 저장 실패가 화면 오류 몫을 먹음
+    ['errSent[k]=1; if(sv) errSaveCount++; else errCount++;', 'errSent[k]=1; errCount++;'],   // 저장 실패도 화면 오류 몫으로 셈
+    ['sv ? errSaveCount>=5 :', 'sv ? errSaveCount>=10 :']];   // 저장 실패 몫 10
   const mB = [];
   for (const [a, b] of MUTB) { if (html.split(a).length !== 2) { mB.push('자리 ' + (html.split(a).length - 1) + ' ' + a.slice(0, 50)); continue; } let r; try { r = await runB(html.replace(a, () => b)); } catch (e) { r = 'err'; } mB.push(r === gotB ? '못 잡음 ' + a.slice(0, 60) : 1); }
   //   오류 기록 한 줄에 자료 이름·응답 번호 말고는 없음(사람 이름·id·칸 값) — 모든 장면의 기록 꼴
   const logShape = JSON.parse(gotB).log.every((m) => /^저장 실패 (지시|차량|기성|인허가|주기업무|휴가|공매·부동산|견적서|홍보 기록|일용직 명부|가족친화 대장|현장 대장|안전 › 체크 칸 기록|거래처 대장|입찰 공고|내 할 일|문서함|계약) (\d{3}|끊김)$/.test(m));
   //   화면에서 응답 번호를 빼고(옛 '(서버 응답 '·'(연결 끊김)' 글 0) · 옛 띠 글은 저장 실패가 아닌 띠에만(sbMsg 기본 한 곳 + 띠 처음 글)
-  const st331 = html.indexOf('"(서버 응답 "') < 0 && html.indexOf('"(연결 끊김)"') < 0 && html.split('오프라인 — 연결되면 자동 저장').length === 3 && html.indexOf('변경을 서버가 받지 않았습니다(저장 권한이나 기기 승인을 확인해 주세요)') < 0;
-  T('C331 판 B-1 저장 실패 화면 글(실행 — 실제 공통 길·등록부·setOffline·띠 글·실패 글·saveDeniedToast·차량·공매·거래처·체크 저장·ck 다시 보내기·reportErr): 띠 자료 500 = 띠 "저장 대기 — 자동으로 다시 보냅니다" · 끊김 = "인터넷 연결 끊김 — 연결되면 자동으로 다시 보냅니다" · 자동 꺼짐 = "… 다음에 저장할 때 같이 보냅니다" · 8번 더 = "… 계속 안 됩니다" · 400 = 거절 글(띠 없음) · 409 셋(412) = 충돌 글(띠 없음) · 403 = 권한·기기 글 가름 · 회복 200 = 띠 꺼짐 · 알림 자료 = 자동/끊김/멈춤 한 번/거절/권한 · 자동 없는 자료 = 다음 저장 때·그 밖 400 거절 · 체크 = 띠+글·멈춤 한 번·400 거절·412 충돌만 · 정상 200 = 글·띠·기록 0 · 오류 기록 "저장 실패 <자료> <번호|끊김>"(자료 이름·번호만 · 같은 글 한 번 · 409 한 번 안 적음) · 결함 사본 ' + MUTB.length,
+  //   알림 상자 폭: 폰 폭(480 이하)에서만 글 길이만큼(최대 92vw) · PC 규칙 줄 그대로(실제 화면 폭 재기는 C331_판B1_전수표_1129.md)
+  const css331 = html.split('  @media (max-width:480px){ .gw-toast{width:max-content;box-sizing:border-box;} }').length === 2 && html.indexOf('  .gw-toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);max-width:92vw;background:#2B2B2B;color:#fff;') > 0;
+  const st331 = css331 && html.indexOf('"(서버 응답 "') < 0 && html.indexOf('"(연결 끊김)"') < 0 && html.split('오프라인 — 연결되면 자동 저장').length === 3 && html.indexOf('변경을 서버가 받지 않았습니다(저장 권한이나 기기 승인을 확인해 주세요)') < 0;
+  T('C331 판 B-1 저장 실패 화면 글(실행 — 실제 공통 길·등록부·setOffline·띠 글·실패 글·saveDeniedToast·차량·공매·거래처·체크 저장·ck 다시 보내기·reportErr): 띠 자료 500 = 띠 "저장 대기 — 자동으로 다시 보냅니다" · 끊김 = "인터넷 연결 끊김 — 연결되면 자동으로 다시 보냅니다" · 자동 꺼짐 = "… 다음에 저장할 때 같이 보냅니다" · 8번 더 = "… 계속 안 됩니다" · 400 = 거절 글(띠 없음) · 409 셋(412) = 충돌 글(띠 없음) · 403 = 권한·기기 글 가름 · 회복 200 = 띠 꺼짐 · 알림 자료 = 자동/끊김/멈춤 한 번/거절/권한 · 자동 없는 자료 = 다음 저장 때·그 밖 400 거절 · 체크 = 띠+글·멈춤 한 번·400 거절·412 충돌만 · 정상 200 = 글·띠·기록 0 · 오류 기록 "저장 실패 <자료> <번호|끊김>"(자료 이름·번호만 · 같은 글 한 번 · 409 한 번 안 적음) · 몫 나누기(저장 실패 11가지 = 5줄 · 그 뒤 화면 오류 한 줄 들어감 · 화면 오류 10줄 한도 그대로) · 결함 사본 ' + MUTB.length,
     gotB === expB && logShape && st331 && mB.every((x) => x === 1), JSON.stringify({ same: gotB === expB, got: gotB, logShape, st331, mut: mB.filter((x) => x !== 1) }));
 } catch (e) { console.log('  (C331 검사 생략 — ' + e.message + ')'); fails++; }
 

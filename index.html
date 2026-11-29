@@ -194,6 +194,8 @@
     border-radius:10px;padding:11px 15px;font-size:13px;line-height:1.5;box-shadow:0 6px 20px rgba(0,0,0,0.25);z-index:9999;display:none;white-space:pre-line;}
   .gw-toast.show{display:block;}
   .gw-toast.warn{background:#8A3B00;}
+  /* C331(시안 결정 1 '폰 2줄 안'): 폰 폭에서만 알림 상자가 글 길이만큼 화면 폭(최대 92vw)을 씀 — left:50%라 종전엔 상자가 화면 반폭(360에서 180px)으로 줄어 짧은 글도 4~5줄 · PC는 그대로 */
+  @media (max-width:480px){ .gw-toast{width:max-content;box-sizing:border-box;} }
   section.group{
     margin-bottom:20px;
   }
@@ -6314,13 +6316,15 @@
     return !!(me && me === (t.by || t.from));
   }
   // 오류 텔레메트리 — 세션당 동일 메시지 1회·최대 10건, 실패 무시(오류 보고가 또 오류 내지 않게)
-  var errSent={}, errCount=0;
+  //   C331: 저장 실패 줄(src "gwSave")은 따로 세션당 5건까지 — 화면 오류 쪽 10건 몫을 먹지 않게(다른 호출 자리는 종전 그대로)
+  var errSent={}, errCount=0, errSaveCount=0;
   function reportErr(msg, src, stack){
     try{
-      if(!getToken() || errCount>=10) return;
+      var sv = src === "gwSave";
+      if(!getToken() || (sv ? errSaveCount>=5 : errCount>=10)) return;
       var k=String(msg).slice(0,80);
       if(errSent[k]) return;
-      errSent[k]=1; errCount++;
+      errSent[k]=1; if(sv) errSaveCount++; else errCount++;
       gwCall("gw-data",{action:"err_log", msg:String(msg).slice(0,300), src:src||"", stack:stack||"", ua:navigator.userAgent}).catch(function(){});
     }catch(e){}
   }
