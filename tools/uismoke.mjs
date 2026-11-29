@@ -25778,5 +25778,142 @@ try {
     rW.ok && MW.every((v) => v === false), JSON.stringify({ r: rW.info, mut: MW }));
 } catch (e) { console.log('  (v582 검사 생략 — ' + e.message + ')'); fails++; }
 
+// ── C244 입찰·적격심사 점수(계산 검산 1120 확정 4건 · 원장 C244): 통과선 위끝·교육청 석면 기준 적용 대상·추정가격 2억 이상 별표·시공경험 자동 합산 집합.
+//    실제 함수(qualScores·bcQualFloor·bcQualLine·qualRefresh·qualPerfPrefill·qualPerfCalc 원문)를 떼어 실행 — '오늘'은 인자(날짜에 묶인 기대값 없음) · 시험 값은 가짜.
+//    근거: 행안부 예규 제373호 제2장의1 별표5(108~112쪽)·별표6(113~116쪽)·별표7(117~118쪽), 경북교육청 석면 해체·제거공사 적격심사 세부기준(2023.7.10) 제1·2·6조·별표1.
+//    결함 사본(고친 줄을 하나씩 되돌린 사본)은 실패해야 한다.
+try {
+  const fnS244 = (src, name) => {
+    const i = src.indexOf('function ' + name + '(');
+    if (i < 0) throw new Error('함수 없음: ' + name);
+    let d = 0, st = false;
+    for (let j = i; j < src.length; j++) { const ch = src[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return src.slice(i, j + 1); } }
+    throw new Error('짝 없음: ' + name);
+  };
+  const varS244 = (src, name) => {
+    const i = src.indexOf('var ' + name + '={');
+    if (i < 0) throw new Error('값 없음: ' + name);
+    let d = 0, st = false;
+    for (let j = i; j < src.length; j++) { const ch = src[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return src.slice(i, src.indexOf(';', j) + 1); } }
+    throw new Error('짝 없음: ' + name);
+  };
+  const mk244 = (src, today) => {
+    const env = { today, dom: {}, alerts: [], confirms: [], v: null };
+    const body = [
+      "var bcQualKind='', bcQualMethod='', bcQualBudget=0, contracts=[], bids=[], xgCtx=null;",
+      'function todayStr(){ return __env.today; } function esc(s){ return String(s); }',
+      'function bcMethodKind(){ return methodKindOf(bcQualMethod); }',
+      'function liveContracts(){ return contracts.filter(function(c){ return c && c.del!==1; }); }',
+      'function findProc(id){ for(var i=0;i<contracts.length;i++){ if(contracts[i].id===id) return contracts[i]; } return null; }',
+      'function findBid(id){ for(var i=0;i<bids.length;i++){ if(bids[i].id===id) return bids[i]; } return null; }',
+      'function conAmt(c){ return (c&&c.contract_info&&c.contract_info.amount)||0; }',
+      'function qualCollect(){ return __env.v; }',
+      'var document={ getElementById:function(id){ return __env.dom[id]||null; } };',
+      'function alert(m){ __env.alerts.push(m); } function confirm(m){ __env.confirms.push(m); return false; }',
+      varS244(src, 'QUAL_CFG'), varS244(src, 'QUAL_LG7'), varS244(src, 'QUAL_LG6'), varS244(src, 'QUAL_LG5'),
+      varS244(src, 'QUAL_DEF'),   // 앱 등급 그대로 — 오늘을 인자(2026-11-20)로 주므로 만료 폴백이 실제 날짜로 흔들리지 않는다
+      ...['qualScores', 'qualNum', 'qualSign', 'methodKindOf', 'bcQualFloor', 'bcQualLine', 'isDate', 'pad', 'fmtDate', 'qualPerfPrefill', 'qualPerfCalc', 'qualRefresh'].map((n) => fnS244(src, n)),
+      'return {',
+      ' floor:function(k,m,b){ bcQualKind=k; bcQualMethod=m; bcQualBudget=b; return bcQualFloor(); },',
+      ' line:function(k,m,b,l){ bcQualKind=k; bcQualMethod=m; bcQualBudget=b; return bcQualLine(l); },',
+      ' scores:qualScores,',
+      " prefill:function(cs,bs,cur,basis){ contracts=cs; bids=bs; xgCtx=cur?{id:cur}:null; __env.dom={ xqPerfAuto:{textContent:''}, xqPerf:{value:''}, xqBasis:{value:basis} }; qualPerfPrefill(); return {text:__env.dom.xqPerfAuto.textContent, perf:__env.dom.xqPerf.value}; },",
+      " calc:function(cs){ contracts=cs; __env.alerts=[]; __env.confirms=[]; __env.dom={ xqPerf:{value:''} }; qualPerfCalc(); return {alerts:__env.alerts.length, confirms:__env.confirms.slice()}; },",
+      " refresh:function(v){ __env.v=v; __env.dom={ xqScore:{innerHTML:''} }; qualRefresh(); return __env.dom.xqScore.innerHTML.replace(/<[^>]+>/g,''); }",
+      '};'].join('\n');
+    return new Function('__env', body)(env);
+  };
+  const run244 = (src) => {
+    const o = mk244(src, '2026-11-20');
+    const r = {};
+    const pick = (f) => f ? [f.need, f.rMin, f.rMax, f.edu ? 'gbe' : 'lg' + f.tbl].join('|') : 'null';
+    // ① 위끝: 필요 평점 ≤ 예외점(별표7 85·교육청 1~3억 85)이면 예정가격(100%)까지 통과 — 별표7 2-다·교육청 별표1
+    r.up7 = pick(o.floor('○○시 하천 준설 공사', '적격심사제', 150000000)) === '85|89.75|100|lg7';
+    r.up7line = /약 89\.75% ~ 100%/.test(o.line('○○시 하천 준설 공사', '적격심사제', 150000000, '').replace(/<[^>]+>/g, ''));
+    r.upEduNarrow = pick(o.floor('○○교육지원청 ○○초등학교 석면 해체·제거공사', '적격심사제', 150000000)) === '89|87.95|88.05|gbe';   // 안전성 D −4 → 필요 89 > 85: 위끝은 산식 대칭 그대로
+    // 통과선 글 = 점수 함수: 85.00~100.00% 0.01%p마다 qualScores 계 ≥ 95 인 구간이 [rMin, rMax]와 같다(별표7·교육청 3구간 × 등급 조합)
+    let band = 0, bandBad = [];
+    [['lg7', 'mid', 't2', 'none_new', true], ['lg7', 'mid', 't3', 'none_new', true], ['lg6', 'mid', 't3', 'none_new', true], ['lg5', 'mid', 't3', 'none_new', true], ['lg5', 'mid', 't3', 'none_new', false],
+     ['gbe', 'hi', 't1', 'B', true], ['gbe', 'mid', 't2', 'none_new', true], ['gbe', 'lo', 't3', 'D', true], ['gbe', 'mid', 't3', 'D', false]].forEach((c) => {
+      const base = { basis: c[0], tier: c[1], perf: 1e9, credit: c[2], safety: c[3], local: c[4], pledge: c[0] === 'gbe', tax: false, a: 0 };
+      const s0 = o.scores(Object.assign({ bid: 0, pre: 0 }, base));
+      const need = Math.round((95 - s0.sub - s0.safety) * 100) / 100;
+      const exp = need > s0.cfg.price ? null : [Math.round((s0.pivot - (s0.cfg.price - need) / 2000) * 1000000) / 10000, need <= s0.cfg.priceEx ? 100 : Math.round((s0.pivot + (s0.cfg.price - need) / 2000) * 1000000) / 10000];
+      let lo = null, hi = null;
+      for (let k = 8500; k <= 10000; k++) { const s = o.scores(Object.assign({ bid: k * 10000, pre: 100000000 }, base)); if (s.total >= 95) { if (lo == null) lo = k / 100; hi = k / 100; } }
+      band++;
+      const html = o.refresh(Object.assign({ bid: 0, pre: 0 }, base));
+      const shown = (html.match(/약 ([\d.]+)%~([\d.]+)%/) || []).slice(1).map(Number);
+      if (exp && (Math.abs(lo - exp[0]) > 0.0051 || Math.abs(hi - exp[1]) > 0.0051 || shown[0] !== exp[0] || shown[1] !== exp[1])) bandBad.push(c.join('/') + ' 점수 ' + lo + '~' + hi + ' 글 ' + shown.join('~'));
+    });
+    r.band = band === 9 && !bandBad.length; r.bandInfo = bandBad.join(' · ');
+    // ② 교육청 석면 세부기준은 석면 해체·제거공사에만(제1·2조) — '교육'만 있는 준설·철거는 지자체 산식
+    r.eduDredge = pick(o.floor('○○교육지원청 준설 공사', '적격심사제', 150000000)) === '85|89.75|100|lg7';
+    r.eduDemo = pick(o.floor('○○교육청 청사 철거', '적격심사제', 150000000)) === '85.2|89.76|90.24|lg7';
+    r.eduAsb = pick(o.floor('○○교육청 ○○중학교 석면 해체·제거공사', '적격심사제', 150000000)) === '89|87.95|88.05|gbe';
+    r.asbNoEdu = pick(o.floor('○○시 청사 석면 해체·제거공사', '적격심사제', 150000000)) === '85.2|89.76|90.24|lg7';   // 종전과 같음(이 판에서 안 바꿈)
+    // ③ 추정가격 구간별 별표: 2억 미만 7 · 2억~4억 미만 6 · 4억~10억 미만 5(접근성은 5억 미만만) · 10억 이상은 이 판 밖(종전 7)
+    const B = [[199999999, '85.2|89.76|90.24|lg7', '85|89.75|100|lg7'], [200000000, '85|89.75|100|lg6', '85|89.75|100|lg6'], [399999999, '85|89.75|100|lg6', '85|89.75|100|lg6'],
+      [400000000, '75|89.75|100|lg5', '75|89.75|100|lg5'], [499999999, '75|89.75|100|lg5', '75|89.75|100|lg5'], [500000000, '75.4|89.77|90.23|lg5', '75|89.75|100|lg5'],
+      [999999999, '75.4|89.77|90.23|lg5', '75|89.75|100|lg5'], [1000000000, '85.2|89.76|90.24|lg7', '85|89.75|100|lg7']];
+    const bBad = [];
+    B.forEach((b) => { const c1 = pick(o.floor('○○동 건축물 철거 공사', '적격심사제', b[0])), e1 = pick(o.floor('○○시 준설 공사', '적격심사제', b[0])); if (c1 !== b[1] || e1 !== b[2]) bBad.push(b[0] + ' 건설 ' + c1 + ' 환경 ' + e1); });
+    r.tbl = !bBad.length; r.tblInfo = bBad.join(' · ');
+    r.tblLabel = /지자체 별표6/.test(o.line('○○동 건축물 철거 공사', '적격심사제', 250000000, '')) && /지자체 별표5/.test(o.line('○○동 건축물 철거 공사', '적격심사제', 600000000, '')) && /지자체 별표7/.test(o.line('○○동 건축물 철거 공사', '적격심사제', 150000000, ''));
+    // ④ 시공경험 자동 합산 = 이행 완료(status done)·준공일 ≤ 오늘·지금 심사하는 계약 자신 제외 — 교육청 제6조①·예규 별표1 제3절 1-가
+    const cs = [{ id: 'c1', type: 'dredge', status: 'active', contract_info: { d3: '2027-02-01', amount: 100000000 }, bid_id: 'b1' }];
+    const bs = [{ id: 'b1', budget: 100000000 }];
+    r.pSelf = /^실적 자동 합산 0건/.test(o.prefill(cs, bs, 'c1', 'lg7').text);
+    const cs2 = cs.concat([{ id: 'c2', type: 'dredge', status: 'active', contract_info: { d3: '2026-10-31', amount: 50000000 } },
+      { id: 'c3', type: 'dredge', status: 'done', contract_info: { d3: '2025-03-01', amount: 30000000 } },
+      { id: 'c4', type: 'dredge', status: 'done', contract_info: { d3: '2027-01-01', amount: 7000000 } },
+      { id: 'c5', type: 'dredge', status: 'done', contract_info: { d3: '2026-11-20', amount: 1000000 } }]);
+    const p2 = o.prefill(cs2, bs, 'c1', 'lg7');
+    r.pMix = /최근 5년 실적 2건 31,000,000원 ÷ 추정 100,000,000 = 31%/.test(p2.text) && p2.perf === 31;
+    const selfDone = [{ id: 'c9', type: 'dredge', status: 'done', contract_info: { d3: '2026-01-05', amount: 40000000 }, bid_id: 'b1' }];
+    r.pSelfDone = /^실적 자동 합산 0건/.test(o.prefill(selfDone, bs, 'c9', 'lg7').text);
+    const cs3 = [{ id: 'a1', type: 'asbestos', status: 'active', contract_info: { d3: '2027-02-01' }, asb_survey: { area: '1000' }, client: '○○교육지원청' }, { id: 'a0', type: 'asbestos', status: 'active', contract_info: {} },
+      { id: 'a3', type: 'asbestos', status: 'done', contract_info: { d3: '2025-05-01' }, asb_survey: { area: '400' }, client: '가짜상사' }];
+    r.pGbe = /최근 3년 석면 1건 — 학교 0㎡ \+ 기타 400㎡×70% = 280㎡/.test(o.prefill(cs3, [], 'a0', 'gbe').text);
+    // [실적계산]은 3년 기준을 기기 시계(new Date)로 자른다 — 그래서 이 묶음만 '오늘' 인자를 실행하는 날로 주고 준공일을 그날·다음 날로 만든다(고정 날짜 기대값 없음)
+    const ds = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const now = new Date(), d0 = ds(now), d1 = ds(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+    const oc = mk244(src, d0);
+    const c4 = oc.calc([{ id: 'a2', type: 'asbestos', status: 'done', elems: { asb: 1 }, contract_info: { d3: d1 }, asb_survey: { area: '800' }, title: '가짜 초등학교' }]);
+    const c5 = oc.calc([{ id: 'a4', type: 'asbestos', status: 'done', elems: { asb: 1 }, contract_info: { d3: d0 }, asb_survey: { area: '800' }, title: '가짜 초등학교' }]);
+    r.cFuture = c4.alerts === 1 && c4.confirms.length === 0 && c5.confirms.length === 1 && /800㎡/.test(c5.confirms[0]);
+    // 오늘을 인자로 — 다른 날(2030-01-02)에도 같은 규칙: 준공일이 그날 이후면 빼고 그날이면 넣는다
+    const o2 = mk244(src, '2030-01-02');
+    const p3 = o2.prefill([{ id: 'x', type: 'dredge', status: 'active', contract_info: {}, bid_id: 'b1' }, { id: 'y', type: 'dredge', status: 'done', contract_info: { d3: '2030-01-02', amount: 20000000 } }, { id: 'z', type: 'dredge', status: 'done', contract_info: { d3: '2030-01-03', amount: 9000000 } }], bs, 'x', 'lg7');
+    r.pDay = /실적 1건 20,000,000원/.test(p3.text);
+    return r;
+  };
+  const R244 = run244(html);
+  const ok244 = (r) => Object.keys(r).filter((k) => !/Info$/.test(k)).every((k) => r[k] === true);
+  T('C244 ① 통과선 위끝 — 필요 평점 ≤ 예외점이면 예정가격(100%)까지(별표7 2-다·교육청 별표1 88.25%↑ 예외점): 지자체 1.5억 준설 89.75~100 · 교육청 석면 안전성 D(필요 89)는 87.95~88.05 그대로 · 85.00~100.00% 0.01%p마다 qualScores 계 95↑ 구간 = 계산기 rMin~rMax = 모달 글(9 조합)',
+    R244.up7 && R244.up7line && R244.upEduNarrow && R244.band, JSON.stringify(R244));
+  T('C244 ② 교육청 석면 세부기준은 석면 해체·제거공사에만(제1·2조): 교육지원청 준설·교육청 청사 철거 → 지자체 산식 · 교육청 석면 → 교육청 기준 · 교육 없는 석면은 종전대로',
+    R244.eduDredge && R244.eduDemo && R244.eduAsb && R244.asbNoEdu, JSON.stringify(R244));
+  T('C244 ③ 추정가격 구간별 별표(예규 제2장의1): 2억 미만 별표7 · 2억~4억 미만 별표6(시공경험 5·접근성 1·상한 10) · 4억~10억 미만 별표5(시공경험 10·신용 10점 척도·접근성 5억 미만만·상한 20·입찰가격 80/90.25%↑ 75) · 10억 이상 종전 · 경계 8곳 × 두 회사 · 글의 별표 이름',
+    R244.tbl && R244.tblLabel, (R244.tblInfo || '') + ' / 라벨 ' + R244.tblLabel);
+  T('C244 ④ 시공경험 자동 합산 = 이행 완료·준공일 ≤ 오늘·심사 대상 자신 제외(교육청 제6조①·예규 별표1 제3절): 자신(진행 중·준공 2027) 0건 · 섞인 5건 중 2건 31% · 완료된 자신도 제외 · 교육청 진행 중 석면 제외 · [실적계산] 준공일 미래 제외·오늘은 포함 · 오늘을 2030-01-02로 바꿔도 같은 규칙',
+    R244.pSelf && R244.pMix && R244.pSelfDone && R244.pGbe && R244.cFuture && R244.pDay, JSON.stringify(R244));
+  const MU244 = [
+    ['계산기 위끝 예외', 'rMax:(need>s.cfg.price)?null:(need<=s.cfg.priceEx?100:', 'rMax:(need>s.cfg.price)?null:(false?100:'],
+    ['모달 위끝 예외', 'var rMax=(need<=cfg.priceEx)?100:', 'var rMax=false?100:'],
+    ['교육청 기준 = 석면만', 'var isEdu=/교육/.test(bcQualKind||"")&&/석면/.test(bcQualKind||"");', 'var isEdu=/교육/.test(bcQualKind||"");'],
+    ['2억~4억 별표6', '(bud>=200000000&&bud<400000000?"lg6":"lg7")', '"lg7"'],
+    ['4억~10억 별표5', 'bud>=400000000&&bud<1000000000?"lg5":', 'false?"lg5":'],
+    ['별표5 접근성 5억 미만만', 'local:!isEdu&&!(lgB==="lg5"&&bud>=500000000)', 'local:!isEdu'],
+    ['별표 이름 글', '"지자체 별표"+f.tbl', '"지자체 별표7"'],
+    ['자동 합산 완료만', 'if(x.status!=="done") return false;   // C244', 'if(false) return false;   // C244'],
+    ['자동 합산 자신 제외', 'if(cur&&x.id===cur.id) return false;', 'if(false) return false;'],
+    ['자동 합산 준공일 ≤ 오늘', 'return isDate(d3) && d3<=todayStr() && new Date(d3+"T00:00:00")>=cutoff;', 'return isDate(d3) && new Date(d3+"T00:00:00")>=cutoff;'],
+    ['실적계산 준공일 ≤ 오늘', 'if(!isDate(d3)||d3<cutS||d3>todayStr()) return;', 'if(!isDate(d3)||d3<cutS) return;'],
+  ];
+  const mres244 = MU244.map((m) => { if (html.indexOf(m[1]) < 0) return m[0] + ':원문 없음'; let rr; try { rr = run244(html.split(m[1]).join(m[2])); } catch (e) { return m[0] + ':실행 오류'; } return ok244(rr) ? m[0] + ':못 잡음' : ''; }).filter(Boolean);
+  T('C244 결함 사본 ' + MU244.length + '벌(고친 줄을 하나씩 되돌림)이 전부 ✗', mres244.length === 0, mres244.join(' · '));
+} catch (e) { console.log('  (C244 검사 생략 — ' + e.message + ')'); fails++; }
+
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);

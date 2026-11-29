@@ -13563,9 +13563,17 @@
   // 입찰가격 90점: 90−20×|90−(입−A)/(예−A)×100|, 90.25%↑=85점, 최저 2점
   var QUAL_LG7={ perf:[[60,5],[50,4],[40,3],[30,2],[0,1]], perfScale:4/5, mgmt:{t1:5,t2:5,t3:4.8,t4:3}, mgmtNone:3,
     price:90, priceEx:85, exRate:0.9025, pivot:0.90, ability:10, local:1 };
+  // C244: 같은 예규 제2장의1은 추정가격 구간마다 별표가 다르다(원문 실측 — 별표6 113~116쪽, 별표5 108~112쪽). 전문·실적무제한·영업4년↑ 가정은 별표7과 같다.
+  // 별표6(2억~4억 미만): 시공경험 5점(60/50/40/30%↑ → 5.0~1.0, ×4/5 없음), 경영 5점(신용 평점×5/10 — 별표7과 같은 값), 접근성 +1(별표5 1-라 — 5억 미만), 수행능력 10점, 입찰가격 90점·90.25%↑=85점
+  var QUAL_LG6={ perf:[[60,5],[50,4],[40,3],[30,2],[0,1]], mgmt:{t1:5,t2:5,t3:4.8,t4:3}, mgmtNone:3,
+    price:90, priceEx:85, exRate:0.9025, pivot:0.90, ability:10, local:1 };
+  // 별표5(4억~10억 미만): 시공경험 10점(70/60/50/40/30/20%↑ → 10~5, 20% 미만 4), 경영 10점(BB°↑ 10, BB− 9.8, B급 9.6, CCC+↓ 6), 접근성 +1은 5억 미만만(1-라-1), 수행능력 20점, 입찰가격 80점·90.25%↑=75점
+  var QUAL_LG5={ perf:[[70,10],[60,9],[50,8],[40,7],[30,6],[20,5],[0,4]], mgmt:{t1:10,t2:10,t3:9.6,t4:6}, mgmtNone:6,
+    price:80, priceEx:75, exRate:0.9025, pivot:0.90, ability:20, local:1 };
   function qualScores(v){   // v={basis,tier,perf,credit,safety,local,pledge,tax,bid,pre,a}
-    var lg=v.basis==="lg7";
-    var cfg=lg?QUAL_LG7:(QUAL_CFG[v.tier]||QUAL_CFG.mid);
+    var LGT={lg7:QUAL_LG7, lg6:QUAL_LG6, lg5:QUAL_LG5};   // C244: 모달 기준 칸은 lg7·gbe만 — lg6·lg5는 계산기 통과선이 추정가격으로 고른다
+    var lg=LGT.hasOwnProperty(v.basis);
+    var cfg=lg?LGT[v.basis]:(QUAL_CFG[v.tier]||QUAL_CFG.mid);
     var sPerf=null;
     if(v.perf>0){
       for(var i=0;i<cfg.perf.length;i++){ if(v.perf>=cfg.perf[i][0]){ sPerf=cfg.perf[i][1]; break; } }
@@ -13631,7 +13639,7 @@
       var area=(c.asb_survey&&parseFloat(c.asb_survey.area))||0;
       if(!area) return;
       var d3=(c.contract_info&&c.contract_info.d3)||"";
-      if(!isDate(d3)||d3<cutS) return;
+      if(!isDate(d3)||d3<cutS||d3>todayStr()) return;   // C244: 준공일이 오늘 뒤면 아직 이행 완료 실적이 아니다(교육청 제6조①)
       var school=/학교|초등|중학|고등|유치원|초교|중교|고교/.test((c.title||"")+(c.client||""));
       var conv=school?area:Math.round(area*0.7*100)/100;
       total+=conv;
@@ -13660,8 +13668,10 @@
     var cutoff=new Date(todayStr()+"T00:00:00"); cutoff.setFullYear(cutoff.getFullYear()-years);
     var cur=xgCtx?findProc(xgCtx.id):null;
     var done=liveContracts().filter(function(x){
+      if(x.status!=="done") return false;   // C244: 이행 완료 실적만(교육청 제6조① '이행 완료'·예규 별표1 제3절 1-가 '준공이 완료') — [실적계산]과 같은 집합
+      if(cur&&x.id===cur.id) return false;   // 지금 심사하는 계약 자신은 실적이 아니다
       var d3=(x.contract_info||{}).d3||"";
-      return isDate(d3) && new Date(d3+"T00:00:00")>=cutoff;
+      return isDate(d3) && d3<=todayStr() && new Date(d3+"T00:00:00")>=cutoff;
     });
     if(lg){
       var ty=cur?cur.type:null, sum=0, n=0;
@@ -13712,7 +13722,7 @@
     if(need>cfg.price) floorTxt=' · <span style="color:#c0392b">현 등급·실적으로는 통과 불가(필요 입찰가격 평점 '+need+' > 배점 '+cfg.price+')</span>';
     else if(need>2){
       var rMin=Math.round((pv-(cfg.price-need)/2000)*1000000)/10000;
-      var rMax=Math.round((pv+(cfg.price-need)/2000)*1000000)/10000;   // 산식 대칭 — 상단도 역산
+      var rMax=(need<=cfg.priceEx)?100:Math.round((pv+(cfg.price-need)/2000)*1000000)/10000;   // 산식 대칭 — 상단도 역산. C244: 필요 평점이 예외점(90.25%·88.25%↑ 고정 점수) 이하면 예정가격(100%)까지 통과
       floorTxt=' · 통과선: 입찰가격 평점 '+need+'점↑ = 투찰비율(A값 반영) 약 '+rMin+'%~'+rMax+'% 구간';
     }
     host.innerHTML='<b>자기평점 미리보기</b> — 계 <b>'+(s.total||0)+'</b>점 (통과 95)'
@@ -26850,32 +26860,36 @@
     try{
       if(bcMethodKind()!=="qual") return null;   // 적격심사 건만 통과선 계산
       if(typeof qualScores!=="function"||typeof QUAL_DEF==="undefined") return null;
-      var isEdu=/교육/.test(bcQualKind||"");
+      var isEdu=/교육/.test(bcQualKind||"")&&/석면/.test(bcQualKind||"");   // C244: 교육청 세부기준 제1·2조 — 석면 해체·제거공사에만(교육청이 낸 준설·철거는 지자체 산식)
       var co=/석면|철거|해체/.test(bcQualKind||"")?"con":"env";   // 두 회사 규칙
       var dd=QUAL_DEF[co], today=todayStr();
       var credit=(dd.credit.until>=today)?dd.credit.v:dd.credit.fallback;
       var safety=qualSafeAt(co, today);   // C269 계산기 기본값·현황 ⑤와 같은 단계 고르기(2027-01-01부터 B)
       var bud=+bcQualBudget||0;
-      var v={ basis:isEdu?"gbe":"lg7", tier:bud>=300000000?"hi":(bud>=100000000?"mid":"lo"),
+      // C244: 예규 제2장의1 별표는 추정가격 구간마다 다르다 — 2억 미만 별표7 · 2억~4억 미만 별표6 · 4억~10억 미만 별표5. 10억 이상(별표1~4)은 산식 구조가 달라 종전대로(별표7)
+      var lgB=bud>=400000000&&bud<1000000000?"lg5":(bud>=200000000&&bud<400000000?"lg6":"lg7");
+      var v={ basis:isEdu?"gbe":lgB, tier:bud>=300000000?"hi":(bud>=100000000?"mid":"lo"),
         perf:1e9,                       // 실적 만점 가정 — 실제 실적 미달이면 통과선이 더 높아진다(화면에 가정 명시)
         credit:credit, safety:safety,
         // 별표7은 접근성(관할 소재) 1점 없이는 수행능력 만점이 불가능 → 관할 건 가정(경북 위주 응찰 실태). 교육청은 확약 +0.5만.
-        local:!isEdu, pledge:isEdu, tax:false, bid:0, pre:0, a:0 };
+        // C244: 별표5 접근성은 추정가격 5억 미만에만(1-라-1)
+        local:!isEdu&&!(lgB==="lg5"&&bud>=500000000), pledge:isEdu, tax:false, bid:0, pre:0, a:0 };
       var s=qualScores(v);
       if(!s||!s.cfg) return null;
       var need=Math.round((95-s.sub-s.safety)*100)/100;
-      return { need:need, cfg:s.cfg, pivot:s.pivot, sub:s.sub, safety:s.safety, edu:isEdu, co:co,
+      return { need:need, cfg:s.cfg, pivot:s.pivot, sub:s.sub, safety:s.safety, edu:isEdu, co:co, tbl:+lgB.slice(2),
         assume:isEdu?"실적 만점·확약서 제출 가정(지역가점 제외)":"실적 만점·관할 시군 소재 가정",
         // 입찰가격 산식은 배점−2000×|기준−r|로 좌우 대칭 — 상단도 pivot+여유로 역산(pivot 고정 표기는 통과 가능한 상단을 탈락으로 안내했음)
         rMin:(need>s.cfg.price)?null:Math.round((s.pivot-(s.cfg.price-need)/2000)*1000000)/10000,
-        rMax:(need>s.cfg.price)?null:Math.round((s.pivot+(s.cfg.price-need)/2000)*1000000)/10000 };
+        // C244: 필요 평점이 예외점(별표 90.25%↑·교육청 88.25%↑ 고정 점수) 이하면 위끝은 예정가격(100%) — 그 위 고정 점수도 통과
+        rMax:(need>s.cfg.price)?null:(need<=s.cfg.priceEx?100:Math.round((s.pivot+(s.cfg.price-need)/2000)*1000000)/10000) };
     }catch(e){ return null; }
   }
   function bcQualLine(lwlt){
     var f=bcQualFloor();
     if(f){
       var head='<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:13px;">';
-      var basis=f.edu?"교육청 2023 세부기준":"지자체 별표7";
+      var basis=f.edu?"교육청 2023 세부기준":"지자체 별표"+f.tbl;   // C244: 실제로 고른 별표(7·6·5)
       if(f.rMin==null)
         return head+'<span style="color:#c0392b">⚠ <b>현 등급·실적으로는 통과 불가</b>('+basis+') — 필요 입찰가격 평점 '
           +f.need+'점 &gt; 배점 '+f.cfg.price+'점. 수행능력 소계 '+qualNum(f.sub)+(f.safety?' · 안전성 '+qualSign(f.safety):'')+'</span></div>';
