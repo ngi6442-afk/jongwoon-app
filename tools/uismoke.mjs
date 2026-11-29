@@ -26152,9 +26152,9 @@ try {
     const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
     const FT = ["`t2m`", "PDF 113쪽", "PDF 117쪽", "3. 경영상태평가", "원장 C333"];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
-    const ok = /기준: v585 \(2026\-11\-29\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 6 && gate.length === 2 && scr.length === 4 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 585 && ftv.length > 0 && mF.length === 0 && cb.length === 6 && gate.length === 2 && scr.length === 4 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**C333(v585') > 0
-      && /SHELL_CACHE = 'jw-shell-v585'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 585;
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
   };
   const r585 = chk585(D585);
@@ -26166,6 +26166,29 @@ try {
   T('v585 문서·판 번호(정확 검사): FEATURES 기준 v585 (2026-11-29)·v585 절(C333) · TESTLIST v585 칸 6(화면·운영 확인 4 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v585 · 결함 사본 모두 ✗',
     r585.ok && M585.every((v) => v === false), JSON.stringify({ r: r585.info, mut: M585 }));
 } catch (e) { console.log('  (v585 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v586(T048 — 게시 글 옛 판 번호판만 바꾸기): 문서·판 번호 정확 검사 — 다음 판은 기준 줄·sw를 '586 이상'으로 풀 것
+try {
+  const rdZ = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const DZ = { ft: rdZ('FEATURES.md'), tl: rdZ('TESTLIST.md'), sw: rdZ('sw.js') };
+  const chkZ = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v586 (11/29)', '\n### '), tlv = cut(d.tl, '\n## v586 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), op = cb.filter((l) => /^- \[ \] \(운영 확인\)/.test(l));
+    const FT = ['`plate_only`', '`kept:noplate`', '`maskbak:<id>`', '`PLATE_ONLY_MAX`', '`startForCron`', '원장 T048'];
+    const GATE = ["uismoke","servertest","consheet_check","proctpl_check","settletest","rectest","promoqual_check","promogen_check","promoqlearn_check","promostream_check","promo_wrap_check","promo_post_check","paycalc_check","stmtread_a_check","stmtread_b_check","stmtread_c_check","stmtread_d_check","stmtmail_check","autorulestest","botdup_check"];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0), last = gate[gate.length - 1] || '';
+    const ok = /기준: v586 \(2026-11-29\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 2 && op.length === 1 && !cb.some((l) => /\(PM/.test(l))
+      && GATE.every((g) => last.indexOf('`' + g + '`') > 0) && /SHELL_CACHE = 'jw-shell-v586'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, op: op.length } };
+  };
+  const rZ = chkZ(DZ);
+  const muZ = (k, f) => chkZ(Object.assign({}, DZ, { [k]: f(DZ[k]) })).ok;
+  const MZ = [muZ('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v585 (')), muZ('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v585'")),
+    muZ('ft', (s) => s.split('`maskbak:<id>`').join('maskbak:<id>')), muZ('tl', (s) => s.split('\n## v586 ').join('\n## vX '))];
+  T('v586 문서·판 번호(정확 검사): FEATURES 기준 v586 (2026-11-29)·v586 절(plate_only·kept:noplate·maskbak·PLATE_ONLY_MAX·startForCron·원장) · TESTLIST v586 칸 3(운영 확인 1 · 게이트 [x] 2 — 20종) · sw jw-shell-v586 · 결함 사본 ' + MZ.length + '개 = 모두 ✗',
+    rZ.ok && MZ.every((v) => v === false), JSON.stringify({ r: rZ.info, mut: MZ }));
+} catch (e) { console.log('  (v586 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);

@@ -2156,3 +2156,8 @@
 - [ ] (AI 운영 확인 — C333) 배포 뒤 운영 index.html에 `value="t2m"`·`t2m:4.9`·`t2m:9.8` 있음 · 인라인 스크립트 파싱 오류 0
 - [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 C333_게이트_v585_1129.txt
 - [x] (AI) `uismoke` C333 · 결함 사본 4 모두 ✗ · 입찰 세션 좁은 독립 확인
+
+## v586 — 게시 완료 글 옛 가린 판 번호판만 바꾸기(T048)
+- [x] (AI) `servertest` 절 45 T048(잡힘 바꿈·보관 · 못 잡음·검출기 못 실림·사람 판 그대로 · 크론 1회) — ✓ AI 11/29
+- [ ] (운영 확인) 12/1 예산이 풀린 뒤 크론 회차에서 7번 글(9/16 게시) 15장 job — 바뀐 사진마다 maskbak 있음·maskmeta platedet2 · 못 잡은 사진은 판 그대로 · 사진 공개 주소 전부 200(새 그림)
+- [x] (AI) `uismoke` · `servertest` · `consheet_check` · `proctpl_check` · `settletest` · `rectest` · `promoqual_check` · `promogen_check` · `promoqlearn_check` · `promostream_check` · `promo_wrap_check` · `promo_post_check` · `paycalc_check` · `stmtread_a_check` · `stmtread_b_check` · `stmtread_c_check` · `stmtread_d_check` · `stmtmail_check` · `autorulestest` · `botdup_check` 통과 · v585 문서 검사를 이 판 이상으로 풀고 v586 문서·판 번호 정확 검사 — ✓ AI 11/29
