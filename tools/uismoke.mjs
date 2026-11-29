@@ -26032,9 +26032,9 @@ try {
     const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
     const FT = ["`qualYeGyu`", "`qualSmallFull`", "`qualYeSplit`", "`QUAL_LG5`", "PDF 119쪽", "원장 C244·C322"];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
-    const ok = /기준: v583 \(2026\-11\-29\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 6 && gate.length === 2 && scr.length === 4 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 583 && ftv.length > 0 && mF.length === 0 && cb.length === 6 && gate.length === 2 && scr.length === 4 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**C322(v583') > 0
-      && /SHELL_CACHE = 'jw-shell-v583'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 583;   /* v584(C308 ②)에서 '583 이상'으로 풂 */
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
   };
   const r583 = chk583(D583);
@@ -26046,6 +26046,27 @@ try {
   T('v583 문서·판 번호(정확 검사): FEATURES 기준 v583 (2026-11-29)·v583 절(C322) · TESTLIST v583 칸 6(화면·운영 확인 4 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v583 · 결함 사본 모두 ✗',
     r583.ok && M583.every((v) => v === false), JSON.stringify({ r: r583.info, mut: M583 }));
 } catch (e) { console.log('  (v583 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v584(C308 ② 입찰 저장 바뀐 줄만): 문서·판 번호 정확 검사(실행 검사는 아래 C308② 블록) — 다음 판은 기준 줄·sw를 '584 이상'으로 풀 것
+try {
+  const rdX = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const DX = { ft: rdX('FEATURES.md'), tl: rdX('TESTLIST.md'), sw: rdX('sw.js'), cl: rdX('CLAUDE.md') };
+  const chkX = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v584 (11/29)', '\n### '), tlv = cut(d.tl, '\n## v584 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l));
+    const FT = ['`bidsPatchOf`', '`handleBidsPatch`', '`bidRowFp`', '`ROW_STALE`', '`rsFns`'];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const ok = /기준: v584 \(2026-11-29\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 3 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**C308 ②(v584)**') > 0 && /SHELL_CACHE = 'jw-shell-v584'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length } };
+  };
+  const rX = chkX(DX), muX = (k, f) => chkX(Object.assign({}, DX, { [k]: f(DX[k]) })).ok;
+  const MX = [muX('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v583 (')), muX('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v583'")),
+    muX('ft', (s) => s.split('`ROW_STALE`').join('ROW_STALE')), muX('cl', (s) => s.replace('**C308 ②(v584)**', 'C308 ②')), muX('tl', (s) => s.split('\n## v584 ').join('\n## vX '))];
+  T('v584 문서·판 번호(정확 검사): FEATURES 기준 v584 (2026-11-29)·v584 절(낱말 5) · TESTLIST v584 칸 3 · CLAUDE.md 한 줄 · sw jw-shell-v584 · 결함 사본 ' + MX.length + '개 = 모두 ✗',
+    rX.ok && MX.every((v) => v === false), JSON.stringify({ r: rX.info, mut: MX }));
+} catch (e) { console.log('  (v584 검사 생략 — ' + e.message + ')'); fails++; }
 
 // ── C308②(11/29 운영책임자 "전부 추천대로"): 입찰 저장 '바뀐 줄만' — 실제 bidRowFp·bidsPatchOf(앱) ↔ bidRowFp(서버) · 대역 한 줄 · rs 구간 무변(입찰은 rsFns 밖 · 늦은 응답 막기는 save 이름)
 try {
