@@ -4469,7 +4469,7 @@
     if (typeof sbReset === "function") sbReset();   // C331: 앞사람 띠·실패 기록·알림 비움
     if (typeof sessReadReset === "function") sessReadReset();   // P1 판24h 검토: 기준 시각(계약 밖)·403 표시·읽음 표시·개인 목록(위) — 계약은 v493 그대로
     if (typeof csTplInvalidate === "function") csTplInvalidate();   // T216 검토: 로그인 창 '전환' — 직원이 받은 양식 목록(관리자 전용 키 빠짐)으로 관리자 화면이 '미등록'·교체 확인 없이 덮기가 되지 않게
-    if (typeof conSwapDrop === "function") conSwapDrop();   // C331 판 B-3: 앞사람의 저장 안 된 계약 고침(대기·예약·고침 기록)을 버리고 화면을 기준 사본(서버에서 받은 값)으로 — 다음 사람 저장에 실려 나가지 않게(권한 없는 고침 포함) · 바로 뒤 afterLogin의 loadContracts가 서버 값으로
+    if (typeof conSwapDrop === "function") conSwapDrop();   // C331 판 B-3: 앞사람의 저장 안 된 계약 고침(대기·예약·고침 기록)을 버리고 계약 상태를 로그아웃 뒤와 같은 빈 상태로 — 다음 사람 저장에 실려 나가지 않게(권한 없는 고침 포함) · 바로 뒤 afterLogin의 loadContracts가 서버 값으로
     if (wkSaveTimer){ clearTimeout(wkSaveTimer); wkSaveTimer = null; }
     if (eduSaveTimer){ clearTimeout(eduSaveTimer); eduSaveTimer = null; }
     workers = []; wkLoaded = false; wkPending = false; wkDirty = {}; wkBase = 0;
@@ -16095,16 +16095,17 @@
   //   판24g(C201 J7 — C198 ⑤): CON_STG_SIDE = 단계의 기한 표시(기한 엔진이 단계 칸 저장 때도 씀)는 진행이 아님 — 진행 덩어리에서 빼고 단계마다 따로 걷는다(단계 칸 저장이 다른 기기의 결재 승인을 되돌리지 않게)
   var CON_W3_SKIP = { id: 1, updated: 1, del: 1, pipes: 1 }, CON_STG_SIDE = { due_src: 1, due_badge: 1 }, CON_STG_OWN = { vals: 1, docs: 1 };
   // conBaseSet은 공통 길이 응답을 넘기기 전에 세운 기준 시각(_colBase.contracts — 읽기 200·저장 200, 그 사이 다른 응답이 끼지 않는 같은 마이크로 작업 줄)을 기준 사본의 판 시각으로 같이 담음
-  //   C331 판 B-3: 보는 사람이 바뀜(sessViewerSwap)·세션 비움(clearSessionData) — 계약 저장 대기·예약 저장·단계 칸 고침 기록을 버리고 화면 목록을 기준 사본(서버에서 받은 값)으로 되돌림
-  //     (실패 뒤 대기를 남기게 된 판 B-3에서 앞사람 고침 — 쓰기 권한 없는 사람의 고침 포함 — 이 다음 사람의 계약 저장에 실려 그 사람 이름으로 나가던 길) · 기준 사본에 없는 줄(저장 안 된 새 계약)도 버림 · 세대를 올려 앞사람 저장의 늦은 200이 기준을 세우지 못하게
+  //   C331 판 B-3: 보는 사람이 바뀜(sessViewerSwap)·세션 비움(clearSessionData) — 계약 저장 대기·예약 저장·단계 칸 고침 기록을 버리고 계약 상태를 로그아웃 뒤와 같은 빈 상태로
+  //     (앞사람 고침 — 쓰기 권한 없는 사람의 고침 포함 — 이 다음 사람의 계약 저장에 실려 그 사람 이름으로 나가던 길) · 세대를 올려 앞사람 저장의 늦은 200이 기준을 세우지 못하게
   function conSwapDrop(){
     if (typeof contracts === "undefined") return;   // 계약 자료가 없는 화면 조각(시험 틀 등)
     if (typeof contractSaveTimer !== "undefined" && contractSaveTimer){ clearTimeout(contractSaveTimer); contractSaveTimer = null; }
     contractsPending = false;
     if (typeof csValEdits !== "undefined") csValEdits = {};
-    var b = (typeof conBase !== "undefined" && conBase) ? conBase : {};
-    contracts = (Array.isArray(contracts) ? contracts : []).filter(function(c){ return c && c.id && b[c.id]; }).map(function(c){ return JSON.parse(JSON.stringify(b[c.id])); });
-    conBaseSet(contracts);
+    //   11/29 결정: 목록을 기준 사본으로 되돌리지 않고 로그아웃 길(clearSessionData)이 남기는 상태와 같게 비움 — 계약 목록·기준 시각·기준 사본(세대 올림)·나가 있는 저장 수
+    //     (쓰기 거절 403 길이 기준 사본을 거절된 고침으로 세우므로 기준 사본은 서버 값이 아닐 수 있음) · 다음 사람은 afterLogin의 계약 읽기로 서버 값 · 읽기 실패면 기준 없음 → base 0 가드·409 병합(로그아웃 뒤 로그인과 같은 길)
+    //     clearSessionData는 같은 비우기를 제 줄(판24g 고정 글)로 먼저 하고 이 함수를 부름
+    contracts = []; if (typeof _colBase !== "undefined" && _colBase) delete _colBase["contracts"]; conBaseSet([]); conSaveOut = 0;
   }
   function conBaseSet(items){ conBaseGen++; conBaseAt = (typeof _colBase !== "undefined" && _colBase && Number(_colBase.contracts)) || 0; conBase = {}; (items || []).forEach(function(x){ if (x && x.id) conBase[x.id] = JSON.parse(JSON.stringify(x)); }); }
   // 판24g 검토 X1(원천): 세대가 바뀌어 기준을 못 세우는 늦은 200이라도 그 판(공통 길이 막 세운 기준 시각)이 기준 사본의 판보다 새로우면 그 본문이 서버 사본 — 기준을 그것으로
