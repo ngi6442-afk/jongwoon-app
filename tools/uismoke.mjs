@@ -24570,14 +24570,16 @@ try {
     'alert("완료 요청으로 올렸습니다 — 승인권자가 승인하면 다음 단계가 생성됩니다."); });', 'alert("계약 시작 — 각 파이프라인 첫 단계 지시가 생성되었습니다."); });', 'gwToast("저장했습니다"); });   // 성공 문구는 이 한 줄뿐.',
     'gwToast(made+"명에게 같은 기록을 넣었습니다"); });', 'gwToast("저장했습니다"); });   // C331 판 B-2: 체크 칸 기록 저장 200 뒤', 'alert("계약 생성 완료 — 지시 탭에서 첫 단계를 확인하세요."); });',
     'paStat(puMsg); }, { wait:', 'paStat(paMsg, paW); }, { wait:', 'paStat(msg); }, { wait:', 'msg.textContent="반영 완료 — 신규 "', 'msg.textContent = n ? ("보험사 "+n+"대 반영 완료.") : "변경 사항이 없습니다."; }, { wait:',
-    'alert("변경 절차 시작 — 지시 탭에 \'변경지시\'가 생성되었습니다. 담당·기한을 지정하세요."); });'];
+    'alert("변경 절차 시작 — 지시 탭에 \'변경지시\'가 생성되었습니다. 담당·기한을 지정하세요."); });',
+    //   11/29 더한 두 자리(같은 꼴): 넣기 박스 계약 단계 완료(글 둘) · 기성 입금 → 수금확인 단계 완료
+    'apprToastShow("다음 단계로 넘어갔습니다"); }, { wait:', 'apprToastShow("완료 요청으로 올렸습니다 — 승인권자가 승인하면 다음 단계가 생성됩니다"); }, { wait:', 'alert("완료 요청으로 올렸습니다 — 승인권자 승인 후 종결됩니다."); });'];
   const siteOk2 = (hh) => SITE2.map((s) => { const i = hh.indexOf(s); if (i < 0 || hh.indexOf(s, i + 1) >= 0) return 0; const ln = hh.slice(hh.lastIndexOf('\n', i), hh.indexOf('\n', i)); return /sbAfter\(function\(\)\{/.test(ln) ? 1 : 0; });
   const site2 = siteOk2(html);
   //   자리마다 되돌린 사본: 그 줄의 sbAfter(function(){ … }) 를 바로 부름으로 — 자리 검사가 그 자리만 떨어짐
   const siteMut2 = SITE2.map((s, idx) => { const i = html.indexOf(s); if (i < 0) return '자리 없음'; const a = html.lastIndexOf('\n', i), z = html.indexOf('\n', i), ln = html.slice(a, z); const ln2 = ln.replace('sbAfter(function(){', '(function(){'); if (ln2 === ln) return '못 바꿈'; const r = siteOk2(html.slice(0, a) + ln2 + html.slice(z)); return r[idx] === 0 && r.filter((x) => x === 0).length === 1 ? 1 : '못 잡음 ' + idx; });
   //   '저장 중…' 글은 한 가지(시안 그대로) · 폰 폭에서 한 줄(B-1 폰 폭 규칙 — 실제 화면 C331_판B2_전수표)
   const wait2 = (html.match(/"저장 중…"/g) || []).length >= 5 && !/"저장 중\.\.\."/.test(html);
-  T('C331 판 B-2 성공 글을 그 누름의 저장 200 뒤로(실행 — 실제 gwCall·gwCallWatch·대역·doSaveVeh·doSaveTasks·예약 타이머·sbAfter): 누름 = "저장 중…"·200 전 성공 글 0 → 200 뒤 한 번 · 500·끊김·400·쓰기 거절 = 0 · 앞 저장의 늦은 200 = 0 → 누름의 저장 200 = 1 · 409 병합 뒤 200 = 1 · 409 셋 = 0 · 두 자료 둘 다 200 = 1·하나 실패 = 0 · 예약 없음 = 바로 · 실패 뒤 자동 200 = 0 · 두 번 누름 = 저장 한 번·글 둘 · 같은 실행에서 나간 저장에 묶임 · 자리 글 실패면 지움 · 3분 버림 · 결함 사본 ' + MUTB2.length + ' · 18곳 v588 글이 sbAfter 안에 한 번씩·자리마다 되돌린 사본 18 잡힘',
+  T('C331 판 B-2 성공 글을 그 누름의 저장 200 뒤로(실행 — 실제 gwCall·gwCallWatch·대역·doSaveVeh·doSaveTasks·예약 타이머·sbAfter): 누름 = "저장 중…"·200 전 성공 글 0 → 200 뒤 한 번 · 500·끊김·400·쓰기 거절 = 0 · 앞 저장의 늦은 200 = 0 → 누름의 저장 200 = 1 · 409 병합 뒤 200 = 1 · 409 셋 = 0 · 두 자료 둘 다 200 = 1·하나 실패 = 0 · 예약 없음 = 바로 · 실패 뒤 자동 200 = 0 · 두 번 누름 = 저장 한 번·글 둘 · 같은 실행에서 나간 저장에 묶임 · 자리 글 실패면 지움 · 3분 버림 · 결함 사본 ' + MUTB2.length + ' · 20곳(글 21) v588 글이 sbAfter 안에 한 번씩·자리마다 되돌린 사본 ' + SITE2.length + ' 잡힘',
     gotB2 === expB2 && mB2.every((x) => x === 1) && site2.every((x) => x === 1) && siteMut2.every((x) => x === 1) && wait2, JSON.stringify({ same: gotB2 === expB2, got: gotB2, mut: mB2.filter((x) => x !== 1), site2, siteMut2: siteMut2.filter((x) => x !== 1), wait2 }));
 } catch (e) { console.log('  (C331 검사 생략 — ' + e.message + ')'); fails++; }
 

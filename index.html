@@ -17311,8 +17311,8 @@
       if (!c) return;
       it.stageAsked = 1;
       var r = completeStageNow(c, CS_CON_STAGE_RE, "main");
-      if (r === "done") apprToastShow("다음 단계로 넘어갔습니다");
-      else if (r === "review") apprToastShow("완료 요청으로 올렸습니다 — 승인권자가 승인하면 다음 단계가 생성됩니다");
+      if (r === "done") sbAfter(function(){ apprToastShow("다음 단계로 넘어갔습니다"); }, { wait: function(){ apprToastShow("저장 중…"); } });   // C331 판 B-2: 계약·지시 저장 다 200 뒤
+      else if (r === "review") sbAfter(function(){ apprToastShow("완료 요청으로 올렸습니다 — 승인권자가 승인하면 다음 단계가 생성됩니다"); }, { wait: function(){ apprToastShow("저장 중…"); } });   // C331 판 B-2: 지시 저장 200 뒤
       else if (r === "none") apprToastShow("현재 단계가 계약 단계가 아니어서 자동 진행하지 않았습니다");
       cbxRedraw(it.scope);
     }
@@ -30014,7 +30014,7 @@
           if (confirm("입금 처리 완료 — 연동된 계약 [" + (cc.title||cc.label) + "]의 수금(입금)확인 단계를 완료할까요?")){
             var res = completeStageNow(cc, CS_PAY_STAGE_RE);   // C326: 따로 선 수금(입금)확인 단계만
             if (res === "none") alert("현재 단계가 수금확인이 아니라 자동 완료하지 않았습니다. 지시 탭에서 진행하세요.");
-            else if (res === "review") alert("완료 요청으로 올렸습니다 — 승인권자 승인 후 종결됩니다.");
+            else if (res === "review") sbAfter(function(){ alert("완료 요청으로 올렸습니다 — 승인권자 승인 후 종결됩니다."); });   // C331 판 B-2: 지시(·계약) 저장 200 뒤
           }
         }, 100);
       }
