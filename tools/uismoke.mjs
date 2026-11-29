@@ -16604,9 +16604,10 @@ try {
   // ③-1 계약 저장 거절(400 CON_APPR_REQUIRED) = 알림 1번 + 서버 값 다시 읽기(실행 — 실제 doSaveContracts) · 다른 400·200 = 알림 0·다시 읽기 0(종전)
   const msgP24 = (html.match(/  var CON_APPR_REJECT_MSG = "[^"\n]*";/) || [''])[0];
   const runSaveP24 = async (H, st, code) => {
-    const env = { alerts: [], loads: 0 };
+    const env = { alerts: [], loads: 0, toasts: [] };
     const f = new Function('ENV', [(H.match(/  var CON_APPR_REJECT_MSG = "[^"\n]*";/) || [''])[0], (H.match(/  var CON_SAVE_FAIL_MSG = "[^"\n]*";/) || [''])[0], (H.match(/  var CON_APPR_REVOKED_MSG = "[^"\n]*";/) || [''])[0], 'var contracts = [{ id: "k" }], contractSha = "s", contractsPending = true, CONTRACT_API = "x";',
       'function getToken(){ return "t"; } function ghHeaders(){ return {}; } function b64EncodeUnicode(s){ return s; } function b64DecodeUnicode(s){ return s; } function mergeContracts(a){ return a; } function alert(m){ ENV.alerts.push(String(m)); } function loadContracts(){ ENV.loads++; }',
+      'function saveFailToast(w, st){ ENV.toasts.push(w + " " + st); }',   // C331 판 B-3: 서버 오류·그 밖 400 = 판 B-1 상황별 글(saveFailToast) · 대기 남음
       'function fetch(){ return Promise.resolve({ status: ' + st + ', ok: ' + (st === 200) + ', json: function(){ return Promise.resolve({ error_code: "' + code + '", content: { sha: "gw" }' + (code === 'KEPT' ? ', con_kept: [{ cid: "k", pipe: "chg", i: 0 }]' : '') + ' }); } }); }',
       fnP24(H, 'doSaveContracts'), 'return function(){ doSaveContracts(); return function(){ return contractsPending; }; };'].join('\n'))(env);
     const pend = f(); for (let i = 0; i < 5; i++) await tickP24(); env.pending = pend(); return env;
@@ -16614,8 +16615,8 @@ try {
   const chkSaveP24 = async (H) => {
     const a = await runSaveP24(H, 400, 'CON_APPR_REQUIRED'), b = await runSaveP24(H, 400, 'OTHER'), c = await runSaveP24(H, 200, ''), d = await runSaveP24(H, 500, 'APPROVALS_READ_FAILED'), e = await runSaveP24(H, 502, '');
     return msgP24.length > 60 && a.alerts.length === 1 && /계약 저장이 거절됐습니다/.test(a.alerts[0]) && /다시 불러옵니다/.test(a.alerts[0]) && a.loads === 1 && a.pending === false
-      && b.alerts.length === 0 && b.loads === 0 && b.pending === false && c.alerts.length === 0 && c.loads === 0 && c.pending === false
-      && d.alerts.length === 1 && /저장되지 않았습니다/.test(d.alerts[0]) && /APPROVALS_READ_FAILED/.test(d.alerts[0]) && d.loads === 1 && d.pending === false && e.alerts.length === 1 && e.loads === 1   // 검토 B9 5xx
+      && b.alerts.length === 0 && b.loads === 0 && b.pending === true && b.toasts.join() === '계약 400' && c.alerts.length === 0 && c.loads === 0 && c.pending === false
+      && d.alerts.length === 0 && d.loads === 0 && d.pending === true && d.toasts.join() === '계약 500' && e.alerts.length === 0 && e.loads === 0 && e.pending === true && e.toasts.join() === '계약 502'   // 검토 B9 5xx → C331 판 B-3(시안 결정 3 가): 알림 창·다시 읽기 대신 B-1 글 · 대기 남김(고친 것이 화면에 남아 다음 저장 때)
       && (await (async () => { const g = await runSaveP24(H, 400, 'CON_APPR_REVOKED'), k = await runSaveP24(H, 200, 'KEPT');   // 5차: 되돌리기 거절 = 맞는 글 · 이월 응답 = 알림 없이 다시 읽기
         return g.alerts.length === 1 && /이미 승인된 변경계약은 되돌릴 수 없습니다/.test(g.alerts[0]) && g.loads === 1 && k.alerts.length === 0 && k.loads === 1 && k.pending === false; })());
   };
@@ -16637,6 +16638,9 @@ try {
     !(await chkSaveP24(mutS('if(resp.status>=500){', 'if(false){'))),
     !(await chkSaveP24(mutS(' else if(ec==="CON_APPR_REVOKED"){ alert(CON_APPR_REVOKED_MSG); loadContracts(); }', ''))),   // 5차 B
     !(await chkSaveP24(mutS('if(json&&json.con_kept&&json.con_kept.length) loadContracts();', ''))),   // 5차 이월 응답 뒤 다시 읽기
+    //   C331 판 B-3: 5xx를 종전(알림 창 + 대기 풂 + 다시 읽기)으로 되돌림 · 그 밖 400을 종전(대기 풂)으로 되돌림
+    !(await chkSaveP24(mutS('      if(resp.status>=500){ saveFailToast("계약", resp.status); return; }', '      if(resp.status>=500){ return resp.json().catch(function(){ return {}; }).then(function(json){ contractsPending=false; if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); alert(CON_SAVE_FAIL_MSG + (json && json.error_code ? " (" + json.error_code + ")" : "")); loadContracts(); }); }'))),
+    !(await chkSaveP24(mutS('ec!=="CON_DUP_ID"&&!(healS', 'false&&!(healS'))),
     parP24(appKindP24(mutS('  var CON_APPR_KINDS = [[/청구|입금/, "청구 검수"], [/계약서/, "계약 단계"]];', '  var CON_APPR_KINDS = [[/청구/, "청구 검수"], [/계약/, "계약 단계"]];'))).diff > 0];
   // ③-3 재검토: 상신 때 같은 사본이 결재함 카드(approval_create snap)와 단계(appr.snap)에 · 결재 카드에 '승인하면 반영되는 값' 줄 = 그 사본(실행 — 실제 csApprSubmit·apprFlushCreates·apprSnapLine)
   const runSubP24 = async (H) => {
@@ -16709,7 +16713,7 @@ try {
   const synMut2 = synP24(html.replace('snap: it.snap })){ c.updated = todayStr(); if (typeof conSaveOut', 'snap: it.snap })){   // 3차 재검토 c.updated = todayStr(); if (typeof conSaveOut'));   // 결함 사본: 54e5eea 꼴 그대로
   T('P1 판24 앱 스크립트 전체 문법: index.html 인라인 스크립트 ' + syn.n + '개 전부 node:vm 파싱 오류 0(실행 안 함) · 결함 사본 2개(함수 닫는 괄호 하나 지움 · 54e5eea 꼴 주석이 본문을 삼킴) = 오류로 잡힘',
     syn.n >= 1 && syn.errs.length === 0 && synMut.errs.length > 0 && synMut2.errs.length > 0, JSON.stringify({ syn, mut: synMut.errs.slice(0, 2), mut2: synMut2.errs.slice(0, 2) }));
-  T('P1 판24-③ 화면: 계약 저장 400 CON_APPR_REQUIRED = "계약 저장이 거절됐습니다 … 다시 불러옵니다" 알림 1번 + 서버 값 다시 읽기 1번(실행 — 실제 doSaveContracts) · (검토 B9) 서버 오류 500 APPROVALS_READ_FAILED·502 = "저장되지 않았습니다 … 다시 불러옵니다" 알림 1번 + 다시 읽기 · 다른 400·200 = 알림 0·다시 읽기 0(종전) · 결재 대상 판정 두 벌(앱 csApprKindOf = 서버 _lib/conappr apprKindOf, 표본 ' + SP24.length + ' · 다름 0 · 결재 대상 ≥ 8) · (5차) 400 CON_APPR_REVOKED = "이미 승인된 변경계약은 되돌릴 수 없습니다 …" 알림 + 다시 읽기 · 200 con_kept(서버가 승인 차수를 지킴) = 알림 없이 다시 읽기 · 결함 사본 5개(거절 알림 걷음·5xx 알림 걷음·되돌리기 글 걷음·이월 뒤 다시 읽기 걷음·앱 판정표만 바꿈) = 모두 ✗',
+  T('P1 판24-③ 화면: 계약 저장 400 CON_APPR_REQUIRED = "계약 저장이 거절됐습니다 … 다시 불러옵니다" 알림 1번 + 서버 값 다시 읽기 1번(실행 — 실제 doSaveContracts) · (검토 B9 → C331 판 B-3) 서버 오류 500 APPROVALS_READ_FAILED·502 = 알림 창·다시 읽기 0 · B-1 글 1번 · 대기 남음 · 다른 400 = 알림 창·다시 읽기 0 · B-1 거절 글 · 대기 남음 · 200 = 알림 0·다시 읽기 0·대기 풂 · 결재 대상 판정 두 벌(앱 csApprKindOf = 서버 _lib/conappr apprKindOf, 표본 ' + SP24.length + ' · 다름 0 · 결재 대상 ≥ 8) · (5차) 400 CON_APPR_REVOKED = "이미 승인된 변경계약은 되돌릴 수 없습니다 …" 알림 + 다시 읽기 · 200 con_kept(서버가 승인 차수를 지킴) = 알림 없이 다시 읽기 · 결함 사본 ' + kS.length + '개(거절 알림 걷음·5xx 길 걷음·되돌리기 글 걷음·이월 뒤 다시 읽기 걷음·5xx 종전 알림 창·다시 읽기로 되돌림·그 밖 400 대기 풂으로 되돌림·앱 판정표만 바꿈) = 모두 ✗',
     okS && par.diff === 0 && par.hits >= 8 && kS.every((v) => v === true), JSON.stringify({ okS, par, kS }));
 } catch (e) { console.log('  (P1 판24 검사 생략 — ' + e.message + ')'); fails++; }
 
@@ -17430,7 +17434,8 @@ try {
       c = E.api.get()[0]; E.api.save(c, c.pipes[0], 0, panelE(c.pipes[0].stages[0].vals, { paid: '2031-02-02' })); await E.fire();
       const v = E.srv.items[0].pipes[0].stages[0].vals;
       R['f' + st] = { alerts: E.alerts, q_no: v.q_no, paid: v.paid };
-      R['f' + st + 'ok'] = E.alerts === 1 && v.q_no === 'OTHER' && v.paid === '2031-02-02';
+      //   C331 판 B-3(시안 결정 3 가): 5xx = 알림 창·다시 읽기 없이 대기·고침 기록 남김 → 다음 저장(409 병합)에 그 고침이 실려 나감(다른 기기 값보다 이 화면 고침 — 겹침 알림) · 결재 거절 400은 종전(기록 지움 → 다른 기기 값)
+      R['f' + st + 'ok'] = st === 400 ? (E.alerts === 1 && v.q_no === 'OTHER' && v.paid === '2031-02-02') : (E.alerts === 0 && v.q_no === 'DROPPED' && v.paid === '2031-02-02');
     }
     // 검토 ④: 단계 찾기 = 이름·차수 대조(자리만이면 서버 쪽에 단계가 하나 끼어든 사본에서 다른 단계에 얹힘)
     {
@@ -17456,17 +17461,17 @@ try {
     ['    if (typeof csValEditsApply === "function" && csValEditsApply(c)) changed = true;\n', ''],   // 결함 2 접목 뒤 다시 얹기 걷음(종전)
     [' if (typeof csValMerge === "function") csValMerge(m, x);', ''],   // 결함 1 409 병합 칸 단위 걷음(종전 — 계약 통째)
     [' if (typeof csValEditNote === "function") csValEditNote(c, p, i, k);', ''],   // 고침 기록 안 남김
-    ['      return resp.json().then(function(json){ if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); ', '      return resp.json().then(function(json){ '],   // 저장 200 뒤 기록 안 지움(다른 기기 뒤 값을 계속 덮음)
+    ['        if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); if (resp.ok', '        if (resp.ok'],   // 저장 200 뒤 기록 안 지움(다른 기기 뒤 값을 계속 덮음)
     ['if (rs.vals && Object.keys(rs.vals).length) s.vals = JSON.parse(JSON.stringify(rs.vals)); else delete s.vals; });', '});'],   // 병합이 서버 칸 값을 안 씀
     ['if (sc && typeof csSaveDoneSeq !== "undefined" && csSaveDoneSeq !== seq0){ sc = null; csApprSyncAt[id] = 0; }', ''],   // 검토 ① 낡은 사본 버리기 걷음
     ['      p.stages.forEach(function(s, i){ var rs = rp.stages[i]; if (!s || !rs || s === rs ||', '      p.stages = p.stages.map(function(s){ return Object.assign({}, s); }); p.stages.forEach(function(s, i){ var rs = rp.stages[i]; if (!s || !rs || s === rs ||'],   // 검토 ② 병합이 단계 객체를 새로 만듦
     ['contractsPending=false; if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); if(ec===', 'contractsPending=false; if(ec==='],   // 검토 ④ 400 뒤 기록 안 지움
-    ['.then(function(json){ contractsPending=false; if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); alert(CON_SAVE_FAIL_MSG', '.then(function(json){ contractsPending=false; alert(CON_SAVE_FAIL_MSG'],   // 검토 ④ 5xx 뒤 기록 안 지움
+    ['      if(resp.status>=500){ saveFailToast("계약", resp.status); return; }', '      if(resp.status>=500){ contractsPending=false; if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); saveFailToast("계약", resp.status); return; }'],   // C331 판 B-3: 5xx 뒤 대기 풀고 기록 지움(종전 꼴) — 고친 것이 다음 저장에서 다른 기기 값에 짐
     ['contractSha=j.sha; if (typeof renderContracts === "function") renderContracts(); }', 'contractSha=j.sha; }'],   // 검토 ④ 409 병합 뒤 다시 그리기 걷음
     ['s = same(p.stages[e.i]) ? p.stages[e.i] : p.stages.filter(same)[0];', 's = p.stages[e.i];']]) {   // 검토 ④ 단계 찾기를 자리만으로
     let k; try { k = (await runE(mutE(from, to))).ok; } catch (e) { k = 'err ' + e.message; } KE.push(k);
   }
-  T('P1 판24e 단계 칸 저장 덮임 2건(실행 — 실제 csSaveFields·csApprSync·csSyncFromServer·mergeContracts·doSaveContracts · 가짜 fetch·시계): 결함 2 결재 대기 계약 61초 뒤 [입력 저장] = 결재 동기화 뒤에도 로컬 새 값·서버 새 값(다른 칸 그대로)·결재 승인 → 단계 진행 반영 · 결함 1 옛 화면이 칸 Y만 저장(409) = 다른 기기 칸 X·정산액 남음·Y 새 값·비운 칸 비운 채·병합 전에 잡은 단계 객체 그대로·병합 뒤 다시 그리기 1번 · 저장 뒤 기록 지움 = 그 뒤 다른 기기 새 값 남음 · (검토) 동기화 사본 요청 뒤 저장이 끝나면 낡은 사본 버림·다음 그리기에서 다시 동기화 · 거절 400·오류 5xx 뒤 기록 지움 · 단계 찾기 이름·차수 대조 · 결함 사본 ' + KE.length + '개(접목 뒤 다시 얹기 걷음·병합 칸 단위 걷음·고침 기록 안 남김·200 뒤 기록 안 지움·병합이 서버 칸 값 안 씀·낡은 사본 버리기 걷음·병합이 단계 객체 새로 만듦·400 뒤·5xx 뒤 기록 안 지움·409 뒤 다시 그리기 걷음·단계 찾기 자리만) = 모두 ✗',
+  T('P1 판24e 단계 칸 저장 덮임 2건(실행 — 실제 csSaveFields·csApprSync·csSyncFromServer·mergeContracts·doSaveContracts · 가짜 fetch·시계): 결함 2 결재 대기 계약 61초 뒤 [입력 저장] = 결재 동기화 뒤에도 로컬 새 값·서버 새 값(다른 칸 그대로)·결재 승인 → 단계 진행 반영 · 결함 1 옛 화면이 칸 Y만 저장(409) = 다른 기기 칸 X·정산액 남음·Y 새 값·비운 칸 비운 채·병합 전에 잡은 단계 객체 그대로·병합 뒤 다시 그리기 1번 · 저장 뒤 기록 지움 = 그 뒤 다른 기기 새 값 남음 · (검토) 동기화 사본 요청 뒤 저장이 끝나면 낡은 사본 버림·다음 그리기에서 다시 동기화 · 거절 400 뒤 기록 지움·오류 5xx 뒤 기록·대기 남김(C331 판 B-3 — 다음 저장에 그 고침) · 단계 찾기 이름·차수 대조 · 결함 사본 ' + KE.length + '개(접목 뒤 다시 얹기 걷음·병합 칸 단위 걷음·고침 기록 안 남김·200 뒤 기록 안 지움·병합이 서버 칸 값 안 씀·낡은 사본 버리기 걷음·병합이 단계 객체 새로 만듦·400 뒤 기록 안 지움·5xx 뒤 기록 지움·409 뒤 다시 그리기 걷음·단계 찾기 자리만) = 모두 ✗',
     RE.ok && KE.every((v) => v === false), JSON.stringify({ r: RE, mut: KE }));
 } catch (e) { console.log('  (P1 판24e 검사 생략 — ' + e.message + ')'); fails++; }
 
@@ -19234,6 +19239,7 @@ try {
       const newVars = ['CS_APPR_RETRY_MS', 'CS_APPR_HEAL_MAX', 'CS_APPR_GUARD_MS', 'csApprHealNext'].filter((v) => new RegExp('\\n  var ' + v + ' ?=').test(H)).map((v) => varH40(H, v)).join('\n');
       src = ['var window = {}; var _colBase = {}, _col409 = {}, _col409t = {}, _COL409_MS = 30000, _colRead403 = {};',
         'function _rawFetch(){ throw new Error("raw"); } function onSessionInvalid(){} function gwToast(m){ ENV.toasts.push(String(m)); } function imColOn(){ return false; } function sbAfter(f){ f(); }',   // C331 판 B-2: 기성 등록 글을 저장 200 뒤로 미루는 것은 C331 판 B-2 블록 — 여기는 바로
+        'function saveFailToast(w, st){ ENV.fails = (ENV.fails || 0) + 1; ENV.toasts.push("실패 " + w + " " + st); } function saveDeniedToast(w){ ENV.fails = (ENV.fails || 0) + 1; ENV.toasts.push("거절 " + w); }',   // C331 판 B-3: 계약 5xx·그 밖 400·쓰기 거절 = 판 B-1 글(대기 남김) — 글 수를 셈
         ['CON_APPR_REJECT_MSG', 'CON_APPR_REVOKED_MSG', 'CON_SAVE_FAIL_MSG', 'CON_DUP_ID_MSG', 'CON_APPR_OLD_MSG', 'csApprSyncAt', 'csValEdits', 'csSaveDoneSeq', 'conBase', 'CON_W3_SKIP', 'CON_W3_LBL', 'CON_W3_CI'].map((v) => varH40(H, v)).join('\n'), newVars,
         'var contracts = [], contractSha = null, contractSaveTimer = null, contractsPending = false, CONTRACT_API = "https://api.github.com/repos/x/contents/data/contracts.json", autoGenReady = {}, apprPendingCreates = [];',
         'var apprItems = [], apprBase = 0, apprBossPresent = true, apprPmPresent = true, apprEverLoaded = false, apprLoadFailed = false, apprGradesLive = null, apprAutoOpen = false, document = { getElementById: function(){ return null; } };',
@@ -19508,10 +19514,10 @@ try {
         D.api.load(); await D.flush(); D.hold = (k) => k === 'GET' && D.log.indexOf('PUT → 500') >= 0;
         D.api.refresh(); await D.flush(); await D.fire(); D.hold = null; await D.release('GET'); await D.fire(); await D.fire();
         R.n2d = D.alerts + '/' + D.puts() + '/' + D.st('k1'); R.n2dok = R.n2d === '0/500/open/대기'; }
-      // 사람이 고친 저장의 5xx는 종전대로 알림 창 1번(조용히 넘기는 것은 자동 풀기의 저장뿐)
+      // 사람이 고친 저장의 5xx는 알리고 고친 것을 남김(조용히 넘기는 것은 자동 풀기의 저장뿐) — C331 판 B-3: 종전 알림 창 1번 + 다시 읽기 → 판 B-1 글 1번 · 대기·화면 값 남음
       const G = mkH40(H, [kCH40('k1', 1), kOH40()], [], [tkH40(1, 'k1')]); G.admin = false; G.putFail = 1;
       G.api.load(); await G.flush(); G.api.find('kO').title = 'O-A'; G.api.sched(); await G.fire();
-      R.n2c = G.alerts + '/' + G.puts(); R.n2cok = R.n2c === '1/500'; }
+      R.n2c = G.alerts + '/' + G.puts() + '/글 ' + (G.fails || 0) + '/' + G.api.find('kO').title; R.n2cok = R.n2c === '0/500/글 1/O-A'; }
     // N5(검토): 다시 하기 타이머는 결정한 사람의 세션에서만 — 서버에 아직 없는 계약을 승인(다시 하기 예약) → 계정이 바뀜 → 서버에 계약이 올라와도 다음 사람 화면은 읽지도 들이지도 않음
     //   자동 풀기의 '남은 것 한 번 더'도 같음
     { const E = mkH40(H, [kOH40()], [apH40(1, 'k1')], []);
@@ -19613,7 +19619,7 @@ try {
   for (const [a, b] of KGH40) { let r; try { r = await runH40(onceH40(html, a, b)); } catch (e) { r = { ok: false, threw: e.message }; } KH40r.push(!r.ok); }
   T('P1 판40 결재함 승인 뒤 계약 단계 반영(실행 — 실제 공통 길·낙관락 가짜 서버·실제 csApprOnDecided·csApprSync·csApprHeal·advanceProc·apprRefresh·loadContracts·doSaveContracts·conBillToRec): S1 앱을 켠 뒤 다른 기기가 만든 계약 3건을 결재함에서 승인 = 서버 사본을 들여 세 단계 완료·승인·계약 종결·지시 3건 닫힘·알림 0(수리 전: 단계 대기 그대로·저장 0·알림 글만) · S1b 쉬지 않고 연달아 승인 = 저장 409 한 번·충돌 멈춤 알림 0 · S1c 들인 뒤 다른 기기가 고친 거래처 남음(기준 사본) · S2 반려 = 상신 기록 반려·단계 열림 · S3 상신 기록 없는 기기가 사본을 버린 회차 = 잠시 뒤 다시 해 완료 · S3b 상신한 기기의 계약 저장이 늦게 올라와도 반영 · S3c 서버에 없는 계약 = 다섯 번 다시 하고 알림 1번·타이머 0 · S4a 이미 어긋난 서버 자료(결재 승인 3 · 단계 대기 3 — 운영 A·B·D)를 관리자 기기가 켜면 결재함 목록 대조로 사람 손 없이 완료(계약마다 차례로 · 계약마다 저장 바로 · 저장 뒤 기성 확인 창 한 건씩 — 자동 반영임과 거래처·공사명 · 취소 = 기성 줄 없음·5분 폴에 다시 안 물음 · 확인 = 기성 줄·연결 · 서버에 기성 연결이 있으면 안 물음) · S4b 결재함 목록이 먼저 온 순서 · S4c 반려 대조 · S4d 대기·승인 뒤 20초 안·대상이 다른 결재·다시 상신한 새 번호·직원·지운 계약 = 읽기 0 · S4e 같은 상신 대조 횟수 상한 · S4f 응답 없는 동기화가 대조를 2분 넘게 막지 않음 · S5 지시 탭 [승인](관리자) = 결재함 먼저 확인 → 이미 승인 글 1번 → 단계·지시 완료·기성 확인 1 / 정말 대기 = 종전 글·계약 읽기 0·저장 0 / 상신 없음·미전송 = 바로 종전 글·결재함 읽기 0 / 반려 = 반려 글 + 단계 기록 반려 / 결재함 읽기 실패·답 없음(5초) = 종전 글 1번 / 승인 뒤 20초 안 = 20초 지나 넘김(1초씩 흘려 9초 때는 아직 대기) / 상신한 본인(직원)도 같은 길 · S5c 승인 글 뒤 넘기는 회차가 다른 계약 저장과 겹쳐 사본을 버려도 잠시 뒤 다시 해 완료 · S6 계약·상신 기록이 있는 기기 승인·같은 결정 두 번·반려 뒤 다시 상신 → 승인 = 종전과 같음 · S6b 계약·상신 기록을 든 기기의 세 건 승인(차례로 · 쉬지 않고) = 모두 완료(수리 전에도 되던 길)',
     okH40(/^s/).length >= 20 && okH40(/^s/).every((k) => RH40[k]), JSON.stringify(RH40));
-  T('P1 판40 독립 검토 반영(C221 — 실행 · 결재함 목록을 사람별로 거르는 가짜 서버): B1 관리자가 아닌 지시자(상신자 아님)의 지시 탭 [승인] = 결재함이 대기든 승인이든 종전 알림 글만·결재함 읽기 0·계약 읽기 0·저장 0·서버 상신 기록 대기 그대로(첫 수리 d1ea2e9: 미전송으로 저장) · 그 사람이 단계 탭을 열어도 미전송으로 안 바꿈·결재함 목록 안 읽음(v384부터 있던 결함) · 상신한 본인·관리자는 종전 그대로(승인 = 완료 · 카드 없음 2분 = 미전송) · 한 계약에 내 상신과 남의 상신이 같이 있으면 내 것만 대조 · N1 관리자 기기 둘이 같은 계약을 같이 풂 = 기성 확인 창 합쳐 1번(저장이 409였고 서버 사본에서 이미 끝난 기기는 안 물음)·기성 줄 1·단계 완료(남는 것: 그 창 안의 종결 할 일 한 건씩) · 차례로면 뒤 기기는 읽기만 · 같은 기기에서 자동 풀기와 지시 탭 [승인] 겹침 = 한 번만 · N2 저장 거절(400) = 켤 때 알림 1번·저장 1번에서 멈춤·5분 폴 네 번 뒤에도 그대로 · 5xx = 알림 창 0·그 회차 멈춤·다음 목록 때 완료·횟수 상한 안 씀 · 실패 뒤 다시 읽기가 늦게 와도 또 풀지 않음 · 사람 저장의 5xx는 알림 1번 그대로 · N5 다시 하기·남은 것 한 번 더 타이머 = 계정이 바뀌면 읽지도 들이지도 않음·같은 사람이면 반영(결정자 이름 = 결정한 사람)',
+  T('P1 판40 독립 검토 반영(C221 — 실행 · 결재함 목록을 사람별로 거르는 가짜 서버): B1 관리자가 아닌 지시자(상신자 아님)의 지시 탭 [승인] = 결재함이 대기든 승인이든 종전 알림 글만·결재함 읽기 0·계약 읽기 0·저장 0·서버 상신 기록 대기 그대로(첫 수리 d1ea2e9: 미전송으로 저장) · 그 사람이 단계 탭을 열어도 미전송으로 안 바꿈·결재함 목록 안 읽음(v384부터 있던 결함) · 상신한 본인·관리자는 종전 그대로(승인 = 완료 · 카드 없음 2분 = 미전송) · 한 계약에 내 상신과 남의 상신이 같이 있으면 내 것만 대조 · N1 관리자 기기 둘이 같은 계약을 같이 풂 = 기성 확인 창 합쳐 1번(저장이 409였고 서버 사본에서 이미 끝난 기기는 안 물음)·기성 줄 1·단계 완료(남는 것: 그 창 안의 종결 할 일 한 건씩) · 차례로면 뒤 기기는 읽기만 · 같은 기기에서 자동 풀기와 지시 탭 [승인] 겹침 = 한 번만 · N2 저장 거절(400) = 켤 때 알림 1번·저장 1번에서 멈춤·5분 폴 네 번 뒤에도 그대로 · 5xx = 알림 창 0·그 회차 멈춤·다음 목록 때 완료·횟수 상한 안 씀 · 실패 뒤 다시 읽기가 늦게 와도 또 풀지 않음 · 사람 저장의 5xx는 알림(C331 판 B-3: 판 B-1 글 1번·고친 값 남음) · N5 다시 하기·남은 것 한 번 더 타이머 = 계정이 바뀌면 읽지도 들이지도 않음·같은 사람이면 반영(결정자 이름 = 결정한 사람)',
     okH40(/^[bn]/).length >= 12 && okH40(/^[bn]/).every((k) => RH40[k]), JSON.stringify(okH40(/^[bn]/).map((k) => k.slice(0, -2) + '=' + RH40[k.slice(0, -2)])));
   T('P1 판40 결함 사본 ' + KGH40.length + '개(첫 수리: 없는 계약 들이기·기준 사본·지시 다시 읽기·다시 하기·다시 하기 상한·저장 겹쳐 보내기·결재함 목록 대조·계약 읽은 뒤 대조·차례로 돌리기·20초 규칙·대상 짝·횟수 상한·반려 대조·결정된 단계 대조·남은 것 한 번 더·도는 중 표시 2분 / 검토 반영: 가드 결재함 먼저 확인·관리자 아닌 남의 상신 가름·5초 타이머·승인 뒤 20초 기다림·미전송 가름·넘기기 다시 하기·지운 계약 거름 ·결재 동기화의 남의 상신 대조·내 상신 없을 때 목록 읽기·올린 사람 가름·관리자 가름 · 409 뒤 이미 끝난 단계 보기·넘기는 순간 묻지 않기·저장 바로·서버 기성 연결 보기·자동 반영 글 · 거절 뒤 처리·거절된 상신 다시 안 풀기·실패 뒤 다시 읽기 건너뜀·실패한 회차 멈춤·5xx 조용히·사람 저장 5xx는 알림·5xx 횟수 되돌림 · 다른 사람 세션 타이머) = 모두 ✗',
     KGH40.length === 40 && KH40r.every((x) => x), JSON.stringify(KH40r));
@@ -19777,57 +19783,58 @@ try {
     const R = {};
     const mk = (extra, appr, tks) => mkH40(H, [kCH40('k1', 1), kOH40()].concat(extra || []), [apH40(1, 'k1', '승인')].concat(appr || []), [tkH40(1, 'k1')].concat(tks || []));
     const human = (E) => { E.api.find('kO').title = 'O-A'; E.api.sched(); };
-    const out = (E) => '알림 ' + E.alerts + '|저장 ' + E.puts() + '|서버 kO ' + E.sv('kO').title + '|k1 ' + E.st('k1');
+    //   C331 판 B-3: 사람 고침 저장의 5xx = 알림 창 대신 판 B-1 글(글 n)·고친 값 화면에 남음(화면 kO) — 자동 풀기만의 저장 5xx = 글 0·다시 읽기(종전)
+    const out = (E) => '알림 ' + E.alerts + '|글 ' + (E.fails || 0) + '|저장 ' + E.puts() + '|서버 kO ' + E.sv('kO').title + '|화면 kO ' + E.api.find('kO').title + '|k1 ' + E.st('k1');
     // c1: 자동 풀기 저장 200 → 5초 뒤 사람이 다른 계약을 고친 저장이 5xx = 알림 창 1(운영 판: 30초 안이라 0)
     { const E = mk(); E.api.load(); await E.flush(); E.api.refresh(); await E.flush(); await E.fire(); await E.fire();
       E.now += 5000; E.putFail = 1; human(E); await E.fire(); await E.fire();
-      R.c1 = out(E); R.c1ok = R.c1 === '알림 1|저장 200,500|서버 kO O0|k1 done/승인'; }
+      R.c1 = out(E); R.c1ok = R.c1 === '알림 0|글 1|저장 200,500|서버 kO O0|화면 kO O-A|k1 done/승인'; }
     // c2: 자동 풀기 저장이 나가 있는 사이 사람이 고침(저장 예약) → 자동 풀기 저장 5xx = 알림 창 1(운영 판: 0 — 다시 읽기가 고친 것을 알림 없이 덮음)
     { const E = mk(); E.putFail = 1; E.api.load(); await E.flush();
       E.hold = (k, st) => k === 'PUT' && st === 500; E.api.refresh(); await E.flush(); E.hold = null;
       human(E); await E.release('PUT500'); await E.fire(); await E.fire();
-      R.c2 = out(E); R.c2ok = R.c2 === '알림 1|저장 500,200|서버 kO O0|k1 open/대기'; }
+      R.c2 = out(E); R.c2ok = R.c2 === '알림 0|글 1|저장 500,200|서버 kO O-A|화면 kO O-A|k1 done/승인'; }
     // c3: 자동 풀기 저장 409 → 다시 보낸 저장 5xx(사람 고침 없음) = 알림 창 0(자동 풀기 자기 실패 — 표식을 이어 받음)
     { const E = mk(); E.api.load(); await E.flush(); E.other('kO', (x) => { x.client = 'P1'; });
       E.hold = (k, st) => { if (k === 'PUT' && st === 409) E.putFail = 1; return false; };
       E.api.refresh(); await E.flush(); await E.fire(); await E.fire(); E.hold = null;
-      R.c3 = out(E); R.c3ok = R.c3 === '알림 0|저장 409,500|서버 kO O0|k1 open/대기'; }
+      R.c3 = out(E); R.c3ok = R.c3 === '알림 0|글 0|저장 409,500|서버 kO O0|화면 kO O0|k1 open/대기'; }
     // c4: 자동 풀기 저장이 나가 있는 사이 사람이 고침 → 409 → 다시 보낸 저장(사람 고침이 실림) 5xx = 알림 창 1(운영 판: 0 — 고친 것이 알림 없이 사라짐)
     { const E = mk(); E.api.load(); await E.flush(); E.other('kO', (x) => { x.client = 'P1'; });
       E.hold = (k, st) => k === 'PUT' && st === 409; E.api.refresh(); await E.flush(); E.hold = null;
       human(E); E.putFail = 1; await E.release('PUT409'); await E.fire(); await E.fire();
-      R.c4 = out(E); R.c4ok = R.c4 === '알림 1|저장 409,500,200|서버 kO O0|k1 open/대기'; }
+      R.c4 = out(E); R.c4ok = R.c4 === '알림 0|글 1|저장 409,500,200|서버 kO O-A|화면 kO O-A|k1 done/승인'; }
     // c5: 자동 풀기 저장 409 → 다시 읽기 실패 → 1.4초 뒤 다시 보냄(409 → 다시 읽음 → 다시 보냄) 5xx(사람 고침 없음) = 알림 창 0
     { const E = mk(); E.api.load(); await E.flush(); E.other('kO', (x) => { x.client = 'P1'; });
       let n409 = 0; E.hold = (k, st) => { if (k === 'PUT' && st === 409 && ++n409 === 1) E.getFail = 1; else if (k === 'PUT' && st === 409) E.putFail = 1; return false; };
       E.api.refresh(); await E.flush(); await E.fire(); await E.fire(); E.hold = null;
-      R.c5 = out(E) + '|읽기 실패 ' + E.log.filter((l) => l === 'GET → 500').length; R.c5ok = R.c5 === '알림 0|저장 409,409,500|서버 kO O0|k1 open/대기|읽기 실패 1'; }
+      R.c5 = out(E) + '|읽기 실패 ' + E.log.filter((l) => l === 'GET → 500').length; R.c5ok = R.c5 === '알림 0|글 0|저장 409,409,500|서버 kO O0|화면 kO O0|k1 open/대기|읽기 실패 1'; }
     // c5b: 같은 길에서 그 1.4초 안에 사람이 고침 → 그 저장(사람 고침이 실림)이 5xx = 알림 창 1(운영 판: 0)
     { const E = mk(); E.api.load(); await E.flush(); E.other('kO', (x) => { x.client = 'P1'; });
       E.hold = (k, st) => k === 'PUT' && st === 409; E.api.refresh(); await E.flush(); E.hold = null;
       E.getFail = 1; await E.release('PUT409');
       E.hold = (k, st) => { if (k === 'PUT' && st === 409) E.putFail = 1; return false; };
       human(E); await E.fire(); await E.fire(); E.hold = null;
-      R.c5b = out(E); R.c5bok = R.c5b === '알림 1|저장 409,409,500|서버 kO O0|k1 open/대기'; }   // 저장이 하나 더 나가면(그 예약을 사람 고침이 못 지움) ✗
+      R.c5b = out(E); R.c5bok = R.c5b === '알림 0|글 1|저장 409,409,500|서버 kO O0|화면 kO O-A|k1 open/대기'; }   // 저장이 하나 더 나가면(그 예약을 사람 고침이 못 지움) ✗
     // c5c: 자동 풀기 저장이 나가 있는 사이 사람이 고침 → 409 → 다시 읽기 실패 → 다시 보낸 저장 5xx = 알림 창 1(표식을 이어 받지 않음)
     { const E = mk(); E.api.load(); await E.flush(); E.other('kO', (x) => { x.client = 'P1'; });
       E.hold = (k, st) => k === 'PUT' && st === 409; E.api.refresh(); await E.flush(); E.hold = null;
       human(E); E.getFail = 1; await E.release('PUT409');
       E.hold = (k, st) => { if (k === 'PUT' && st === 409) E.putFail = 1; return false; };
       await E.fire(); await E.fire(); E.hold = null;
-      R.c5c = out(E); R.c5cok = R.c5c === '알림 1|저장 409,409,500|서버 kO O0|k1 open/대기'; }   // 사람 고침 저장 예약 위에 이어 받기 예약을 덮어 두 저장이 나가면 ✗
+      R.c5c = out(E); R.c5cok = R.c5c === '알림 0|글 1|저장 409,409,500|서버 kO O0|화면 kO O-A|k1 open/대기'; }   // 사람 고침 저장 예약 위에 이어 받기 예약을 덮어 두 저장이 나가면 ✗
     // c6: 자동 풀기 저장 200 → 5초 뒤 지시 탭 [승인](단계 넘김)의 저장이 5xx = 알림 창 1(운영 판: 0)
     { const E = mk([kN222('k2', ['작업 수행', '준공서류 작성'])], [], [tk222('tk2', 'k2', 0, '작업 수행')]); E.api.load(); await E.flush(); E.api.refresh(); await E.flush(); await E.fire(); await E.fire();
       E.now += 5000; E.putFail = 1; E.api.approve('tk2'); await E.fire(); await E.fire();
-      R.c6 = out(E) + '|k2 cur ' + E.sv('k2').pipes[0].cur; R.c6ok = R.c6 === '알림 1|저장 200,500|서버 kO O0|k1 done/승인|k2 cur 0'; }
+      R.c6 = out(E) + '|k2 cur ' + E.sv('k2').pipes[0].cur; R.c6ok = R.c6 === '알림 0|글 1|저장 200,500|서버 kO O0|화면 kO O0|k1 done/승인|k2 cur 0'; }
     // c7: 자동 풀기 저장 200 → 5초 뒤 이 기기가 결재함에서 다른 계약 청구 검수를 승인(결재 반영 저장 바로)이 5xx = 알림 창 1(운영 판: 0)
     { const E = mk([kCH40('k2', 2)], [apH40(2, 'k2')], [tkH40(2, 'k2')]); E.api.load(); await E.flush(); E.api.refresh(); await E.flush(); await E.fire(); await E.fire();
       E.now += 5000; E.putFail = 1; E.decide('c2', '승인'); await E.flush(); await E.fire(); await E.fire();
-      R.c7 = out(E) + '|k2 ' + E.st('k2'); R.c7ok = R.c7 === '알림 1|저장 200,500|서버 kO O0|k1 done/승인|k2 open/대기'; }
+      R.c7 = out(E) + '|k2 ' + E.st('k2'); R.c7ok = R.c7 === '알림 0|글 1|저장 200,500|서버 kO O0|화면 kO O0|k1 done/승인|k2 open/대기'; }
     // c8: 자동 풀기 저장 5xx(사람 고침 없음 — 판40 n2b와 같은 길) = 알림 창 0 · 다음 결재함 목록 때 다시 풀어 완료
     { const E = mk(); E.putFail = 1; E.api.load(); await E.flush(); E.api.refresh(); await E.flush(); await E.fire(); await E.fire();
       const a = out(E); E.now += 300000; E.api.refresh(); await E.flush(); await E.fire(); await E.fire();
-      R.c8 = a + ' → ' + out(E); R.c8ok = R.c8 === '알림 0|저장 500|서버 kO O0|k1 open/대기 → 알림 0|저장 500,200|서버 kO O0|k1 done/승인'; }
+      R.c8 = a + ' → ' + out(E); R.c8ok = R.c8 === '알림 0|글 0|저장 500|서버 kO O0|화면 kO O0|k1 open/대기 → 알림 0|글 0|저장 500,200|서버 kO O0|화면 kO O0|k1 done/승인'; }
     // a1·a1l(독립 확인 A1): 자동 풀기의 결재 동기화가 서버 사본(GET)·결재함 목록(LIST)을 기다리는 사이 사람이 다른 계약을 고침 → 동기화 뒤 나간 저장(그 고침이 실림) 5xx = 알림 1(6578be0: 0 — 표식 저장이 사람 예약을 지우고 나감)
     for (const [key, kind] of [['a1', 'GET'], ['a1l', 'LIST']]) {
       const E = mk(); E.api.load(); await E.flush();
@@ -19835,20 +19842,20 @@ try {
       E.api.refresh(); await E.flush(); E.hold = null;
       const h0 = E.held.map((h) => h.kind).join(',');
       human(E); E.putFail = 1; await E.release(kind); await E.fire(); await E.fire();
-      R[key] = '붙잡음 ' + h0 + '|' + out(E); R[key + 'ok'] = R[key] === '붙잡음 ' + kind + '|알림 1|저장 500|서버 kO O0|k1 open/대기'; }
+      R[key] = '붙잡음 ' + h0 + '|' + out(E); R[key + 'ok'] = R[key] === '붙잡음 ' + kind + '|알림 0|글 1|저장 500|서버 kO O0|화면 kO O-A|k1 open/대기'; }
     // a1b(독립 확인 A1b): 자동 풀기가 k1·k2를 차례로 풂 — k1 저장이 나가 있는 사이 사람이 고침 → k1 200이 저장 대기 표시를 내림 → k2 차례의 저장(사람 고침이 실림) 5xx = 알림 1(6578be0: 0)
     { const E = mkH40(H, [kCH40('k1', 1), kCH40('k2', 2), kOH40()], [apH40(1, 'k1', '승인'), apH40(2, 'k2', '승인')], [tkH40(1, 'k1'), tkH40(2, 'k2')]);
       E.api.load(); await E.flush();
       E.hold = (k, st) => k === 'PUT' && st === 200; E.api.refresh(); await E.flush(); E.hold = null;
       human(E); await E.release('PUT200'); E.putFail = 1; await E.fire(); await E.fire(); await E.fire();
-      R.a1b = out(E) + '|k2 ' + E.st('k2'); R.a1bok = R.a1b === '알림 1|저장 200,500|서버 kO O0|k1 done/승인|k2 open/대기'; }
+      R.a1b = out(E) + '|k2 ' + E.st('k2'); R.a1bok = R.a1b === '알림 0|글 1|저장 200,500|서버 kO O0|화면 kO O-A|k1 done/승인|k2 open/대기'; }
     // a2: 자동 풀기 두 회차가 겹침(첫 회차가 서버 사본을 기다리는 사이 2분 넘어 둘째 회차) · 사람 고침 없음 — 첫 회차 표식 저장 끊김 → 둘째 회차 저장 5xx = 알림 0(자동 풀기 자기 저장의 예약을 사람 것으로 세면 1)
     { const E = mkH40(H, [kCH40('k1', 1), kCH40('k2', 2), kCH40('k3', 3), kOH40()], [apH40(1, 'k1', '승인'), apH40(2, 'k2', '승인'), apH40(3, 'k3')], [tkH40(1, 'k1'), tkH40(2, 'k2'), tkH40(3, 'k3')]);
       E.api.load(); await E.flush();
       E.hold = (k) => k === 'GET'; E.now += 400000; E.api.refresh(); await E.flush();
       E.putNet = 1; E.putFail = 1; E.now += 200000; E.api.refresh(); await E.flush(); E.hold = null;
       for (let k = 0; k < 30 && (E.held.length || E.left()); k++) { while (E.held.length) await E.release(E.held[0].kind); await E.fire(); }
-      R.a2 = '알림 ' + E.alerts + '|저장 ' + E.log.filter((l) => l.indexOf('PUT') === 0).map((l) => l.split('→ ')[1].split(' ')[0]).join(','); R.a2ok = R.a2 === '알림 0|저장 NET,500,200'; }
+      R.a2 = '알림 ' + E.alerts + '|글 ' + (E.fails || 0) + '|저장 ' + E.log.filter((l) => l.indexOf('PUT') === 0).map((l) => l.split('→ ')[1].split(' ')[0]).join(','); R.a2ok = R.a2 === '알림 0|글 0|저장 NET,500,200'; }   // C331 판 B-3: 글 수도(사람 저장으로 세면 글 1)
     R.ok =Object.keys(R).filter((k) => /ok$/.test(k)).every((k) => R[k]);
     return R;
   };
@@ -19863,8 +19870,8 @@ try {
   const R281 = await run281(html);
   const O281 = await run281(OLD281.reduce((s, [a, b]) => onceH40(s, a, b), html));
   const C281K = ['c1', 'c2', 'c3', 'c4', 'c5', 'c5b', 'c5c', 'c6', 'c7', 'c8', 'a1', 'a1l', 'a1b', 'a2'];
-  T('C281 자동 풀기 저장의 5xx 알림 창 가름 = 그 저장 표식(실행 — 판40 틀 · 실제 csApprHeal·doSaveContracts·loadContracts·approveTask·csApprOnDecided): c1 자동 풀기 저장 200 → 5초 뒤 사람이 고친 저장 5xx = 알림 1(운영 판 꼴: 0) · c2 자동 풀기 저장이 나가 있는 사이 사람이 고침 → 그 저장 5xx = 알림 1(0) · c4 같은 꼴 409 뒤 다시 보낸 저장 5xx = 알림 1(0) · c5b·c5c 409 뒤 다시 읽기 실패 길에서 사람 고침 = 알림 1(0) · c6 지시 탭 [승인] 저장 5xx = 알림 1(0) · c7 결재함 승인 반영 저장 5xx = 알림 1(0) / 자동 풀기 자기 실패는 그대로 알림 0: c3 409 뒤 다시 보낸 저장 5xx · c5 다시 읽기 실패 뒤 다시 보낸 저장 5xx · c8 첫 저장 5xx(다음 목록 때 완료)',
-    C281K.every((k) => R281[k + 'ok']) && ['c1', 'c2', 'c4', 'c5b', 'c5c', 'c6', 'c7', 'a1', 'a1l', 'a1b'].every((k) => /(^|\|)알림 0\|/.test(O281[k])) && ['c3', 'c5', 'c8'].every((k) => O281[k] === R281[k]),
+  T('C281 자동 풀기 저장의 5xx 알림 가름 = 그 저장 표식(C331 판 B-3 뒤: 사람 고침 저장 5xx의 알림 = 알림 창 대신 판 B-1 글 1번·고친 값 화면에 남음 — 아래 "알림 1" = 글 1 · 실행 —판40 틀 · 실제 csApprHeal·doSaveContracts·loadContracts·approveTask·csApprOnDecided): c1 자동 풀기 저장 200 → 5초 뒤 사람이 고친 저장 5xx = 알림 1(운영 판 꼴: 0) · c2 자동 풀기 저장이 나가 있는 사이 사람이 고침 → 그 저장 5xx = 알림 1(0) · c4 같은 꼴 409 뒤 다시 보낸 저장 5xx = 알림 1(0) · c5b·c5c 409 뒤 다시 읽기 실패 길에서 사람 고침 = 알림 1(0) · c6 지시 탭 [승인] 저장 5xx = 알림 1(0) · c7 결재함 승인 반영 저장 5xx = 알림 1(0) / 자동 풀기 자기 실패는 그대로 알림 0: c3 409 뒤 다시 보낸 저장 5xx · c5 다시 읽기 실패 뒤 다시 보낸 저장 5xx · c8 첫 저장 5xx(다음 목록 때 완료)',
+    C281K.every((k) => R281[k + 'ok']) && ['c1', 'c2', 'c4', 'c5b', 'c5c', 'c6', 'c7', 'a1', 'a1l', 'a1b'].every((k) => /\|글 0\|/.test(O281[k])) && ['c3', 'c5', 'c8'].every((k) => O281[k] === R281[k]),
     JSON.stringify(C281K.map((k) => k + ' ' + R281[k] + ' ↔ 운영 꼴 ' + O281[k])));
   // 결함 사본 — 고친 줄마다(빼거나 되돌리면 위 길 가운데 하나가 ✗)
   const KG281 = [
@@ -24683,6 +24690,75 @@ try {
   const wait2 = (html.match(/"저장 중…"/g) || []).length >= 5 && !/"저장 중\.\.\."/.test(html);
   T('C331 판 B-2 성공 글을 그 누름의 저장 200 뒤로(실행 — 실제 gwCall·gwCallWatch·대역·doSaveVeh·doSaveTasks·doSaveFam·예약 타이머·sbAfter·sbReset · 자리 조각 = 차량 보험사 반영·현장 대장 저장·블로그 주소): 누름 = "저장 중…"·200 전 성공 글 0 → 200 뒤 한 번 · 500·끊김·400·쓰기 거절 = 0 · 앞 저장의 늦은 200 = 0 → 누름의 저장 200 = 1 · 409 → 그 저장 함수가 다시 보낸 저장 200 = 1 · 409 → 다시 읽기 실패(다시 안 보냄) 뒤 다른 저장 200 = 0 · 10분 뒤 = 0 · 409 이어 묶기 두 번까지 · 실패 뒤 다른 저장 200 = 0 · 3분 넘은 200 = 0 · 전환·세션 만료 뒤 200 = 0(자리 글 바로 지움) · 남의 자료 예약 안 기다림 · 실패면 알림 상자·계약 안내의 "저장 중…" 내림(다른 글이면 그대로) · 두 자료 둘 다 200 = 1·하나 실패 = 0 · 예약 없음 = 바로 · 실패 뒤 자동 200 = 0 · 같은 실행에서 나간 저장에 묶임 · 결함 사본 ' + MUTB2.length + '(확인자 14 같은 뜻 포함) · 23곳(글 24) v588 글이 sbAfter 안에 한 번씩·자료 적음·자리마다 되돌린 사본 ' + SITE2.length + ' 잡힘',
     gotB2 === expB2 && mB2.every((x) => x === 1) && site2.every((x) => x === 1) && siteMut2.every((x) => x === 1) && wait2, JSON.stringify({ same: gotB2 === expB2, got: gotB2, mut: mB2.filter((x) => x !== 1), site2, siteMut2: siteMut2.filter((x) => x !== 1), wait2 }));
+  // ── C331 판 B-3(시안 결정 3 가 · 원장 C307): 계약 저장의 서버 오류·그 밖 400·쓰기 거절 = 대기 남김(다시 읽지 않음 — 고친 것이 화면에 남아 다음 계약 저장 때) · 알림 창 대신 판 B-1 글 · 늦은 200 막기(rsPendX)에 계약
+  //   위 틀(실제 window.fetch 대역·gwCall·gwCallWatch·rs 등록부·saveFailToast·sbFailMsg·saveDeniedToast·sbAfter) + 실제 doSaveContracts·loadContracts·scheduleContractSave·conBaseSet·csApprHeal*(실패 가름) · 병합(mergeContracts)·고침 기록 지움(csValEditsDone)은 부른 것만 적음(그 동작은 판24e 블록)
+  const vaB3 = (h, n) => { const m = h.match(new RegExp('\\n  var ' + n + ' = "[^"\\n]*";')); if (!m) throw new Error('글 없음 ' + n); return m[0]; };
+  const X3 = (h) => [X2, vaB3(h, 'CON_APPR_REJECT_MSG'), vaB3(h, 'CON_APPR_REVOKED_MSG'), vaB3(h, 'CON_SAVE_FAIL_MSG'), vaB3(h, 'CON_DUP_ID_MSG'),
+    'var contracts = [{ id: "c1", title: "가짜계약", a: "0", b: "0" }], contractSha = "gw", contractSaveTimer = null, contractsPending = false, CONTRACT_API = API + "contracts.json", conSaveOut = 0, conBaseGen = 0, conBaseAt = 0, conBase = {}, csValEditSeq = 0, csApprSchedN = 0, csApprSyncIn = false, csApprHealNext = false;',
+    'var CS_APPR_HEAL_MAX = 6, csApprHealN = {}, csApprHealSt = {}, csApprHealHold = false, csApprHealStop = false, autoGenReady = {};',
+    'function mergeContracts(a){ ENV.merges = (ENV.merges || 0) + 1; return a; } function csValEditsDone(n){ ENV.vdone = (ENV.vdone || 0) + 1; } function renderContracts(){} function runAwardAutoCon(){} function conBldgAutoTry(){} function liveContracts(){ return contracts; }',
+    fnB(h, 'loadContracts'), fnB(h, 'scheduleContractSave'), fnB(h, 'conBaseSet'), fnB(h, 'doSaveContracts'), fnB(h, 'csApprHealSend'), fnB(h, 'csApprHealOnly'), fnB(h, 'csApprHealLater'), fnB(h, 'csApprHealFail'), fnB(h, 'csApprHealSeen'),
+    'conBaseSet(contracts);'].join('\n');
+  const runB3 = async (h) => {
+    const o = {}; let E; const src3 = X3(h);
+    const up = () => { E = mkB(h, src3); E.cgets = 0; E.cdocs = []; E.csrv = [{ id: 'c1', title: '가짜계약', a: '0', b: '0' }]; E.alerts = []; E.getLag = 0;
+      const r0 = E.reply; E.reply = (b) => {
+        if (b.collection === 'contracts' && b.action === 'get') { E.cgets++; if (E.getQ && E.getQ.length) return Promise.resolve({ status: E.getQ.shift(), body: {} }); return Promise.resolve({ status: 200, body: { doc: { schema: 1, items: JSON.parse(JSON.stringify(E.csrv)), updated_at: 5 } } }); }
+        const p = r0(b); if (b.collection === 'contracts' && b.action === 'save') p.then((res) => { if (res && res.status === 200) { E.csrv = JSON.parse(JSON.stringify(b.doc.items)); E.cdocs.push(b.doc.items.map((c) => c.a + c.b).join(',')); } }, () => {});
+        return p; };
+      E.ex('ENV.alerts = ENV.alerts || []; alert = function(m){ ENV.alerts.push(String(m)); };'); return E; };
+    const edit = (k, v) => E.ex('contracts[0].' + k + ' = "' + v + '"; scheduleContractSave()');
+    const st = () => [E.ex('contractsPending'), E.toasts.filter((t) => t !== '저장 중…').join(' | '), E.alerts.length, E.cgets, E.ex('contracts[0].a + contracts[0].b'), E.vdone || 0];
+    //   응답 갈래: 200 · 500 · 503 · 그 밖 400 · 결재 거절 셋(400) · 쓰기 거절·기기(403) · 끊김 · 401 · 409 셋(412 겹침 멈춤) · 200 + con_kept
+    for (const [k, s] of [['ok', 'ok'], ['s500', 500], ['s503', 503], ['s400', 400], ['w403', 'w403'], ['d403', 'd403'], ['net', 'net'], ['s401', 401]]) { up(); E.next.contracts = [s]; edit('a', '1'); await E.fl(); await E.tick(); o[k] = st().concat([E.ex('JSON.stringify(conBase.c1 && conBase.c1.a)')]); }
+    for (const ec of ['CON_APPR_REQUIRED', 'CON_APPR_REVOKED', 'CON_DUP_ID']) { up(); const r0 = E.reply; E.reply = (b) => (b.collection === 'contracts' && b.action === 'save') ? Promise.resolve({ status: 400, body: { error_code: ec } }) : r0(b); edit('a', '1'); await E.fl(); await E.tick(); o['r_' + ec] = [E.ex('contractsPending'), E.alerts.length, E.cgets, E.vdone || 0]; }
+    up(); E.next.contracts = [409, 409, 409]; edit('a', '1'); await E.fl(); await E.tick(); o.s412 = st();
+    up(); const rk = E.reply; E.reply = (b) => (b.collection === 'contracts' && b.action === 'save') ? Promise.resolve({ status: 200, body: { status: 'OK', updated_at: 9, con_kept: [{ cid: 'c1', pipe: 'chg', i: 0 }] } }) : rk(b); edit('a', '1'); await E.fl(); await E.tick(); o.kept = [E.ex('contractsPending'), E.cgets];
+    //   실패 뒤 다음 저장에 고친 것이 실려 나감(서버 저장값에 둘 다): 500 → 다른 칸 고침 → 200 · 그 밖 400 → 200 · 쓰기 거절 → 200
+    for (const s of [500, 400, 'w403']) { up(); E.next.contracts = [s, 'ok']; edit('a', '1'); await E.fl(); await E.tick(); edit('b', '2'); await E.fl(); await E.tick(); o['next' + s] = [E.cdocs.join(' '), E.ex('contractsPending')]; }
+    //   C298 계약 네 경우(앞 저장 k1 응답 늦음 → 늦은 200이 뒤 저장 실패의 대기를 풀지 않음) · E = 다 들어감(대기 풂)
+    const late = async (rest, mid) => { up(); E.next.contracts = ['hold'].concat(rest); edit('a', '1'); await E.fl(); await E.tick(); if (mid === 'hold2') { edit('b', '2'); await E.fl(); await E.tick(); E.hold.shift()(); await E.fl(); E.hold.shift()(rest[1]); await E.fl(); await E.tick(); return [E.ex('contractsPending'), E.cdocs.join(' ')]; }
+      edit('b', '2'); await E.fl(); await E.tick(); E.hold.shift()(); await E.fl(); await E.tick(); return [E.ex('contractsPending'), E.cdocs.join(' ')]; };
+    o.cA = await late([409, 500]); o.cB = await late([500]); o.cC = await late(['hold', 500], 'hold2'); o.cD = await late([400]); o.cE = await late([409, 'ok']);
+    //   자동 풀기(csApprHeal)만의 저장 — 종전 길 그대로: 5xx = 글 없이 대기 풂·다시 읽기 · 그 밖 400 = 대기 풂·거절 글 · 쓰기 거절 = 대기 풂
+    for (const s of [500, 400, 'w403']) { up(); E.next.contracts = [s]; E.ex('contracts[0].a = "h"; contractsPending = true; csApprHealSend(doSaveContracts)'); await E.fl(); await E.tick(); o['heal' + s] = [E.ex('contractsPending'), E.toasts.length, E.cgets]; }
+    //   sbAfter 맞물림(판 B-2): 계약을 저장하는 자리의 누름 → 계약 500 = 성공 글 없음·'저장 중…' 내림 → 대기가 남은 채 다음 계약 저장 200 = 앞 누름 성공 글 없음
+    up(); E.next.contracts = [500, 'ok']; E.ex('contracts[0].a = "1"; scheduleContractSave(); sbAfter(function(){ gwToast("성공 계약"); }, { cols: ["contracts"] })'); const sb0 = E.toasts.slice(); await E.fl(); await E.tick(); const sb1 = [E.dom.gwToast.textContent, E.toasts.filter((t) => t === '성공 계약').length]; /* 알림 상자 = '저장 중…'이 내려가고 B-1 글 */ edit('b', '2'); await E.fl(); await E.tick();
+    o.sb = [sb0.join(','), sb1, E.toasts.filter((t) => t === '성공 계약').length, E.cdocs.join(' ')];
+    return JSON.stringify(o);
+  };
+  const expB3 = JSON.stringify({ ok: [false, '', 0, 0, '10', 1, '"1"'], s500: [true, next_('계약'), 0, 0, '10', 0, '"0"'], s503: [true, next_('계약'), 0, 0, '10', 0, '"0"'], s400: [true, rej_('계약'), 0, 0, '10', 0, '"0"'],
+    w403: [true, deny_('계약'), 0, 0, '10', 0, '"0"'], d403: [true, DV_, 0, 0, '10', 0, '"0"'], net: [true, N_, 0, 0, '10', 0, '"0"'], s401: [true, '', 0, 0, '10', 0, '"0"'],
+    r_CON_APPR_REQUIRED: [false, 1, 1, 1], r_CON_APPR_REVOKED: [false, 1, 1, 1], r_CON_DUP_ID: [false, 1, 1, 1], s412: [false, CF_, 0, 2, '10', 1], kept: [false, 1],
+    next500: ['12', false], next400: ['12', false], nextw403: ['12', false],
+    cA: [true, '10'], cB: [true, '10'], cC: [true, '10'], cD: [true, '10'], cE: [false, '12 10'],
+    heal500: [false, 0, 1], heal400: [false, 1, 0], healw403: [false, 1, 0],
+    sb: ['저장 중…', [next_('계약'), 0], 0, '12'] });
+  const gotB3 = await runB3(html);
+  //   결함 사본(동작으로 떨어져야 함): 5xx 종전(알림 창·대기 풂·다시 읽기)으로 · 5xx 대기 풂 · 그 밖 400 대기 풂 · 결재 거절까지 대기 남김 · rsPendX에서 계약 뺌 · 쓰기 거절 종전(대기 풂·기준 사본 세움) · 자동 풀기만의 저장도 새 길 · 5xx 뒤 고침 기록 지움
+  const MUTB3 = [
+    ['5xx 알림 창·다시 읽기로 되돌림', '      if(resp.status>=500){ saveFailToast("계약", resp.status); return; }', '      if(resp.status>=500){ return resp.json().catch(function(){ return {}; }).then(function(json){ contractsPending=false; if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); alert(CON_SAVE_FAIL_MSG + (json && json.error_code ? " (" + json.error_code + ")" : "")); loadContracts(); }); }'],
+    ['5xx 대기 풂', '      if(resp.status>=500){ saveFailToast("계약", resp.status); return; }', '      if(resp.status>=500){ contractsPending=false; saveFailToast("계약", resp.status); return; }'],
+    ['5xx 고침 기록 지움', '      if(resp.status>=500){ saveFailToast("계약", resp.status); return; }', '      if(resp.status>=500){ if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); saveFailToast("계약", resp.status); return; }'],
+    ['그 밖 400 대기 풂', 'ec!=="CON_DUP_ID"&&!(healS', 'false&&!(healS'],
+    ['결재 거절까지 대기 남김', 'if(ec!=="CON_APPR_REQUIRED"&&ec!=="CON_APPR_REVOKED"&&ec!=="CON_DUP_ID"&&', 'if('],
+    ['rsPendX에서 계약 뺌', ', contracts: [function(){ return contractsPending; }, function(){ contractsPending = true; }] }[col];', ' }[col];'],
+    ['쓰기 거절 종전(대기 풂)', 'if (json && json.write_denied && !(healS && typeof csApprHealOnly === "function" && csApprHealOnly())){ saveDeniedToast("계약", json.deny); return; }', ''],
+    ['자동 풀기 400도 새 길', 'ec!=="CON_DUP_ID"&&!(healS && typeof csApprHealOnly === "function" && csApprHealOnly())', 'ec!=="CON_DUP_ID"'],
+    ['자동 풀기 쓰기 거절도 새 길', 'json.write_denied && !(healS && typeof csApprHealOnly === "function" && csApprHealOnly())', 'json.write_denied']];
+  const mB3 = [], mB3t = [];
+  for (const [nm, a, b] of MUTB3) {
+    if (html.split(a).length !== 2) { mB3.push(nm + ' 자리 ' + (html.split(a).length - 1)); mB3t.push(nm + ':사본 못 만듦'); continue; }
+    let r, ex = ''; try { r = await runB3(html.replace(a, () => b)); } catch (e) { r = 'err'; ex = String(e.message).slice(0, 60); }
+    if (r === 'err') { mB3.push(nm + ' 실행 예외 ' + ex); mB3t.push(nm + ':예외'); continue; }
+    const g = JSON.parse(gotB3), x = JSON.parse(r), diff = Object.keys(g).filter((k) => JSON.stringify(g[k]) !== JSON.stringify(x[k]));
+    mB3.push(r === gotB3 ? nm + ' 못 잡음' : 1); mB3t.push(nm + ':' + (diff.join('/') || '못 잡음'));
+  }
+  if (process.env.C331_B3_TABLE) console.log('  [C331 B-3 결함 사본] ' + mB3t.join(' · '));
+  //   글자: 알림 창 CON_SAVE_FAIL_MSG를 부르는 자리 0(글 선언만 남음 — 판 번호 문서 차례에 지울지) · 다시 보내기 등록부(rsFns)에 계약 없음
+  const st3 = (html.match(/alert\(CON_SAVE_FAIL_MSG/g) || []).length === 0 && !/\n      contracts: \[function\(\)\{ doSave/.test(html);
+  T('C331 판 B-3 계약 저장 실패 = 대기 남김(실행 — 실제 doSaveContracts·loadContracts·scheduleContractSave·conBaseSet·csApprHeal* · 실제 대역·gwCall·gwCallWatch·rs 등록부·saveFailToast·sbAfter): 500·503 = "' + next_('계약') + '"·대기 남음·다시 읽기 0·고친 값 화면에 남음·알림 창 0·고침 기록 남음 · 그 밖 400 = 거절 글·대기 남음 · 쓰기 거절·기기 403 = 까닭 글·대기 남음·기준 사본 안 바뀜 · 끊김·401 = 종전(대기 남음) · 결재 거절 셋 = 알림 창 1·다시 읽기 1·대기 풂(종전) · 409 셋 = 겹침 글(종전) · con_kept = 다시 읽기(종전) · 실패 뒤 다른 칸 고침 저장 200 = 서버에 둘 다 · C298 계약 A·B·C·D = 늦은 200이 대기를 안 풂(E = 풂) · 자동 풀기만의 저장 = 종전 길 · sbAfter = 500에 성공 글 0·"저장 중…" 내림·대기 남은 뒤 다음 200에도 0 · 결함 사본 ' + MUTB3.length,
+    gotB3 === expB3 && mB3.every((x) => x === 1) && st3, JSON.stringify({ same: gotB3 === expB3, got: gotB3, mut: mB3.filter((x) => x !== 1), st3 }));
 } catch (e) { console.log('  (C331 검사 생략 — ' + e.message + ')'); fails++; }
 
 // ── v541(C275 — 근거 표 승격 줄 방어 · 원장 C275): 실행 검사는 위 C275 블록·servertest C275 · 여기는 문서·판 번호 정확 검사
