@@ -24351,7 +24351,7 @@ try {
   const fnB = (h, name) => { const i = h.indexOf('\n  function ' + name + '('); if (i < 0) throw new Error('함수 없음 ' + name); let d = 0, st = false; for (let j = i; j < h.length; j++) { const ch = h[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return h.slice(i, j + 1); } } throw new Error('짝 ' + name); };
   const b64uB = (o) => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const WKB = '2026-11-23';
-  const mkB = (h) => {
+  const mkB = (h, extra) => {   // extra = B-2 장면만 더 쓰는 대역 줄(자리 조각이 부르는 화면 함수·가짜 예약 자료)
     const E = { now: 1e6, me: 'm1', tok: b64uB({ mid: 'm1' }) + '.sig', timers: [], saves: [], next: {}, toasts: [], online: true, dom: {}, errs: [], L: {}, appr: [], alerts: [], srv: { vehicles: 10, onbid: 10, clients: 10, checklist: 10 } };
     const src = ['var sessViewerId = "m1", pendingSave = false, saveTimer = null, isOffline = false, records = {}, checkRecTs = {}, customItems = {}, checkScopes = {}, checkScopeTs = {}, checkAssignee = {}, checkAssigneeTs = {}, checkReview = {}, checkReviewTs = {}, currentSha = null;',
       'var API = "https://api.github.com/repos/o/r/contents/data/", CHECK_API = API + "checklist.json", VEH_API = API + "vehicles.json", ONBID_API = API + "onbid.json", CLIENT_API = API + "clients.json", GW_GZ_MIN = 1048576;',
@@ -24381,13 +24381,18 @@ try {
       fnB(h, 'scheduleTasksSave'), fnB(h, 'doSaveTasks'), fnB(h, 'resolveTasksConflictAndRetry'), fnB(h, 'doSaveFam'), fnB(h, 'saveMyTasks'), fnB(h, 'apprSavePending'), fnB(h, 'apprFlushCreates'),
       fnB(h, 'cleanIdent'), fnB(h, 'doMemberLogin'), fnB(h, 'saveChangePin'),   // C331 검토 빈틈: 로그인·PIN 5xx · 상신 대기 401 · 지시·가족친화·내 할 일 실패 글을 실제 함수로
       'rsOk.vehicles = 1; rsOk.onbid = 1; rsOk.tasks = 1;',   // 온전한 읽기 뒤(자동 켜짐) — 끄는 장면은 rsOk를 지움
+      extra || '',
       'return { ex: function(s){ return eval(s); } };'].join('\n');
     //   서버 꼴: 저장 = 그 자료의 다음 응답(ok · 숫자 · net 끊김 · d403(기기) · w403(권한)) · err_log = 한 줄 적음
     E.reply = (b) => {
       if (b.action === 'err_log') { E.errs.push(b.msg); return Promise.resolve({ status: 200, body: {} }); }
-      if (b.action === 'get') return Promise.resolve({ status: 200, body: { doc: { items: [], records: {}, updated_at: E.srv[b.collection] || 1 } } });
+      if (b.action === 'get') {   // C331 판 B-2: 다시 읽기 응답을 정함(getQ) · getLag = 읽기 응답을 다음 일거리로(실제 망처럼 약속 줄기가 한 번 끊김 — 409 줄기 판단을 보려고)
+        const gr = (E.getQ && E.getQ.length) ? { status: E.getQ.shift(), body: {} } : { status: 200, body: { doc: { items: [], records: {}, updated_at: E.srv[b.collection] || 1 } } };
+        return E.getLag ? new Promise((r) => setImmediate(() => r(gr))) : Promise.resolve(gr);
+      }
       if (b.action !== 'save') { const qa = E.next[b.action], sa = qa && qa.length ? qa.shift() : 200; return Promise.resolve({ status: sa, body: {} }); }   // 로그인·PIN·상신 = 그 동작의 다음 응답
       const q = E.next[b.collection], st = q && q.length ? q.shift() : 'ok'; E.saves.push(b.collection + ':' + st);
+      if (st === 409 && E.r409) E.ex('_col409 = {}');   // C331 판 B-2: 대역의 연속 409 셈을 비움(30초 지난 꼴 — 409 이어 묶기 상한만 보려고)
       if (st === 'hold') return new Promise((r) => { (E.hold = E.hold || []).push((x) => { E.srv[b.collection] = (E.srv[b.collection] || 1) + 1; r(x ? { status: x, body: {} } : { status: 200, body: { status: 'OK', updated_at: E.srv[b.collection] } }); }); });   // C331 판 B-2: 응답을 붙잡음(늦은 200)
       if (st === 'net' || !E.online) return Promise.reject(new TypeError('Failed to fetch'));
       if (st === 'w403') return Promise.resolve({ status: 403, body: { error_code: 'NO_WRITE' } });
@@ -24523,8 +24528,31 @@ try {
 
   // ── C331 판 B-2(시안 결정 6): 응답 전 성공 글 → 그 누름의 저장 200 뒤 · 누를 때 '저장 중…' — 위 틀(실제 gwCall·gwCallWatch·대역·저장 함수·예약 타이머)과 실제 sbAfter
   //   장면은 성공 글 자리가 하는 그대로: 저장 예약을 걸고(scheduleVehSave 등) 그 자리에서 sbAfter(성공 글) — 성공 글 = '성공 <이름>'
+  //   B-2 장면만 쓰는 대역 줄: 자리 조각이 부르는 화면 함수(그리기·창 닫기·자리 글) · 계약·현장 대장·홍보는 가짜 예약 자료(예약 타이머 이름·1.2초 뒤 gw-data 저장 — 실제 sbAfter·sbAfterTimer·gwCallWatch가 봄)
+  //   알림 상자·계약 안내 알림은 글을 적고 그 자리(요소)에도 씀 — 실패 때 '저장 중…' 내림(sbAfterHush)을 보려고
+  const X2 = ['var contractSaveTimer = null, asbSaveTimer = null, promoSaveTimer = null, asbPending = false, promoPending = false, asb = [], promoItems = [], gwToastTimer = null;',
+    'function sbFake(col){ return gwCall("gw-data", { action: "save", collection: col, doc: { schema: 1, items: [] }, base: 1 }); } function doSaveAsb(){ sbFake("asbestos"); } function doSavePromo(){ sbFake("promo"); }',
+    'function scheduleContractSave(){ if (contractSaveTimer) clearTimeout(contractSaveTimer); contractSaveTimer = setTimeout(function(){ contractSaveTimer = null; sbFake("contracts"); }, 1200); }',
+    'function scheduleAsbSave(){ asbPending = true; if (asbSaveTimer) clearTimeout(asbSaveTimer); asbSaveTimer = setTimeout(function(){ asbSaveTimer = null; doSaveAsb(); }, 1200); }',
+    'function schedulePromoSave(){ promoPending = true; if (promoSaveTimer) clearTimeout(promoSaveTimer); promoSaveTimer = setTimeout(function(){ promoSaveTimer = null; doSavePromo(); }, 1200); }',
+    'function gwToast(m){ ENV.toasts.push(String(m)); var el = document.getElementById("gwToast"); el.textContent = String(m); el.className = "gw-toast show"; }',
+    'function apprToastShow(m){ ENV.appr.push(String(m)); var el = document.getElementById("apprToast"); el.textContent = String(m); el.style = { display: "block" }; }',
+    'var vehInsPending = 1, bd = { classList: { remove: function(){} } }, pu = { list: ["https://blog.example/1"], over: false }, swSiteId = null;',
+    'function vehInsurerApply(){ return ENV.vehN; } function closeAsb(){} function renderPromo(){} function paStat(m){ ENV.SLOT.t = String(m); }'].join('\n');
+  //   자리 조각(실제 index.html 그 자리의 줄 — 결함 사본이면 고친 줄 그대로): 차량 보험사 반영 · 현장 대장 저장(saveAsb) · 홍보 블로그 주소 넣기
+  const lnEnd2 = (s, i) => { const z = s.indexOf('\n', i); return z < 0 ? s.length : z; };
+  const frag2 = (h) => {
+    const vi = h.indexOf('var n=vehInsurerApply(vehInsPending);'), ve = h.indexOf('C331 판 B-2: 차량 저장 200 뒤', vi);
+    const ak = h.indexOf('\n    closeAsb();                       // v336'), as = h.lastIndexOf('\n', ak - 1) + 1, ae = h.indexOf('// 성공 문구는 이 한 줄뿐.', ak);
+    const pk = h.indexOf('    var puMsg="블로그 주소 "'), ps = h.lastIndexOf('\n', pk - 2) + 1, pe = h.indexOf('sbAfter(function(){ paStat(puMsg); }', pk);
+    const dk = h.indexOf('sbAfter(function(){ apprToastShow("재상신'), ds = h.lastIndexOf('renderDocuments(); saveDocuments();', dk);
+    if (vi < 0 || ve < 0 || ak < 0 || ae < 0 || pk < 0 || pe < 0 || dk < 0 || ds < 0) throw new Error('자리 조각 없음');
+    return { vi: h.slice(vi, lnEnd2(h, ve)), asb: h.slice(as, lnEnd2(h, ae)), pu: h.slice(ps, lnEnd2(h, pe)), doc: h.slice(ds, lnEnd2(h, dk)),
+      //   문서함 저장(실제 saveDocuments — 대역 PUT · 409 = 다시 읽고 한 번 더)
+      docFn: 'var DOC_API = API + "documents.json", docSha = "gw", docSaveRetried = false, documents = [{ id: "d1" }]; function mergeDocs(a){ return a; } function renderDocuments(){} function loadDocuments(){}\n' + fnB(h, 'saveDocuments') };
+  };
   const runB2 = async (h) => {
-    const o = {}; let E; const up = () => { E = mkB(h); return E; };
+    const F2 = frag2(h), o = {}; let E; const up = () => { E = mkB(h, X2 + '\n' + F2.docFn); E.getLag = 1; return E; };
     const press = (code, name, opt) => E.ex(code + '; sbAfter(function(){ gwToast("성공 ' + name + '"); }' + (opt || '') + ')');
     const ts = () => E.toasts.join(' | ');
     //   한 자료: 누름 = '저장 중…'(200 전 성공 글 없음) → 200 뒤 한 번
@@ -24551,35 +24579,109 @@ try {
     //   자리 글('저장 중…'을 그 자리에 · 실패면 지움) · 3분 넘으면 버림
     up(); E.next.vehicles = [500]; E.SLOT = { t: '' }; E.ex('vehicles[0].memo = "l"; scheduleVehSave(); sbAfter(function(){ ENV.SLOT.t = "성공"; }, { wait: function(){ ENV.SLOT.t = "저장 중…"; }, fail: function(){ ENV.SLOT.t = ""; } })'); const sl0 = E.SLOT.t; await E.fl(); await E.tick(); o.slot = [sl0, E.SLOT.t];
     up(); E.SLOT = { t: '' }; E.ex('vehicles[0].memo = "m"; scheduleVehSave(); sbAfter(function(){ ENV.SLOT.t = "성공"; }, { wait: function(){ ENV.SLOT.t = "저장 중…"; }, fail: function(){ ENV.SLOT.t = "버림"; } })'); E.ex('vehSaveTimer = null'); E.now += 181000; E.ex('sbAfterGc()'); o.ttl = [E.SLOT.t, E.ex('(sbAfter.q || []).length')];
+    // ── 독립 확인(11/29 저녁) 결함 ①·② — 묶는 길은 (가) 누른 뒤 첫 저장 (나) 409를 받은 그 저장 함수가 같은 줄기에서 다시 보낸 저장뿐
+    const nOf = (nm) => E.toasts.filter((t) => t === '성공 ' + nm).length, qn = () => E.ex('(sbAfter.q || []).length');
+    const swap2 = () => { E.me = 'm2'; E.tok = b64uB({ mid: 'm2' }) + '.sig'; E.ex('sessViewerId = "m2"; saveRetryReset(); sbReset();'); };   // 로그인 창 '전환'(sessViewerSwap의 두 줄)
+    //   직접 저장(가족친화 — 명부·현장 대장 꼴) 409 → 다시 읽기 500 → 다시 안 보냄 = 그 누름 끝(실패) → 그 뒤 다른 고침 저장 200 = 0 · 다시 읽기 200 → 다시 보낸 저장 200 = 1 · 10분 뒤 저장 = 0
+    up(); E.next.family = [409]; E.getQ = [500]; press('fam[0].memo = "x"; famPending = true; doSaveFam()', 'r5', ', { cols: ["family"] }'); await E.fl(); await E.tick(); const r5a = [nOf('r5'), qn()]; E.next.family = ['ok']; E.ex('fam[0].memo = "y"; famPending = true; doSaveFam()'); await E.fl(); await E.tick(); o.reread500 = r5a.concat([nOf('r5')]);
+    up(); E.next.family = [409, 'ok']; press('fam[0].memo = "x"; famPending = true; doSaveFam()', 'r2', ', { cols: ["family"] }'); await E.fl(); await E.tick(); o.reread200 = [nOf('r2'), E.saves.join(' ')];
+    up(); E.next.family = [409]; E.getQ = [500]; press('fam[0].memo = "x"; famPending = true; doSaveFam()', 'r10', ', { cols: ["family"] }'); await E.fl(); await E.tick(); E.now += 600000; E.next.family = ['ok']; E.ex('fam[0].memo = "y"; famPending = true; doSaveFam()'); await E.fl(); await E.tick(); o.min10 = nOf('r10');
+    //   대역 자료(지시) 409 → 다시 읽기 500 → 그 저장 함수가 다시 보냄 = (나) → 200 = 1
+    up(); E.next.tasks = [409, 'ok']; E.getQ = [500]; press('tasks[0].memo = "x"; scheduleTasksSave()', 'rt', ', { cols: ["tasks"] }'); await E.fl(); await E.tick(); o.tReread = nOf('rt');
+    //   실패(500) 뒤 다른 고침 저장 200 = 0(실패에 끝 — 다시 안 묶음) · 409 이어 묶기는 두 번까지(대역 셈을 비운 409 셋 → 200 = 0)
+    up(); E.next.vehicles = [500]; press('vehicles[0].memo = "a"; scheduleVehSave()', 'fl', ', { cols: ["vehicles"] }'); await E.fl(); await E.tick(); await E.save('vehicles', 'ok'); o.failLater = nOf('fl');
+    up(); E.r409 = 1; E.next.vehicles = [409, 409, 409, 'ok']; press('vehicles[0].memo = "a"; scheduleVehSave()', 'lp', ', { cols: ["vehicles"] }'); await E.fl(); await E.tick(); o.loop = [nOf('lp'), E.saves.join(' ')];
+    //   3분: 나가 있는 채 4분 뒤 200 = 0 · 예약이 안 나가고 지워진 뒤 4분 뒤 다른 고침 200 = 0
+    up(); E.next.vehicles = ['hold']; press('vehicles[0].memo = "a"; scheduleVehSave()', 'h4', ', { cols: ["vehicles"] }'); await E.fl(); await E.tick(); E.now += 240000; E.hold.shift()(); await E.fl(); o.late4 = [nOf('h4'), qn()];
+    up(); press('vehicles[0].memo = "a"; scheduleVehSave()', 'u4', ', { cols: ["vehicles"] }'); E.ex('clearTimeout(vehSaveTimer); vehSaveTimer = null'); E.now += 240000; E.next.vehicles = ['ok']; E.ex('vehicles[0].memo = "b"; scheduleVehSave()'); await E.fl(); await E.tick(); o.unsent4 = nOf('u4');
+    //   사람·세션: 예약 중 전환 = 자리 글 바로 지움·뒤 저장 200 = 0 · 묶이지 않은 기다림(다시 읽기 500) 뒤 전환 → 뒷사람 저장 200 = 0 · 세션 만료(세대만 바뀜) 뒤 200 = 0
+    up(); E.SLOT = { t: '' }; E.next.vehicles = ['ok']; E.ex('vehicles[0].memo = "s"; scheduleVehSave(); sbAfter(function(){ ENV.SLOT.t = "성공"; }, { cols: ["vehicles"], wait: function(){ ENV.SLOT.t = "저장 중…"; }, fail: function(){ ENV.SLOT.t = ""; } })'); const sw0 = E.SLOT.t; swap2(); const sw1 = E.SLOT.t; await E.fl(); await E.tick(); o.swap = [sw0, sw1, E.SLOT.t, E.saves.join(' ')];
+    up(); E.next.family = [409]; E.getQ = [500]; press('fam[0].memo = "x"; famPending = true; doSaveFam()', 'sw3', ', { cols: ["family"] }'); await E.fl(); await E.tick(); swap2(); E.next.family = ['ok']; E.ex('fam[0].memo = "z"; famPending = true; doSaveFam()'); await E.fl(); await E.tick(); o.swapOther = nOf('sw3');
+    up(); E.next.vehicles = ['ok']; press('vehicles[0].memo = "e"; scheduleVehSave()', 'ex', ', { cols: ["vehicles"] }'); E.ex('saveRetryReset()'); await E.fl(); await E.tick(); o.expire = [nOf('ex'), E.saves.join(' ')];
+    //   남의 자료 예약: 1초 전 지시 고침 예약(→ 500) + 차량 누름(→ 200) = 차량 누름의 성공 글 1 · 바뀐 것 없는 누름(그 자리 자료 예약 없음) = 지시 예약이 있어도 바로
+    up(); E.next.vehicles = ['ok']; E.next.tasks = [500]; E.ex('tasks[0].memo = "u"; scheduleTasksSave()'); press('vehicles[0].memo = "g"; scheduleVehSave()', 'g', ', { cols: ["vehicles"] }'); await E.fl(); await E.tick(); o.other = nOf('g');
+    up(); E.ex('tasks[0].memo = "u"; scheduleTasksSave()'); press('1', 'n3', ', { cols: ["vehicles"] }'); o.noop = ts();
+    //   실패 = 알림 상자의 '저장 중…' 내림(띠 자료 — 실패 글이 띠라 알림 상자가 4초 남던 것) · 계약 안내 알림 자리도
+    up(); E.next.vehicles = [500]; press('vehicles[0].memo = "h"; scheduleVehSave()', 'hs', ', { cols: ["vehicles"] }'); await E.fl(); await E.tick(); o.hush = [E.dom.gwToast.className, E.band()];
+    up(); E.next.vehicles = [500]; E.ex('vehicles[0].memo = "q"; scheduleVehSave(); sbAfter(function(){ apprToastShow("성공 ap"); }, { cols: ["vehicles"], wait: function(){ apprToastShow("저장 중…"); }, fail: function(){ sbAfterHush("apprToast"); } })'); const apD = () => ((E.dom.apprToast && E.dom.apprToast.style) || {}).display || '', ap0 = apD(); await E.fl(); await E.tick(); o.hushA = [ap0, apD(), E.appr.join(',')];
+    //   그 사이 다른 글로 바뀌었으면 그대로
+    up(); E.next.vehicles = [500]; press('vehicles[0].memo = "w"; scheduleVehSave()', 'hw', ', { cols: ["vehicles"] }'); E.ex('gwToast("다른 글")'); await E.fl(); await E.tick(); o.hushKeep = E.dom.gwToast.className;
+    //   예약 지도(자료 이름 → 예약 타이머): 계약·현장 대장·홍보 — 예약 뒤 누름 = '저장 중…' → 200 뒤 한 번
+    for (const [col, sc] of [['contracts', 'scheduleContractSave()'], ['asbestos', 'scheduleAsbSave()'], ['promo', 'schedulePromoSave()']]) { up(); E.next[col] = ['ok']; press(sc, col, ', { cols: ["' + col + '"] }'); const t0 = ts(); await E.fl(); await E.tick(); o['map_' + col] = [t0, nOf(col)]; }
+    //   자리 조각(실제 줄): 차량 보험사 반영(1대 → 저장 중… → 200 글 · 500 = 칸 비움 · 0대 = 바로) · 현장 대장 저장(saveAsb) · 블로그 주소 넣기(200 글 · 500 = 칸 비움)
+    const vi = async (n, st) => { up(); E.dom.vehInsMsg = { textContent: '', style: {} }; E.vehN = n; E.next.vehicles = [st]; E.ex(F2.vi); const a0 = E.dom.vehInsMsg.textContent; await E.fl(); await E.tick(); return [a0, E.dom.vehInsMsg.textContent]; };
+    o.vi = await vi(1, 'ok'); o.vi500 = await vi(1, 500); o.vi0 = await vi(0, 'ok');
+    for (const st of ['ok', 500]) { up(); E.next.asbestos = [st]; E.ex(F2.asb); const a0 = ts(); await E.fl(); await E.tick(); o['asb' + st] = [a0, ts(), E.dom.gwToast.className]; }
+    for (const st of ['ok', 500]) { up(); E.SLOT = { t: '' }; E.next.promo = [st]; E.ex(F2.pu); const a0 = E.SLOT.t; await E.fl(); await E.tick(); o['pu' + st] = [a0, E.SLOT.t]; }
+    //   문서함 재상신(실제 줄 + 실제 saveDocuments): 200 = '저장 중…' → 글 · 500 = 글 없음·'저장 중…' 내림 · 409 → 다시 읽어 한 번 더 200 = 글 한 번
+    for (const st of [['ok'], [500], [409, 'ok']]) { up(); E.next.documents = st.slice(); E.ex(F2.doc); const a0 = E.appr.join(','); await E.fl(); await E.tick(); o['doc' + st.join('')] = [a0, E.appr.join(','), ((E.dom.apprToast && E.dom.apprToast.style) || {}).display || '', E.saves.join(' ')]; }
     return JSON.stringify(o);
   };
   const expB2 = JSON.stringify({ one: ['저장 중…', '저장 중… | 성공 a'], f500: 0, fnet: 0, f400: 0, f403: 0, late: [0, 1], m409: 1, s412: 0, two: ['저장 중…', 1], half: 0, none: '성공 now',
-    auto: [0, ''], twice: ['vehicles:ok', '성공 x,성공 y'], turn: [0, 1], slot: ['저장 중…', ''], ttl: ['버림', 0] });
+    auto: [0, ''], twice: ['vehicles:ok', '성공 x,성공 y'], turn: [0, 1], slot: ['저장 중…', ''], ttl: ['버림', 0],
+    reread500: [0, 0, 0], reread200: [1, 'family:409 family:ok'], min10: 0, tReread: 1, failLater: 0, loop: [0, 'vehicles:409 vehicles:409 vehicles:409 vehicles:ok'], late4: [0, 0], unsent4: 0,
+    swap: ['저장 중…', '', '', 'vehicles:ok'], swapOther: 0, expire: [0, 'vehicles:ok'], other: 1, noop: '성공 n3', hush: ['gw-toast', W_], hushA: ['block', 'none', '저장 중…'], hushKeep: 'gw-toast show',
+    map_contracts: ['저장 중…', 1], map_asbestos: ['저장 중…', 1], map_promo: ['저장 중…', 1],
+    vi: ['저장 중…', '보험사 1대 반영 완료.'], vi500: ['저장 중…', ''], vi0: ['변경 사항이 없습니다.', '변경 사항이 없습니다.'],
+    asbok: ['저장 중…', '저장 중… | 저장했습니다', 'gw-toast show'], asb500: ['저장 중…', '저장 중…', 'gw-toast'], puok: ['저장 중…', '블로그 주소 1개 저장.'], pu500: ['저장 중…', ''],
+    docok: ['저장 중…', '저장 중…,재상신 — PM 승인 후 등재됩니다', 'block', 'documents:ok'], doc500: ['저장 중…', '저장 중…', 'none', 'documents:500'], doc409ok: ['저장 중…', '저장 중…,재상신 — PM 승인 후 등재됩니다', 'block', 'documents:409 documents:ok'] });
   const gotB2 = await runB2(html);
-  //   결함 사본: 글을 응답 전으로 되돌림·늦은 200 막음 걷음·409 이어 묶기 걷음·두 자료 '하나만 되어도'·같은 실행 묶기 걷음·실패에 성공 글·자동 저장도 묶음·3분 버리기 걷음
-  const MUTB2 = [['    if (!n){ fn(); return; }\n    sbAfterGc(); W.push(w);', '    fn(); return;'], ['      var e = w.c[col]; if (!e || e.k !== k) return;', '      var e = w.c[col]; if (!e) return;'],   // 차례를 안 보고 그 자료의 아무 응답(앞 저장의 늦은 200)으로
-    ['      if (st === 409 && e.re < 2){ e.re++; e.k0 = k; e.k = 0; return; }', ''], ['if (Object.keys(w.c).every(function(c){ return w.c[c].ok; }))', 'if (Object.keys(w.c).some(function(c){ return w.c[c].ok; }))'],
-    ['      if (turn[col]){ w.c[col] = { k0: turn[col] - 1, k: turn[col], re: 0 }; n++; }\n      else if', '      if'], ['      sbAfterEnd(w, false);\n    });', '      sbAfterEnd(w, true);\n    });'],
-    ['    if (!t[col]){ t[col] = k; Promise.resolve().then(function(){ if (t[col] === k) delete t[col]; }); }', '    t[col] = k;'], ['if (Date.now() - w.at > 180000) sbAfterEnd(w, false);', ''],
-    ['    if (opt.wait) opt.wait(); else gwToast("저장 중…");', ''], ['if (st === 200){ e.ok = 1;', 'if (st === 200 || st === 0){ e.ok = 1;']];
-  const mB2 = [];
-  for (const [a, b] of MUTB2) { if (html.split(a).length !== 2) { mB2.push('자리 ' + (html.split(a).length - 1) + ' ' + a.slice(0, 50)); continue; } let r; try { r = await runB2(html.replace(a, () => b)); } catch (e) { r = 'err'; } mB2.push(r === gotB2 ? '못 잡음 ' + a.slice(0, 60) : 1); }
+  //   결함 사본(한 항목 = [찾을 글, 바꿀 글] 또는 그 묶음 — 묶음은 차례로 다 바꿈) · 이름은 보고 표(전수 표)와 같음 · 모두 위 장면(동작)으로 떨어져야 함
+  const MUTB2 = [
+    ['응답 전 성공 글', '    if (!n){ fn(); return; }\n    sbAfterGc(); W.push(w);', '    fn(); return;'], ['차례 안 봄', '      var e = w.c[col]; if (!e || e.k !== k) return;', '      var e = w.c[col]; if (!e) return;'],
+    ['409 이어 묶기 걷음', '      if (st === 409 && e.re < 2){ e.re++; e.k0 = k; e.k = 0; e.ph = 1; sbAfterChain(w, e, 1); return; }', ''], ['두 자료 하나만', 'if (Object.keys(w.c).every(function(c){ return w.c[c].ok; }))', 'if (Object.keys(w.c).some(function(c){ return w.c[c].ok; }))'],
+    ['같은 실행 묶기 걷음', '      if (turn[col]){ w.c[col] = { k0: turn[col] - 1, k: turn[col], re: 0, ph: 0 }; n++; }\n      else if', '      if'], ['실패에 성공 글', '      sbAfterEnd(w, false);\n    });', '      sbAfterEnd(w, true);\n    });'],
+    ['같은 실행 표시 안 지움', '    if (!t[col]){ t[col] = k; Promise.resolve().then(function(){ if (t[col] === k) delete t[col]; }); }', '    t[col] = k;'], ['3분 버림 걷음', '  function sbAfterLive(w){ return Date.now() - w.at <= 180000 && ', '  function sbAfterLive(w){ return '],
+    ['저장 중 글 걷음', '    if (opt.wait) opt.wait(); else gwToast("저장 중…");', ''], ['끊김을 성공으로', 'if (st === 200){ e.ok = 1;', 'if (st === 200 || st === 0){ e.ok = 1;'],
+    //   확인자 결함 사본 14(b2mut.mjs와 같은 뜻 — 고친 코드의 글자에 맞춤)
+    ['order_vehIns', 'saveVehiclesCache(); renderVehicles(); renderDashboard(); if(n) scheduleVehSave();\n    var msg=document.getElementById("vehInsMsg");', 'saveVehiclesCache(); renderVehicles(); renderDashboard();\n    var msg=document.getElementById("vehInsMsg"); setTimeout(function(){ if(n) scheduleVehSave(); }, 0);'],
+    ['order_asb', '    scheduleAsbSave();\n    closeAsb();                       // v336', '    setTimeout(scheduleAsbSave, 0);\n    closeAsb();                       // v336'],
+    ['timer_contracts', '    if (col === "contracts") return typeof contractSaveTimer !== "undefined" && !!contractSaveTimer;\n', ''], ['timer_asbestos', '    if (col === "asbestos") return typeof asbSaveTimer !== "undefined" && !!asbSaveTimer;\n', ''],
+    ['timer_promo', '    if (col === "promo") return typeof promoSaveTimer !== "undefined" && !!promoSaveTimer;\n', ''],
+    ['failopt_promoUrl', 'paStat(puMsg); }, { cols: ["promo"], wait: function(){ paStat("저장 중…"); }, fail: function(){ paStat(""); } });', 'paStat(puMsg); }, { cols: ["promo"], wait: function(){ paStat("저장 중…"); } });'],
+    ['failopt_vehIns', ', fail: function(){ msg.textContent=""; } });   // C331 판 B-2: 차량', ' });   // C331 판 B-2: 차량'],
+    ['rearm_on_fail', '      sbAfterEnd(w, false);\n    });', '      if (w.fail) w.fail(); e.k0 = k; e.k = 0; e.ph = 0;\n    });'], ['re_inf', 'if (st === 409 && e.re < 2)', 'if (st === 409 && e.re < 99)'],
+    ['none_silent', '    if (!n){ fn(); return; }', '    if (!n){ return; }'],
+    ['k0_zero', 'else if (sbAfterTimer(col)){ w.c[col] = { k0: seq[col] || 0, k: 0, re: 0, ph: 0 }; n++; }', 'else if (sbAfterTimer(col)){ w.c[col] = { k0: 0, k: (seq[col] || 0) || 0, re: 0, ph: 0 }; n++; }'],
+    ['ttl_30min', 'Date.now() - w.at <= 180000', 'Date.now() - w.at <= 1800000'], ['wait_silent', '    if (opt.wait) opt.wait(); else gwToast("저장 중…");', '    if (opt.wait) opt.wait();'],
+    ['auto_bind', [['      sbAfterEnd(w, false);\n    });', '      if (st === 0 || st >= 500){ e.auto = 1; return; } sbAfterEnd(w, false);\n    });'],
+      ['      if (st === 200 && own()){\n', '      if (st === 200 && own()){ (sbAfter.q || []).slice().forEach(function(w){ var x = w.c[col]; if (x && x.auto) sbAfterEnd(w, true); });\n']]],
+    //   이번에 좁힌 규칙을 하나씩 걷음
+    ['409 줄기 시한 걷음', '  function sbAfterChain(w, e, ph){ rsSoon(function(){ if (e.ph === ph && !e.k) sbAfterEnd(w, false); }); }', '  function sbAfterChain(w, e, ph){}'],
+    ['다시 읽기 보기 걷음', 'sbAfterGet(body.collection, p);   // C331', '0;   // C331'],
+    ['세대·사람 안 봄', 'w.g === sbAfterGen() && w.u === sbAfterWho()', 'true'], ['sbReset 비우기 걷음', '      if (typeof sbAfterDrop === "function") sbAfterDrop();   // C331 판 B-2', '      //'],
+    ['저장 중 안 내림', 'if (w.hush) sbAfterHush(w.hush); ', ''], ['다른 글도 내림', 'if (!el || el.textContent !== "저장 중…") return;', 'if (!el) return;'],
+    ['자리 자료 안 봄', '(opt.cols || sbAfterCols())', 'sbAfterCols()']];
+  const mB2 = [], mB2t = [];
+  for (const [nm, a, b] of MUTB2) {
+    const pairs = Array.isArray(a) ? a : [[a, b]]; let hh = html, bad = '';
+    for (const [x, y] of pairs) { if (hh.split(x).length !== 2) { bad = '자리 ' + (hh.split(x).length - 1) + ' ' + x.slice(0, 50); break; } hh = hh.replace(x, () => y); }
+    if (bad) { mB2.push(nm + ' ' + bad); mB2t.push(nm + ':사본 못 만듦'); continue; }
+    let r, ex = ''; try { r = await runB2(hh); } catch (e) { r = 'err'; ex = String(e.message).slice(0, 60); }
+    if (r === 'err') { mB2.push(nm + ' 실행 예외 ' + ex); mB2t.push(nm + ':예외'); continue; }   // 예외는 잡음으로 치지 않음(장면이 떨어진 것만)
+    const diff = Object.keys(JSON.parse(gotB2)).filter((k) => JSON.stringify(JSON.parse(gotB2)[k]) !== JSON.stringify(JSON.parse(r)[k]));
+    mB2.push(r === gotB2 ? nm + ' 못 잡음' : 1); mB2t.push(nm + ':' + (diff.join('/') || '못 잡음'));
+  }
+  if (process.env.C331_B2_TABLE) console.log('  [C331 B-2 결함 사본] ' + mB2t.join(' · '));
   //   18곳: v588의 성공 글 부름(글자째)이 그대로 sbAfter(function(){ … }) 안에 한 번씩 — 글은 안 바뀜 · 그 자리를 응답 전으로 되돌린 사본(sbAfter 걷음)은 아래 자리 검사가 떨어짐
-  const SITE2 = ['gwToast("명부에 등재했습니다 — 생년월일·연락처는 나중에");', 'gwToast("저장했습니다"); });   // C331 판 B-2: 현장 대장 저장 200 뒤', 'alert("반영 완료 — 만기 30일 전 자동 지시가 붙고, 적격심사 만료 폴백도 이 날짜를 따릅니다."',
-    'apprToastShow(msg); }, { wait: function(){ setTimeout(function(){ apprToastShow("저장 중…"); }, 0); } });', 'gwToast(wkMsg); });', 'alert("기성(미수)에 등록되었습니다 — 입금되면 기성에서 입금 처리하세요(수금확인 단계가 따로 열려 있는 계약은 자동 제안됩니다)."); });',
-    'alert("완료 요청으로 올렸습니다 — 승인권자가 승인하면 다음 단계가 생성됩니다."); });', 'alert("계약 시작 — 각 파이프라인 첫 단계 지시가 생성되었습니다."); });', 'gwToast("저장했습니다"); });   // 성공 문구는 이 한 줄뿐.',
-    'gwToast(made+"명에게 같은 기록을 넣었습니다"); });', 'gwToast("저장했습니다"); });   // C331 판 B-2: 체크 칸 기록 저장 200 뒤', 'alert("계약 생성 완료 — 지시 탭에서 첫 단계를 확인하세요."); });',
-    'paStat(puMsg); }, { wait:', 'paStat(paMsg, paW); }, { wait:', 'paStat(msg); }, { wait:', 'msg.textContent="반영 완료 — 신규 "', 'msg.textContent = n ? ("보험사 "+n+"대 반영 완료.") : "변경 사항이 없습니다."; }, { wait:',
-    'alert("변경 절차 시작 — 지시 탭에 \'변경지시\'가 생성되었습니다. 담당·기한을 지정하세요."); });',
+  //   자리마다 그 누름이 저장하는 자료(cols)를 적음 — 남의 자료 예약은 안 기다림
+  const SITE2 = ['gwToast("명부에 등재했습니다 — 생년월일·연락처는 나중에"); }, { cols: ["workers"] });', 'gwToast("저장했습니다"); }, { cols: ["asbestos"] });   // C331 판 B-2: 현장 대장 저장 200 뒤', 'alert("반영 완료 — 만기 30일 전 자동 지시가 붙고, 적격심사 만료 폴백도 이 날짜를 따릅니다."',
+    'apprToastShow(msg); }, { cols: ["contracts", "asbestos"], wait: function(){ setTimeout(function(){ apprToastShow("저장 중…"); }, 0); }, fail: function(){ sbAfterHush("apprToast"); } });', 'gwToast(wkMsg); }, { cols: ["workers"] });', 'alert("기성(미수)에 등록되었습니다 — 입금되면 기성에서 입금 처리하세요(수금확인 단계가 따로 열려 있는 계약은 자동 제안됩니다)."); }, { cols: ["contracts", "receivables"] });',
+    'alert("완료 요청으로 올렸습니다 — 승인권자가 승인하면 다음 단계가 생성됩니다."); }, { cols: ["tasks", "contracts", "asbestos", "receivables"] });', 'alert("계약 시작 — 각 파이프라인 첫 단계 지시가 생성되었습니다."); }, { cols: ["tasks", "contracts", "asbestos"] });', 'gwToast("저장했습니다"); }, { cols: ["asbestos"] });   // 성공 문구는 이 한 줄뿐.',
+    'gwToast(made+"명에게 같은 기록을 넣었습니다"); }, { cols: ["edu"] });', 'gwToast("저장했습니다"); }, { cols: ["edu"] });   // C331 판 B-2: 체크 칸 기록 저장 200 뒤', 'alert("계약 생성 완료 — 지시 탭에서 첫 단계를 확인하세요."); }, { cols: ["quotes", "tasks", "contracts", "asbestos"] });',
+    'paStat(puMsg); }, { cols: ["promo"], wait:', 'paStat(paMsg, paW); }, { cols: ["promo"], wait:', 'paStat(msg); }, { cols: ["promo"], wait:', 'msg.textContent="반영 완료 — 신규 "', 'msg.textContent = n ? ("보험사 "+n+"대 반영 완료.") : "변경 사항이 없습니다."; }, { cols: ["vehicles"], wait:',
+    'alert("변경 절차 시작 — 지시 탭에 \'변경지시\'가 생성되었습니다. 담당·기한을 지정하세요."); }, { cols: ["tasks", "contracts", "asbestos"] });',
     //   11/29 더한 두 자리(같은 꼴): 넣기 박스 계약 단계 완료(글 둘) · 기성 입금 → 수금확인 단계 완료
-    'apprToastShow("다음 단계로 넘어갔습니다"); }, { wait:', 'apprToastShow("완료 요청으로 올렸습니다 — 승인권자가 승인하면 다음 단계가 생성됩니다"); }, { wait:', 'alert("완료 요청으로 올렸습니다 — 승인권자 승인 후 종결됩니다."); });'];
-  const siteOk2 = (hh) => SITE2.map((s) => { const i = hh.indexOf(s); if (i < 0 || hh.indexOf(s, i + 1) >= 0) return 0; const ln = hh.slice(hh.lastIndexOf('\n', i), hh.indexOf('\n', i)); return /sbAfter\(function\(\)\{/.test(ln) ? 1 : 0; });
+    'apprToastShow("다음 단계로 넘어갔습니다"); }, { cols: ["tasks", "contracts", "asbestos", "receivables"], wait:', 'apprToastShow("완료 요청으로 올렸습니다 — 승인권자가 승인하면 다음 단계가 생성됩니다"); }, { cols: ["tasks", "contracts", "asbestos", "receivables"], wait:', 'alert("완료 요청으로 올렸습니다 — 승인권자 승인 후 종결됩니다."); }, { cols: ["tasks", "contracts", "asbestos", "receivables"] });',
+    //   11/29 저녁 더한 문서함 세 자리(saveDocuments 바로 뒤 — 같은 실행에서 나간 저장에 묶임)
+    'apprToastShow("재상신 — PM 승인 후 등재됩니다"); }, { cols: ["documents"], wait:', 'apprToastShow("등록됨 — PM 승인 후 등재됩니다(설정에 따라 즉시 등재)"); }, { cols: ["documents"], wait:', 'apprToastShow(dTrash); }, { cols: ["documents"], wait:'];
+  const siteOk2 = (hh) => SITE2.map((s) => { const i = hh.indexOf(s); if (i < 0 || hh.indexOf(s, i + 1) >= 0) return 0; const ln = hh.slice(hh.lastIndexOf('\n', i), hh.indexOf('\n', i)); return /sbAfter\(function\(\)\{/.test(ln) && /cols: \[/.test(ln) ? 1 : 0; });
   const site2 = siteOk2(html);
   //   자리마다 되돌린 사본: 그 줄의 sbAfter(function(){ … }) 를 바로 부름으로 — 자리 검사가 그 자리만 떨어짐
   const siteMut2 = SITE2.map((s, idx) => { const i = html.indexOf(s); if (i < 0) return '자리 없음'; const a = html.lastIndexOf('\n', i), z = html.indexOf('\n', i), ln = html.slice(a, z); const ln2 = ln.replace('sbAfter(function(){', '(function(){'); if (ln2 === ln) return '못 바꿈'; const r = siteOk2(html.slice(0, a) + ln2 + html.slice(z)); return r[idx] === 0 && r.filter((x) => x === 0).length === 1 ? 1 : '못 잡음 ' + idx; });
   //   '저장 중…' 글은 한 가지(시안 그대로) · 폰 폭에서 한 줄(B-1 폰 폭 규칙 — 실제 화면 C331_판B2_전수표)
   const wait2 = (html.match(/"저장 중…"/g) || []).length >= 5 && !/"저장 중\.\.\."/.test(html);
-  T('C331 판 B-2 성공 글을 그 누름의 저장 200 뒤로(실행 — 실제 gwCall·gwCallWatch·대역·doSaveVeh·doSaveTasks·예약 타이머·sbAfter): 누름 = "저장 중…"·200 전 성공 글 0 → 200 뒤 한 번 · 500·끊김·400·쓰기 거절 = 0 · 앞 저장의 늦은 200 = 0 → 누름의 저장 200 = 1 · 409 병합 뒤 200 = 1 · 409 셋 = 0 · 두 자료 둘 다 200 = 1·하나 실패 = 0 · 예약 없음 = 바로 · 실패 뒤 자동 200 = 0 · 두 번 누름 = 저장 한 번·글 둘 · 같은 실행에서 나간 저장에 묶임 · 자리 글 실패면 지움 · 3분 버림 · 결함 사본 ' + MUTB2.length + ' · 20곳(글 21) v588 글이 sbAfter 안에 한 번씩·자리마다 되돌린 사본 ' + SITE2.length + ' 잡힘',
+  T('C331 판 B-2 성공 글을 그 누름의 저장 200 뒤로(실행 — 실제 gwCall·gwCallWatch·대역·doSaveVeh·doSaveTasks·doSaveFam·예약 타이머·sbAfter·sbReset · 자리 조각 = 차량 보험사 반영·현장 대장 저장·블로그 주소): 누름 = "저장 중…"·200 전 성공 글 0 → 200 뒤 한 번 · 500·끊김·400·쓰기 거절 = 0 · 앞 저장의 늦은 200 = 0 → 누름의 저장 200 = 1 · 409 → 그 저장 함수가 다시 보낸 저장 200 = 1 · 409 → 다시 읽기 실패(다시 안 보냄) 뒤 다른 저장 200 = 0 · 10분 뒤 = 0 · 409 이어 묶기 두 번까지 · 실패 뒤 다른 저장 200 = 0 · 3분 넘은 200 = 0 · 전환·세션 만료 뒤 200 = 0(자리 글 바로 지움) · 남의 자료 예약 안 기다림 · 실패면 알림 상자·계약 안내의 "저장 중…" 내림(다른 글이면 그대로) · 두 자료 둘 다 200 = 1·하나 실패 = 0 · 예약 없음 = 바로 · 실패 뒤 자동 200 = 0 · 같은 실행에서 나간 저장에 묶임 · 결함 사본 ' + MUTB2.length + '(확인자 14 같은 뜻 포함) · 23곳(글 24) v588 글이 sbAfter 안에 한 번씩·자료 적음·자리마다 되돌린 사본 ' + SITE2.length + ' 잡힘',
     gotB2 === expB2 && mB2.every((x) => x === 1) && site2.every((x) => x === 1) && siteMut2.every((x) => x === 1) && wait2, JSON.stringify({ same: gotB2 === expB2, got: gotB2, mut: mB2.filter((x) => x !== 1), site2, siteMut2: siteMut2.filter((x) => x !== 1), wait2 }));
 } catch (e) { console.log('  (C331 검사 생략 — ' + e.message + ')'); fails++; }
 
