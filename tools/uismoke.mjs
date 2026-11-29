@@ -26580,9 +26580,9 @@ try {
     const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
     const FT = ["`sbBandText`", "원장 C331"];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
-    const ok = /기준: v588 \(2026-11-29\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 11 && gate.length === 2 && scr.length === 9 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 588 && ftv.length > 0 && mF.length === 0 && cb.length === 11 && gate.length === 2 && scr.length === 9 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**C331(v588') > 0
-      && /SHELL_CACHE = 'jw-shell-v588'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 588;
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
   };
   const r588 = chk588(D588);
@@ -26594,6 +26594,31 @@ try {
   T('v588 문서·판 번호(정확 검사): FEATURES 기준 v588 (2026-11-29)·v588 절(C331) · TESTLIST v588 칸 11(화면·운영 확인 9 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v588 · 결함 사본(기준 줄·sw·FEATURES 낱말·CLAUDE.md·게이트 칸) 모두 ✗',
     r588.ok && M588.every((v) => v === false), JSON.stringify({ r: r588.info, mut: M588 }));
 } catch (e) { console.log('  (v588 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v589(C331 — 저장 성공 글을 서버가 받은 뒤로 판 B-2 · 원장 C331): 실행 검사는 위 'C331 판 B-2' 블록 · 여기는 문서·판 번호 정확 검사
+try {
+  const rd589 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D589 = { ft: rd589('FEATURES.md'), tl: rd589('TESTLIST.md'), sw: rd589('sw.js'), man: rd589('MANUAL.html'), cl: rd589('CLAUDE.md') };
+  const chk589 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v589 (11/29)', '\n### '), tlv = cut(d.tl, '\n## v589 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ["`sbAfter`", "원장 C331"];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const ok = /기준: v589 \(2026-11-29\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 9 && gate.length === 2 && scr.length === 7 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**C331(v589') > 0
+      && /SHELL_CACHE = 'jw-shell-v589'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
+  };
+  const r589 = chk589(D589);
+  const mu589 = (k, f) => chk589(Object.assign({}, D589, { [k]: f(D589[k]) })).ok;
+  const M589 = [mu589('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v588 (')), mu589('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v588'")),
+    mu589('ft', (s) => s.split('`sbAfter`').join('sbAfter')),
+    mu589('cl', (s) => s.replace('**C331(v589', 'C331(')),
+    mu589('tl', (s) => s.replace('\n- [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 C331B2_게이트_배포전_1129.txt', '\n- (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 C331B2_게이트_배포전_1129.txt'))];
+  T('v589 문서·판 번호(정확 검사): FEATURES 기준 v589 (2026-11-29)·v589 절(C331) · TESTLIST v589 칸 9(화면·운영 확인 7 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v589 · 결함 사본(기준 줄·sw·FEATURES 낱말·CLAUDE.md·게이트 칸) 모두 ✗',
+    r589.ok && M589.every((v) => v === false), JSON.stringify({ r: r589.info, mut: M589 }));
+} catch (e) { console.log('  (v589 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);
