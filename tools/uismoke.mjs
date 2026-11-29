@@ -8600,16 +8600,17 @@ try {
   const X8d = mk43(); X8d.api.render(); openRow43(X8d, 'b2'); fake43(X8d, 'st', 'b13', '검토'); s8.push((X8d.api.bids().find((b) => b.id === 'b13') || {}).status);
   T('v443 ⑧ 상태 버튼(실행 — 실제 setBidStatus·undoBidStatus·bidToContract): b2 [검토] = 검토·저장 예약·홈 다시 그림 1·펼친 채·버튼 줄 [투찰][패스][↩] · 같은 자리 [투찰] 바로·499ms = 버림 · 더블클릭 둘째 누름 버림 · 0.6초 뒤 = 투찰(응찰) · [↩] = 확인 창 1 → 검토 · 흉내 b5 신규에 "낙찰"(못 가는 단계) = 그대로·계약 창 0 · b6 투찰 [낙찰] = 낙찰·계약 시작 창 1 · b7 [계약 시작] = 계약 시작 창(누적 2) · [번호복사] = 공고번호 B1234567890 · [🧮 이 공고로 계산] = 옛 카드와 같은 인자 · 비관리자 흉내(상태·되돌리기·계약 시작 — bidToContract는 자체 검사가 없어 누름 길이 유일한 막음) = 그대로·확인 창·계약 창 0 · 지운 공고 흉내 = 그대로',
     JSON.stringify(s8) === JSON.stringify(['검토', true, 1, true, 'mini-btn appr-btn:투찰,mini-btn:패스,mini-btn:↩', '검토', '검토', '검토', '응찰', '검토', 1, 'new', 0, '낙찰', 1, 2, 'copy:B1234567890',
-      '{"bss":100000000,"rng":"-2% ~ +2%","lwlt":87.745,"org":"가나시 교육지원청","kind":"용역가 석면 해체 제거공사","a":1,"aamt":0,"src":"조달청 기준","method":"적격심사제","budget":90000000}', 'new', '검토', 0, 'new']) && noMiss43(m8),
+      '{"bss":100000000,"rng":"-2% ~ +2%","lwlt":87.745,"org":"가나시 교육지원청","kind":"용역가 석면 해체 제거공사","a":1,"aamt":0,"src":"조달청 기준","method":"적격심사제","budget":90000000,"posted":"2026-11-01"}', 'new', '검토', 0, 'new']) && noMiss43(m8),   // C322: 공고일(예규 판 가르기)도 넘김
     JSON.stringify({ s8, miss: miss43.slice(m8) }));
 
   // ⑨ 폰 legacy(859px 이하 — PM 11/10 '폰은 지금 디자인 그대로'): 옛 본문 renderBidsLegacy = v442 renderBids 본문 글자째(sha256) · 그대로 두는 함수 8개(setBidStatus·undoBidStatus·bidToContract·runBidQualGen·runAwardAutoCon·setBidLayer·renderBidStats·openBidCalc) 무변(해시) ·
   //   375 실행 = 옛 카드 8장(data-bid-exp)·표 글 0·옛 상태 칩 줄 보임(전체 10 — 옛 셈 그대로)·배너 자리 숨김·안내 '노란 카드' 글·검색칸 안내 글 옛것·자리 legacy → 1366(경계 넘김) = 표·옛 칩 줄 숨김·'지역 확인' 안내 글·검색칸 안내 '공고번호·매칭어' →
   //   검색칸에 글이 있는 채 다시 375 = 옛 검색어(bidSearchTerm)를 칸 글로 맞춰 그 카드만(b1) · 표 글 0
   // C254(화면 속도 전수 11/20): 옛 본문 세 곳 — 상태 칩 누름에 bidShow 되돌림 · 카드 list.slice(0, bidShow) · 끝에 [더보기](#bidMoreBtn) 켜고 끔. 종전 해시 2a2b480c5680…
-  const LEG_SHA43 = '73c488198e86e2fc38adcd67e7a9d347e12d2b207c79ec41df3e458f812effb8';
+  // C322(11/29): 옛 본문의 [🧮 이 공고로 계산] 인자에 공고일 한 칸(posted — 예규 373·393 가르기)만 더함 · 화면(글·단추·배치) 무변 · 종전 해시 73c488198e86…(v582) — 안 넘기면 폰에서 연 계산기가 모두 '공고일 없음'으로 보임
+  const LEG_SHA43 = '9d4e1634f227519a5a39c7e255b62c6e2cb9200b86650857ef9cbaf503526925';
   const KEEP43 = { setBidStatus: '436448555876bd4e',   // v464: [낙찰] 창 제목 한 줄 더함(화면 시험에서 찾은 결함 — v464 검사)
-    undoBidStatus: 'a0592bc2abc9338c', bidToContract: '7f77a881c76b9641', runBidQualGen: '8b8ee537a4b76f77', runAwardAutoCon: '3c350982dd62e7c8', setBidLayer: '2866e6652936072a', renderBidStats: '285dfecb73473e6c', openBidCalc: '325b37a902ebd518' };
+    undoBidStatus: 'a0592bc2abc9338c', bidToContract: '7f77a881c76b9641', runBidQualGen: '8b8ee537a4b76f77', runAwardAutoCon: '3c350982dd62e7c8', setBidLayer: '2866e6652936072a', renderBidStats: '285dfecb73473e6c', openBidCalc: '8c3fb702b3407486' };   // C322(11/29): openBidCalc에 공고일 한 줄(bcQualPosted — 예규 판 가르기)
   const keepBad9 = Object.keys(KEEP43).filter((n) => sha43(body43(n)).slice(0, 16) !== KEEP43[n]);
   const X9 = mk43({ width: 375 }); X9.api.render(); const g9 = (id) => X9.env.host(id);
   const p9 = [(X9.host._h.match(/data-bid-exp=/g) || []).length, X9.host._h.indexOf('data-vs-row') < 0, g9('bidFilterBar').style.display, /data-bid-filter="all">전체 10<\/button>/.test(g9('bidFilterBar').innerHTML), g9('bidBanner').style.display, g9('bidGuideCard').style.display, g9('bidGuideSheet').style.display, g9('bidSearch').placeholder, X9.host.getAttribute('data-vs-mode')];
@@ -23902,8 +23903,9 @@ try {
   // 입찰 카드 통과선(bcQualFloor)이 qualScores에 넘기는 안전성평가 등급 — 실제 bcQualFloor 원문 · qualScores는 받은 값만 적는 가짜
   const card269 = (src, kst, lic) => {
     const qi = src.indexOf('var QUAL_DEF='), qj = src.indexOf('} };', qi);
-    const body = [fn269(src, 'pad'), fn269(src, 'fmtDate'), fn269(src, 'todayStr'), fn269(src, 'isDate'), src.slice(qi, qj + 4), 'var licenses = __lic, bcQualKind = "석면해체", bcQualBudget = 50000000, __got = null;',
+    const body = [fn269(src, 'pad'), fn269(src, 'fmtDate'), fn269(src, 'todayStr'), fn269(src, 'isDate'), src.slice(qi, qj + 4), 'var licenses = __lic, bcQualKind = "석면해체", bcQualBudget = 50000000, bcQualPosted = "", __got = null;',   // C322: 공고일 칸(판 미정 꼴)
       'function bcMethodKind(){ return "qual"; } function qualScores(v){ __got = v.safety; return { cfg: { price: 90 }, sub: 10, safety: 0, pivot: 0.88 }; }',
+      (src.indexOf('function qualYeGyu(') >= 0 ? src.slice(src.indexOf('var QUAL_YE393_FROM='), src.indexOf(';', src.indexOf('var QUAL_YE393_FROM=')) + 1) + '\n' + fn269(src, 'qualYeGyu') : ''),
       fn269(src, 'liveLic'), (src.indexOf('function qualSafeAt(') >= 0 ? fn269(src, 'qualSafeAt') : ''), fn269(src, 'bcQualFloor'), 'bcQualFloor(); return __got;'].join('\n');
     return new Function('Date', '__lic', body)(FD269(kst), lic || []);
   };
