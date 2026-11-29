@@ -4833,7 +4833,7 @@
   }
   function hardDelete(mod){
     if(!moduleCan(mod)) return;
-    var set=delSelSets[mod]; var ids=Object.keys(set).filter(function(id){return set[id];});
+    var set=delSelSets[mod]; var ids=Object.keys(set).filter(function(id){return set[id] && (mod!=="tasks" || canEditTask(moduleFind(mod,id)));});   // C240 A-2c
     if(!ids.length) return;
     if(!confirm("선택한 "+ids.length+"건을 영구 삭제합니다.\n복구 불가! 계속할까요?")) return;
     var arr=moduleArr(mod), idset={}; ids.forEach(function(id){ idset[id]=1; });
@@ -4845,7 +4845,7 @@
   }
   function bulkDelete(mod){
     if(!moduleCan(mod)) return;
-    var set=selSets[mod]; var ids=Object.keys(set).filter(function(id){return set[id];});
+    var set=selSets[mod]; var ids=Object.keys(set).filter(function(id){return set[id] && (mod!=="tasks" || canEditTask(moduleFind(mod,id)));});   // C240 A-2c: 지시는 고칠 수 있는 줄만
     if(!ids.length) return;
     if(!confirm(ids.length+"건을 삭제할까요? (나중에 복구 가능)")) return;
     var today=todayStr();
@@ -4855,7 +4855,7 @@
   }
   function bulkRestore(mod){
     if(!moduleCan(mod)) return;
-    var set=delSelSets[mod]; var ids=Object.keys(set).filter(function(id){return set[id];});
+    var set=delSelSets[mod]; var ids=Object.keys(set).filter(function(id){return set[id] && (mod!=="tasks" || canEditTask(moduleFind(mod,id)));});   // C240 A-2c
     if(!ids.length) return;
     var today=todayStr();
     ids.forEach(function(id){ var it=moduleFind(mod,id); if(!it) return; it.del=0; it.updated=today; it.updated_ts=Date.now(); });
@@ -4916,16 +4916,29 @@
     var m = (typeof curMember === "function") ? curMember() : null;
     return (m && m.name) || getUser() || "";
   }
-  // 지시를 완료/보류할 수 있는가: 관리자(do)이거나 본인 담당이면 가능
+  // 지시를 완료/보류할 수 있는가: 고칠 수 있는 지시(canEditTask)이거나 본인 담당이면 가능
   function canActTask(t){
-    if (canDo("tasks")) return true;
+    if (canEditTask(t)) return true;
     return !!(t && taskForMe(t));
+  }
+  // C240 판 A-2c(PM 11/29 C321 ①): 지시를 고치고 지울 수 있는가 — 관리자는 전부 · 지시 권한 '수행' 직원은 자기가 낸 지시(지시자 id·옛 이름)와 자기에게 온 지시만
+  //   (서버 _lib/taskguard.js 수행 갈래와 같은 판정 — 남이 낸 지시를 고친 저장은 서버가 원본으로 되돌리고 task_kept로 알림)
+  function taskFromMe(t){
+    if (!t) return false;
+    if (t.from_id && myId() && t.from_id === myId()) return true;
+    var me = myName();
+    return !!(me && me === (t.by || t.from));
+  }
+  function canEditTask(t){
+    if (!canDo("tasks")) return false;
+    if (isAdmin()) return true;
+    return !!(t && (taskForMe(t) || taskFromMe(t)));
   }
 
   // 지시 수정(관리자 전용): 제목·담당·기한·상세·공개범위
   var editingTaskId = null;
   function openTaskModal(id){
-    if (!canDo("tasks")) return;
+    if (!canEditTask(findTask(id))) return;
     var t = findTask(id); if (!t) return;
     editingTaskId = id;
     document.getElementById("teTitle").value = t.title || "";
@@ -4940,7 +4953,7 @@
   }
   function closeTaskModal(){ document.getElementById("taskEditBackdrop").classList.remove("show"); editingTaskId = null; }
   function saveTaskModal(){
-    if (!canDo("tasks")) return;
+    if (!canEditTask(findTask(editingTaskId))) return;
     var t = findTask(editingTaskId); if (!t){ closeTaskModal(); return; }
     var title = document.getElementById("teTitle").value.trim();
     if (!title) return;
@@ -5633,7 +5646,7 @@
     var ctrl = "";
     if (isDone){
       ctrl = '<div class="task-ctrl">' +
-        (canDo("tasks") ? '<button class="mini-btn" data-task-reopen="' + t.id + '">되돌리기</button>' : '') +
+        (canEditTask(t) ? '<button class="mini-btn" data-task-reopen="' + t.id + '">되돌리기</button>' : '') +
       '</div>';
     } else if (t.status === "review"){
       var apr = canApproveTask(t)
@@ -5647,11 +5660,11 @@
         var dd = ddayInfo(t.due);
         if (t.due) ddayBadge = '<span class="dday' + (dd.cls ? ' ' + dd.cls : '') + '">' + dd.text + '</span>';
       }
-      var holdBtn = !canDo("tasks") ? "" : ((t.status === "hold")
+      var holdBtn = !canEditTask(t) ? "" : ((t.status === "hold")
         ? '<button class="mini-btn" data-task-resume="' + t.id + '">재개</button>'
         : '<button class="mini-btn" data-task-hold="' + t.id + '">보류</button>');
       var doneBtn = canActTask(t) ? '<button class="mini-btn appr-btn" data-task-done="' + t.id + '">완료</button>' : '';
-      var editBtn = canDo("tasks") ? '<button class="mini-btn" data-task-edit="' + t.id + '">수정</button>' : '';
+      var editBtn = canEditTask(t) ? '<button class="mini-btn" data-task-edit="' + t.id + '">수정</button>' : '';
       var docBtn = (t.proc_id && canDo("con") && t.pipe !== "chg" && !csTaskChg(t)) ? '<button class="mini-btn" data-task-doc="' + t.proc_id + '" data-task-doc-stage="' + esc(t.stage_name||"") + '">📄 서류</button>' : '';
       var notMineBtn = taskNotMineBtn(t);   // v413
       var hrCardBtn = (/^(?:hr|acct):[^:]+:/.test(String(t.auto_key || "")) && isAdmin()) ? '<button class="mini-btn" data-task-hrcard="' + esc(t.id) + '">인사 카드</button>' : "";   // C185 판2 검토 4: 폰 지시 카드에도(관리자 — 인사 탭과 같은 판정)
@@ -5821,7 +5834,7 @@
   function taskSheetActBtn(t){
     if (t.status === "done") return "";
     if (t.status === "review") return canApproveTask(t) ? taskSheetBtn("approve", t.id, "승인") : "";
-    if (t.status === "hold") return canDo("tasks") ? taskSheetBtn("resume", t.id, "재개") : "";
+    if (t.status === "hold") return canEditTask(t) ? taskSheetBtn("resume", t.id, "재개") : "";
     return canActTask(t) ? taskSheetBtn("done", t.id, "완료") : "";
   }
   function taskSheetCell(t, c, ctx){
@@ -5863,7 +5876,7 @@
   //   진행·보류 = [완료](canActTask)·[📄 서류](계약 단계·계약 수행·변경계약 아님)·[보류]/[재개]·[수정](canDo)·[내 것 아님](자동 지시 담당 본인) · 그리고 [삭제](canDo — 휴지통)
   function taskSheetDetBtns(t){
     var b = [], id = t.id;
-    if (t.status === "done"){ if (canDo("tasks")) b.push(taskSheetBtn("reopen", id, "되돌리기")); }
+    if (t.status === "done"){ if (canEditTask(t)) b.push(taskSheetBtn("reopen", id, "되돌리기")); }
     else if (t.status === "review"){
       if (canApproveTask(t)){ b.push(taskSheetBtn("approve", id, "승인", "appr-btn")); b.push(taskSheetBtn("reject", id, "반려")); }
       if (canActTask(t)) b.push(taskSheetBtn("cancel", id, "완료취소"));
@@ -5871,11 +5884,11 @@
       if (canActTask(t)) b.push(taskSheetBtn("done", id, "완료", "appr-btn"));
       if (t.proc_id && canDo("con") && t.pipe !== "chg" && !csTaskChg(t)) b.push(taskSheetBtn("doc", id, "📄 서류"));
       if (/^(?:hr|acct):[^:]+:/.test(String(t.auto_key || "")) && isAdmin()) b.push(taskSheetBtn("hrcard", id, "인사 카드", "", "이 지시의 대상 직원 인사 카드를 엽니다"));   // C185 판2 입·퇴사 지시 → 대상 직원 카드(인사 탭과 같게 관리자만)
-      if (canDo("tasks")) b.push(t.status === "hold" ? taskSheetBtn("resume", id, "재개") : taskSheetBtn("hold", id, "보류"));
-      if (canDo("tasks")) b.push(taskSheetBtn("edit", id, "수정"));
+      if (canEditTask(t)) b.push(t.status === "hold" ? taskSheetBtn("resume", id, "재개") : taskSheetBtn("hold", id, "보류"));
+      if (canEditTask(t)) b.push(taskSheetBtn("edit", id, "수정"));
       if (taskNotMineBtn(t)) b.push(taskSheetBtn("notmine", id, "내 것 아님", "", "이 자동 지시의 담당에서 빠집니다"));   // 조건은 taskNotMineBtn(v413) 그대로
     }
-    if (canDo("tasks")) b.push(taskSheetBtn("del", id, "삭제", "danger", "삭제된 지시 보기에서 복구할 수 있습니다"));
+    if (canEditTask(t)) b.push(taskSheetBtn("del", id, "삭제", "danger", "삭제된 지시 보기에서 복구할 수 있습니다"));
     return b.join("");
   }
   // 펼침 — 머리(제목·연결 계약·단계 칩·[닫기 ▲]) → 상세 글 전문 → 키·값 12칸 → 버튼. 지시자(from)는 보이지 않는다(SHOW_TASK_ISSUER = false)
@@ -5912,9 +5925,9 @@
     else if (act === "approve") approveTask(id);   // 승인 = 완료 + 계약 단계 진행(advanceProc) + 반복 다음 회차(spawnNextRecur) — approveTask가 승인 대기·canApproveTask를 본다
     else if (act === "reject") rejectTask(id);
     else if (act === "cancel"){ if (t.status === "review" && canActTask(t)) toggleTaskDone(id); }
-    else if (act === "reopen"){ if (t.status === "done" && canDo("tasks")) toggleTaskDone(id); }
-    else if (act === "hold"){ if (canDo("tasks") && t.status !== "done" && t.status !== "review" && t.status !== "hold") setTaskStatus(id, "hold"); }
-    else if (act === "resume"){ if (canDo("tasks") && t.status === "hold") setTaskStatus(id, "open"); }
+    else if (act === "reopen"){ if (t.status === "done" && canEditTask(t)) toggleTaskDone(id); }
+    else if (act === "hold"){ if (canEditTask(t) && t.status !== "done" && t.status !== "review" && t.status !== "hold") setTaskStatus(id, "hold"); }
+    else if (act === "resume"){ if (canEditTask(t) && t.status === "hold") setTaskStatus(id, "open"); }
     else if (act === "edit") openTaskModal(id);
     else if (act === "doc"){ if (t.proc_id && canDo("con") && t.pipe !== "chg" && !csTaskChg(t)) openStageDoc(t.proc_id, t.stage_name || ""); }
     else if (act === "notmine") taskNotMine(id);
@@ -5942,7 +5955,7 @@
   function taskSheetDelete(ids, one){
     var vis = {}, today = todayStr();
     if (!canDo("tasks")) return;
-    taskSheetRows().forEach(function(t){ vis[t.id] = 1; });
+    taskSheetRows().forEach(function(t){ if (canEditTask(t)) vis[t.id] = 1; });   // C240 A-2c: 고칠 수 있는 지시만
     ids = (ids || []).filter(function(id){ return vis[id]; });
     if (!ids.length) return;
     if (!confirm((one ? "이 지시를" : ids.length + "건을") + " 삭제할까요? (나중에 복구 가능)")) return;
@@ -6599,7 +6612,7 @@
   }
 
   function deleteTask(id){
-    if (!canDo("tasks")) return;
+    if (!canEditTask(findTask(id))) return;
     var t = findTask(id);
     if (!t) return;
     t.del = 1;
@@ -7270,7 +7283,20 @@
 
   // 판24i(원장 C209): 종전엔 지시 한 건을 updated(하루 단위)가 늦은 쪽으로 통째 고르고 같은 날이면 이 화면 것 — 다른 기기가 '끝남'으로 닫은 지시가, 옛 화면이 그 지시의 다른 칸을 저장하거나
   //   그날 한 번 고쳤던 지시가 있는 채로 다른 지시를 저장하면 알림 없이 '열림'으로 되돌아갔다(45-1 재현) → 공용 칸 단위 병합(imMerge — 받은 사본 imSt("tasks").base와 칸마다 견줌 · 겹친 지시는 이 화면 객체 제자리)
+  // C240 판 A-2c: 서버가 줄여 내려 준 껍데기 줄(_view — 지시 숨김 직원에게 주지 않은 지시)은 어느 쪽에 있든 서버 줄을 통째로 — 병합이 _view를 완전한 줄에 옮기거나(조용히 버려짐)
+  //   껍데기를 완전한 줄 칸과 섞지 않게(전수 표 11/29 ⑦). 서버에 없는 껍데기는 버림
   function mergeTasks(local, remote){
+    var rv = {}, hasV = false;
+    (remote || []).forEach(function(t){ if (t && t.id != null) { rv[t.id] = t; if (t._view) hasV = true; } });
+    if (!hasV && !(local || []).some(function(t){ return t && t._view; })) return mergeTasksIm(local, remote);
+    var vid = {};
+    (remote || []).forEach(function(t){ if (t && t._view) vid[t.id] = 1; });
+    (local || []).forEach(function(t){ if (t && t._view) vid[t.id] = 1; });
+    var m = mergeTasksIm((local || []).filter(function(t){ return !(t && vid[t.id]); }), (remote || []).filter(function(t){ return !(t && vid[t.id]); }));
+    Object.keys(vid).forEach(function(id){ if (rv[id]) m.push(rv[id]); });
+    return m;
+  }
+  function mergeTasksIm(local, remote){
     return imMerge("tasks", local, remote, {
       name: function(t){ return t.title || "지시"; },
       // 이름표 = 화면 글(수정 창 칸 글·줄 펼침 라벨): 제목 칸 '지시 내용' · 상세 칸 '상세' · 펼침 '담당 지정'·'완료 요청'·'승인'·'공개 범위'·'반복'

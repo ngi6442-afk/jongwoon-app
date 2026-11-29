@@ -90,12 +90,15 @@ function tasksGuard(me, oldItems, items, perm, today) {
     const k = (t && typeof t === 'object' && t.id != null && t.id !== '') ? String(t.id) : null;
     const o = k !== null && hasOwn(oldBy, k) ? oldBy[k] : null;
     if (!o) {
+      if (t && typeof t === 'object' && hasOwn(t, '_view')) return;   // C240 A-2c: 서버에 없는 껍데기 줄은 버림
       if (k !== null) { if (hasOwn(seenNew, k)) { ev.dup++; keep(k); return; } seenNew[k] = 1; }
       out.push(t); return;
     }
     if (hasOwn(seen, k)) { ev.dup++; keep(k); return; }
     seen[k] = 1;
     if (!t || typeof t !== 'object') { ev.revert++; keep(k); out.push(o); return; }
+    // C240 A-2c ②: 줄여 내려 준 껍데기 줄(_view — 읽기가 이 사람에게 주지 않은 지시)은 서버 원본 그대로(고친 시도가 아님 — kept 아님)
+    if (hasOwn(t, '_view')) { out.push(o); return; }
     if (sameRow(o, t) || taskLinkedFree(o, perm)) { out.push(t); return; }
     const mineT = taskForMe(me, o), fromT = taskIsFrom(me, o);
     const st0 = o.status || 'open', st1 = t.status || 'open';
@@ -107,6 +110,8 @@ function tasksGuard(me, oldItems, items, perm, today) {
       if (!sameRow(r, t)) { ev.field++; keep(k); }
       out.push(r); return;
     }
+    // C240 A-2c ①(PM 11/29 C321): 지시 수행 계정도 남이 낸 지시(자기에게 온 지시도 자기가 낸 지시도 아닌 줄)는 고치지 못함 — 통째 서버 원본
+    if (!mineT && !fromT) { ev.revert++; keep(k); out.push(o); return; }
     let r = keepFields(o, t, function (f) { return !hasOwn(TASK_FROM_F, f); });
     if (!sameRow(r, t)) ev.from++;
     if (st1 === 'done' && st0 !== 'done' && !fromT) { ev.done++; r = keepFields(o, r, function (f) { return !hasOwn(TASK_GROUP, f); }); }
@@ -117,10 +122,40 @@ function tasksGuard(me, oldItems, items, perm, today) {
     if (hasOwn(seen, k)) return;
     const o = oldBy[k];
     if (guarded) { ev.carried++; out.push(o); return; }
+    if (!taskLinkedFree(o, perm) && !taskForMe(me, o) && !taskIsFrom(me, o)) { ev.carried++; out.push(o); return; }   // C240 A-2c ①: 남이 낸 지시는 빼도 지워지지 않음(이월)
     if (o.del === 1) return;   // 지운 줄의 [영구삭제] — 종전대로 빠짐
     ev.softdel++; keep(k); out.push(Object.assign({}, o, { del: 1, updated: today || o.updated }));
   });
   return { items: out, kept: kept, ev: ev };
 }
 
-module.exports = { tasksGuard, taskForMe, taskIsFrom, scopeIncludes, statusOk, RANK_LIST, TASK_GROUP, TASK_FROM_F, sameRow };
+// C240 판 A-2c ②(PM 11/29 C321): 지시 권한 '숨김' 비관리자에게 내려 주는 지시 — 그 사람에게 온 지시·그 사람이 낸 지시·화면의 다른 탭이 읽는 연결 지시(viewKeep)만 통째,
+//   그 밖은 껍데기 {id, del:1, _view:1}(내용·담당·제목 없음 — 지운 줄로 그려지지 않고, 저장 때 서버 원본으로 돌아감 · 관리자가 된 화면의 저장도 tasksAdminFix가 원본으로)
+//   viewKeep(o) = 부르는 쪽이 권한으로 정함(계약·기성·차량·인허가 탭이 그 지시를 읽는지 — 근거 = 읽는 자리 전수 표)
+function tasksView(me, items, viewKeep) {
+  const out = [];
+  (items || []).forEach(function (t) {
+    if (!t || typeof t !== 'object') return;
+    // 앱 taskVisible과 같은 판정(담당·지시자·공개 범위 — 빈 공개 범위 = 전체 공개 · 입·퇴사·기성 연동 지시는 gw-data taskHiddenFor가 먼저 거름) + 다른 탭이 읽는 연결 지시
+    //   → 화면에 그려지는 줄은 그대로이고, 빠지는 것은 '공개 범위가 정해져 있는데 그 사람이 들지 않은 남의 지시'(전수 표 11/29)
+    if (taskForMe(me, t) || taskIsFrom(me, t) || scopeIncludes(t.scope, me) || (viewKeep && viewKeep(t))) { out.push(t); return; }
+    if (t.id == null || t.id === '') return;
+    out.push({ id: t.id, del: 1, _view: 1 });
+  });
+  return out;
+}
+// 관리자 저장: 껍데기 줄(_view)은 서버 원본(서버에 없으면 버림) — 숨김 직원으로 받은 줄인 목록을 든 채 관리자가 된 화면의 저장이 남의 지시를 지우지 않게. 원본으로 바꾼 줄이 있으면 kept(다시 읽기)
+function tasksAdminFix(oldItems, items) {
+  const oldBy = Object.create(null);
+  (oldItems || []).forEach(function (o) { if (o && typeof o === 'object' && o.id != null && o.id !== '' && !hasOwn(oldBy, String(o.id))) oldBy[String(o.id)] = o; });
+  const out = [], kept = [];
+  (items || []).forEach(function (t) {
+    if (!t || typeof t !== 'object' || !hasOwn(t, '_view')) { out.push(t); return; }
+    const k = (t.id == null || t.id === '') ? null : String(t.id);
+    if (k !== null && kept.indexOf(k.slice(0, 60)) < 0) kept.push(k.slice(0, 60));
+    if (k !== null && hasOwn(oldBy, k)) out.push(oldBy[k]);
+  });
+  return { items: out, kept: kept };
+}
+
+module.exports = { tasksView, tasksAdminFix, tasksGuard, taskForMe, taskIsFrom, scopeIncludes, statusOk, RANK_LIST, TASK_GROUP, TASK_FROM_F, sameRow };

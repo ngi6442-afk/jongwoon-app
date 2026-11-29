@@ -79,6 +79,21 @@ function permOf(member, col) {
 }
 // 비관리자에게 숨는 지시(기성 연동 v464 · 입·퇴사 C185 판2) — C248: 판정 본문은 _lib/taskhide.js 한 곳(물어보기 my_tasks도 같은 함수). 기성 권한은 이 파일 permOf
 const { taskRecHiddenFor, taskHrHiddenFor, taskHiddenFor } = require('./_lib/taskhide').make(permOf);
+// C240 판 A-2c ②: 지시 '숨김' 비관리자에게도 통째로 내려 줄 연결 지시 — 그 사람 화면의 다른 탭이 읽는 지시(계약 단계 proc_id = 계약 권한 · 기성 연동 = 기성 권한 ·
+//   차량 자동 지시 veh: = 차량 권한 · 인허가 lic: = 인허가 권한이 숨김이 아닐 때). 근거 = 읽는 자리 전수 표(09_조사_문서/서버권한_자료_20261120/막는판A2c_*)
+function taskViewKeep(m) {
+  const con = permOf(m, 'contracts') !== 'hide', rec = permOf(m, 'receivables') !== 'hide', veh = permOf(m, 'vehicles') !== 'hide', lic = permOf(m, 'licenses') !== 'hide';
+  const stmt = !!(m && m.perms && m.perms.stmt && m.perms.stmt !== 'hide');   // 월말명세서는 컬렉션이 아니라 permOf 밖 — 앱 canSee("stmt")와 같이 값이 없으면 숨김
+  return function (o) {
+    const ak = String(o.auto_key || '');
+    if ((o.proc_id || o.con_ref) && con) return true;   // 계약 단계 지시 · 실적신고 할 일(con_ref — csOnDone 중복 검사)
+    if (o.stmt_ref && stmt) return true;   // 월말명세서 결제 지시(지운 줄 포함 — stmtToolOrphans가 없음으로 보고 결제 지시를 또 만들지 않게)
+    if ((o.rec_id || /^rec:/.test(ak)) && rec) return true;
+    if (/^veh:/.test(ak) && veh) return true;
+    if (/^lic:/.test(ak) && lic) return true;
+    return false;
+  };
+}
 // C185 판2 검토 8: 입·퇴사 지시의 공개 범위는 서버가 늘 [지금 담당] 하나(담당이 비면 [] — taskHrHiddenFor·화면 taskVisible이 관리자만 보게 함)
 function hrScopeFix(items) {
   let n = 0;
@@ -345,6 +360,9 @@ async function handleGet(event, d, R) {
   if (col === 'tasks' && !c.member.admin && Array.isArray(doc.items)) {   // v464 C078 ①: 기성 숨김 직원에게 기성 연동 지시 빼고 · C185 판2: 입·퇴사 지시는 담당·관리자만
     doc = Object.assign({}, doc, { items: doc.items.filter(function (t) { return !taskHiddenFor(c.member, t); }) });
   }
+  // C240 판 A-2c ②(PM 11/29 C321 '전부 추천대로'): 지시 권한 '숨김' 비관리자에게는 그 사람에게 온 지시·그 사람이 낸 지시·다른 탭이 읽는 연결 지시만 통째 —
+  //   그 밖은 껍데기 {id, del:1, _view:1}(제목·내용·담당 없음 · 저장 때 서버 원본으로 — _lib/taskguard.js tasksView·tasksGuard·tasksAdminFix). 화면은 종전과 같음(근거 = 읽는 자리 전수 표)
+  if (col === 'tasks' && !c.member.admin && p === 'hide' && Array.isArray(doc.items)) doc = Object.assign({}, doc, { items: TG.tasksView(c.member, doc.items, taskViewKeep(c.member)) });
   // C240 판 A-2a: 휴가는 비관리자에게 앱이 쓰는 줄·칸만 — 본인 줄 통째 · 남의 줄은 캘린더가 그리는 같은 부서 승인 연차·반차·휴직의 이름·기간·상태만 + _view 표시(종류가 병가·사직인 줄과 사유·단계·메모는 안 감).
   //   부서는 서버 회원 레코드 — 못 읽으면 본인 줄만(남의 줄은 뺌 · 판 A 검토: 500이면 화면이 '내 연차'까지 비었음). 남의 줄이 없으면 회원을 읽지 않는다
   if (col === 'leaves' && !c.member.admin && Array.isArray(doc.items)) {
@@ -579,6 +597,8 @@ async function handleSave(event, d, R) {
     const tgd = TG.tasksGuard(c.member, oldItems, doc.items, { tasks: permOf(c.member, 'tasks'), con: permOf(c.member, 'contracts'), rec: permOf(c.member, 'receivables') }, licKstToday());
     doc.items = tgd.items; taskKept = tgd.kept;
   }
+  // C240 판 A-2c ②: 관리자 저장의 껍데기 줄(_view — 숨김 직원으로 받은 줄인 목록)은 서버 원본 · 그런 줄이 있었으면 task_kept로 그 화면이 다시 읽음
+  if (col === 'tasks' && c.member.admin && Array.isArray(doc.items)) { const taf = TG.tasksAdminFix(oldItems, doc.items); doc.items = taf.items; if (taf.kept.length) taskKept = taf.kept; }
   if (col === 'tasks' && Array.isArray(doc.items)) {
     const oldByA = {}; oldItems.forEach(function (o) { if (o && o.id) oldByA[o.id] = o; });
     // P1 판20(+검토 B3): 인허가 기한 지시의 키(auto_key)·단계(lic_stage)·묶은 회차(lic_rows)는 서버만 쓰는 칸 — 클라이언트가 못 바꾸고 못 뺀다.

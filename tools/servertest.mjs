@@ -7932,8 +7932,9 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
     items.push({ id: 't1', title: '조작', rec_id: 'r1', scope: [], status: 'open', del: 1 }, { id: 't9', title: '입금확인: 새', rec_id: 'r9', scope: [], status: 'open' });
     const sH = await call({ action: 'save', collection: 'tasks', base: 8601, doc: { schema: 1, items } }, tH, 'dev1');
     const after = mem.gw_data['col:tasks'].items, f = (id) => after.find((t) => t.id === id);
-    T('89 v464 ① 기성 숨김 직원 저장: 빠진 t2 이월·낡은 사본 t1 = 서버 원본(제목·del 없음)·새 기성 연동 t9 버림·t3 고침 반영 · 합 7',
-      sH.code === 200 && f('t1') && f('t1').title === '입금확인: 갑 1,000원' && !f('t1').del && f('t2') && !f('t9') && f('t3').title === '일반 지시(고침)' && after.length === 7, sH.code + ' ' + after.map((t) => t.id).join(','));
+    // C240 A-2c ①(11/29 PM C321): 지시 수행 직원도 남이 낸 남의 지시(t3 — 담당·지시자 없음)는 못 고침 → t3 서버 원본(종전 기대 '고침 반영'에서 바뀜)
+    T('89 v464 ① 기성 숨김 직원 저장: 빠진 t2 이월·낡은 사본 t1 = 서버 원본(제목·del 없음)·새 기성 연동 t9 버림·t3(남의 지시) 고침 = 원본(A-2c) · 합 7',
+      sH.code === 200 && f('t1') && f('t1').title === '입금확인: 갑 1,000원' && !f('t1').del && f('t2') && !f('t9') && f('t3').title === '일반 지시' && after.length === 7, sH.code + ' ' + after.map((t) => t.id).join(','));
     // 결함 사본 — 서버 이월이 없으면 t2가 사라짐을 이 시험이 잡는지(같은 저장을 기성 수행 직원 꼴로 흉내: 이월 대상 아님)
     mem.gw_data['col:tasks'].updated_at = 8602;
     // C240 A-2b(11/27): 비관리자 저장의 빠진 줄은 이제 지시 가드(_lib/taskguard.js)가 누구에게나 이월·지움 표시 → 대조는 가드 밖인 관리자로(관리자가 빼면 그대로 빠짐 = 이월 검사가 힘이 있음)
@@ -18777,10 +18778,10 @@ function J91a(x) { return JSON.stringify(x); }
     const tk = {}; Object.keys(M).forEach((k) => { tk[k] = issueSession(M[k]).token; });
     const SEED = () => [
       { id: 'k1', title: '가짜지시가', from_id: 'u2badm', from: '가짜관리삼', by: '가짜관리삼', who_id: 'u2bhid', who: '가짜숨김삼', status: 'open', updated: '2026-11-01' },
-      { id: 'k2', title: '가짜지시나', from_id: 'u2badm', from: '가짜관리삼', by: '가짜관리삼', who_id: 'u2badm', who: '가짜관리삼', status: 'open', updated: '2026-11-01' },
+      { id: 'k2', title: '가짜지시나', from_id: 'u2badm', from: '가짜관리삼', by: '가짜관리삼', who_id: 'u2bdo', who: '가짜수행삼', status: 'open', updated: '2026-11-01' },   // A-2c: 수행 계정 칸들이 '자기에게 온 지시'로 돌게 담당 = 수행 계정(숨김 계정에게는 여전히 무관)
       { id: 'k3', title: '가짜지시다', from_id: 'u2bhid', from: '가짜숨김삼', by: '가짜숨김삼', who_id: 'u2badm', who: '가짜관리삼', status: 'review', done_at: '2026-11-20', done_by: '가짜관리삼', updated: '2026-11-20' },
       { id: 'k4', title: '가짜지시라', from_id: 'u2badm', from: '가짜관리삼', by: '가짜관리삼', who_id: 'u2bhid', who: '가짜숨김삼', status: 'done', done_at: '2026-11-20', done_by: '가짜숨김삼', approved_by: '가짜관리삼', approved_at: '2026-11-21', updated: '2026-11-21' },
-      { id: 'k5', title: '가짜지시마', from_id: 'u2badm', from: '가짜관리삼', by: '가짜관리삼', who_id: 'u2badm', who: '가짜관리삼', status: 'open', del: 1, updated: '2026-11-21' },
+      { id: 'k5', title: '가짜지시마', from_id: 'u2badm', from: '가짜관리삼', by: '가짜관리삼', who_id: 'u2bdo', who: '가짜수행삼', status: 'open', del: 1, updated: '2026-11-21' },
     ];
     const put = () => { mem.gw_data['col:tasks'] = { schema: 1, items: SEED(), updated_at: 53000 }; };
     const sv = () => mem.gw_data['col:tasks'].items;
@@ -18824,7 +18825,7 @@ function J91a(x) { return JSON.stringify(x); }
     put(); r = await save(SEED().filter((x) => x.id !== 'k2' && x.id !== 'k5'), 'd');
     T('C240 A-2b 수행 계정이 뺀 줄: 살아 있는 k2 = 지움 표시로 이월(되살아나지 않음) + task_kept · 지운 k5 = 영구 삭제(종전)', r.code === 200 && one('k2').length === 1 && one('k2')[0].del === 1 && one('k5').length === 0 && JSON.stringify(r.body.task_kept) === '["k2"]', JSON.stringify(r.body) + ' ' + sv().map((x) => x.id + ':' + (x.del || 0)).join(','));
     put(); r = await save(ed((x) => { if (x.id === 'k2') { x.title = '수행 계정이 고친 제목'; x.updated = '2026-11-27'; } }), 'd');
-    T('C240 A-2b 수행 계정의 남의 지시 제목 고침(지금 화면이 엶 — C321 결정 전) → 받음 · task_kept 없음', r.code === 200 && one('k2')[0].title === '수행 계정이 고친 제목' && !('task_kept' in r.body), JSON.stringify(r.body));
+    T('C240 A-2b 수행 계정의 자기에게 온 지시 제목 고침(화면이 엶) → 받음 · task_kept 없음(남이 낸 남의 지시는 A-2c 블록)', r.code === 200 && one('k2')[0].title === '수행 계정이 고친 제목' && !('task_kept' in r.body), JSON.stringify(r.body));
     // 관리자는 가드 밖
     put(); r = await save(SEED().filter((x) => x.id !== 'k2'), 'a');
     T('C240 A-2b 관리자 저장은 종전대로(뺀 줄 빠짐 · task_kept 없음)', r.code === 200 && one('k2').length === 0 && !('task_kept' in r.body), JSON.stringify(r.body));
@@ -19244,6 +19245,72 @@ function J91a(x) { return JSON.stringify(x); }
       T('C327 ①(서버) box_pending: 가져간(taken) 파일의 남은 표식 = 카드 없음·표식 정리 · 넣다 만 파일 = 종전대로 카드·표식 그대로', ok, JSON.stringify({ code: bp.code, ec: bp.body && bp.body.error_code, hasU: !!(mem.gw_users && mem.gw_users['member:uadmin']), ids }));
     }
   } catch (e) { T('C327 ⑤⑥ 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
+}
+
+{ // ---- C240 판 A-2c(11/29 · PM C321 '전부 추천대로') — ① 수행 직원은 자기 지시만 고침 · ② 숨김 직원 지시 읽기 줄이기(껍데기 _view) ----
+  try {
+    const M = {
+      a: { id: 'u2cadm', name: '가짜관리사', admin: true, perms: {}, tier: 'pm', dept: '관리부' },
+      h: { id: 'u2chid', name: '가짜숨김사', admin: false, perms: { tasks: 'hide' }, dept: '현장' },
+      hc: { id: 'u2chcon', name: '가짜계약사', admin: false, perms: { tasks: 'hide', con: 'do' }, dept: '운영부' },
+      d: { id: 'u2cdo', name: '가짜수행사', admin: false, perms: { tasks: 'do' }, dept: '운영부' },
+    };
+    mem.gw_users = mem.gw_users || {}; mem.gw_users['device:dev1'] = { status: 'approved' };   // 앞 블록이 회원·기기 저장소를 바꿔 둘 수 있어 다시 둠
+    Object.keys(M).forEach((k) => { mem.gw_users['member:' + M[k].id] = M[k]; });
+    const tk = {}; Object.keys(M).forEach((k) => { tk[k] = issueSession(M[k]).token; });
+    const SEED = () => [
+      { id: 'c1', title: '가짜지시ㄱ', from_id: 'u2cadm', from: '가짜관리사', by: '가짜관리사', who_id: 'u2chid', who: '가짜숨김사', status: 'open', detail: '가짜내용ㄱ', updated: '2026-11-01' },
+      { id: 'c2', title: '가짜지시ㄴ', from_id: 'u2cadm', from: '가짜관리사', by: '가짜관리사', who_id: 'u2cadm', who: '가짜관리사', scope: ['u2cadm'], status: 'open', detail: '남의내용', updated: '2026-11-01' },
+      { id: 'c3', title: '가짜지시ㄷ', from_id: 'u2chid', from: '가짜숨김사', by: '가짜숨김사', who_id: 'u2cadm', who: '가짜관리사', status: 'review', updated: '2026-11-20' },
+      { id: 'c4', title: '가짜지시ㄹ', from_id: 'u2cadm', from: '가짜관리사', by: '가짜관리사', who_id: 'u2cadm', who: '가짜관리사', scope: ['u2chid'], status: 'open', updated: '2026-11-01' },
+      { id: 'c5', title: '가짜계약단계', from_id: 'u2cadm', from: '가짜관리사', by: '가짜관리사', who_id: 'u2cadm', who: '가짜관리사', scope: ['u2cadm'], proc_id: 'k9', status: 'open', updated: '2026-11-01' },
+      { id: 'c6', title: '가짜지시ㅂ', from_id: 'u2cdo', from: '가짜수행사', by: '가짜수행사', who_id: 'u2cadm', who: '가짜관리사', scope: ['dept:관리부'], status: 'open', updated: '2026-11-01' },
+      { id: 'c8', title: '가짜전체공개', from_id: 'u2cadm', from: '가짜관리사', by: '가짜관리사', who_id: 'u2cadm', who: '가짜관리사', scope: [], status: 'open', updated: '2026-11-01' },
+    ];
+    const put = () => { mem.gw_data['col:tasks'] = { schema: 1, items: SEED(), updated_at: 54000 }; };
+    const sv = () => mem.gw_data['col:tasks'].items;
+    const one = (id) => sv().filter((x) => x.id === id);
+    const save = async (items, who) => call({ action: 'save', collection: 'tasks', base: mem.gw_data['col:tasks'].updated_at, doc: { schema: 1, items } }, tk[who], 'dev1');
+    const getT = async (who) => call({ action: 'get', collection: 'tasks' }, tk[who], 'dev1');
+    const cp = (o) => JSON.parse(JSON.stringify(o));
+    // ② 읽기
+    put(); let r = await getT('h'); let it = (r.body.doc && r.body.doc.items) || [];
+    const full = it.filter((x) => !x._view).map((x) => x.id).join(','), stubs = it.filter((x) => x._view);
+    T('C240 A-2c ② 숨김 직원 지시 읽기(앱 taskVisible과 같은 판정): 담당 c1 · 낸 지시 c3 · 공개 범위 c4 · 전체 공개 c8 · 계약 단계 c5(계약 권한 값 없음 = 보기 — 계약 탭이 읽음)는 통째 · 공개 범위 밖(c2·c6)은 껍데기 {id, del 1, _view 1} — 제목·내용·담당 0',
+      r.code === 200 && full === 'c1,c3,c4,c5,c8' && stubs.length === 2 && stubs.every((x) => Object.keys(x).sort().join() === '_view,del,id' && x.del === 1), r.code + ' ' + (r.body.error_code || '') + ' ' + full + ' ' + JSON.stringify(stubs));
+    r = await getT('hc'); it = r.body.doc.items;
+    T('C240 A-2c ② 계약 수행 + 지시 숨김 직원: 계약 단계 지시 c5는 통째(계약 탭이 읽음) · 공개 범위 밖 c2는 껍데기', r.code === 200 && it.find((x) => x.id === 'c5') && !it.find((x) => x.id === 'c5')._view && it.find((x) => x.id === 'c2')._view === 1, JSON.stringify(it.find((x) => x.id === 'c5')));
+    r = await getT('d'); const nd = r.body.doc.items.filter((x) => x._view).length; r = await getT('a'); const na = r.body.doc.items.filter((x) => x._view).length;
+    T('C240 A-2c ② 지시 수행 직원·관리자 읽기 = 통째(껍데기 0)', nd === 0 && na === 0 && r.body.doc.items.length === 7, JSON.stringify([nd, na]));
+    // ② 저장 — 받은 그대로(껍데기 포함) + 정상 완료 요청 = 받음 · 남의 지시 원본 그대로 · task_kept 없음
+    put(); r = await getT('h'); let mine = cp(r.body.doc.items); mine.forEach((x) => { if (x.id === 'c1') { x.status = 'review'; x.done_by = '가짜숨김사'; x.done_at = '2026-11-29'; x.updated = '2026-11-29'; } });
+    r = await save(mine, 'h');
+    T('C240 A-2c ② 숨김 직원이 받은 목록(껍데기 포함)으로 완료 요청 저장 → 200 · task_kept 없음 · c1 승인 대기 · 남의 지시 c2·c5·c6 글자째 원본 · 껍데기 칸 저장 0',
+      r.code === 200 && !('task_kept' in r.body) && one('c1')[0].status === 'review' && ['c2', 'c5', 'c6'].every((id) => JSON.stringify(one(id)[0]) === JSON.stringify(SEED().find((x) => x.id === id))) && !sv().some((x) => '_view' in x) && sv().length === 7,
+      JSON.stringify(r.body) + ' ' + sv().map((x) => x.id + ':' + (x.del || 0)).join(','));
+    // ② 관리자가 된 화면 — 숨김 직원으로 받은 목록(껍데기 포함) + 새 지시로 저장 → 남의 지시 원본 · task_kept(다시 읽기)
+    put(); r = await getT('h'); mine = cp(r.body.doc.items); mine.push({ id: 'c7', title: '새가짜', from_id: 'u2cadm', who_id: 'u2cadm', status: 'open' });
+    r = await save(mine, 'a');
+    T('C240 A-2c ② 관리자 저장의 껍데기 줄 → 서버 원본(남의 지시 c2·c5·c6 그대로 · 7줄) + task_kept(껍데기 id)',
+      r.code === 200 && sv().length === 8 && ['c2', 'c5', 'c6'].every((id) => JSON.stringify(one(id)[0]) === JSON.stringify(SEED().find((x) => x.id === id))) && !sv().some((x) => '_view' in x) && (r.body.task_kept || []).length === 2,
+      JSON.stringify(r.body) + ' ' + sv().length);
+    put(); r = await save(SEED().filter((x) => x.id !== 'c2'), 'a');
+    T('C240 A-2c ② 관리자 보통 저장은 종전대로(뺀 줄 빠짐 · task_kept 없음)', r.code === 200 && one('c2').length === 0 && !('task_kept' in r.body), JSON.stringify(r.body));
+    // ① 수행 직원 — 남이 낸 남의 지시 고침·지움·뺌 = 서버 원본 · 자기가 낸 지시 c6 고침 = 받음
+    put(); r = await save(SEED().map((x) => x.id === 'c2' ? Object.assign(x, { title: '수행이 고친 남의 지시', del: 1 }) : x), 'd');
+    const o1 = r.code === 200 && one('c2')[0].title === '가짜지시ㄴ' && one('c2')[0].del !== 1 && (r.body.task_kept || []).indexOf('c2') >= 0;
+    put(); r = await save(SEED().filter((x) => x.id !== 'c2'), 'd');
+    const o2 = r.code === 200 && one('c2').length === 1 && one('c2')[0].del !== 1;
+    put(); r = await save(SEED().map((x) => x.id === 'c6' ? Object.assign(x, { title: '수행이 고친 자기 지시', updated: '2026-11-29' }) : x), 'd');
+    const o3 = r.code === 200 && one('c6')[0].title === '수행이 고친 자기 지시' && !('task_kept' in r.body);
+    T('C240 A-2c ① 지시 수행 직원: 남이 낸 남의 지시 고침·지움 → 원본 + task_kept · 목록에서 빼도 이월 · 자기가 낸 지시 고침은 받음', o1 && o2 && o3, JSON.stringify([o1, o2, o3]));
+    // ① 앱 — canEditTask(관리자 전부 · 수행 직원은 담당·지시자만)와 자리 바꿈
+    const ixC2 = require('fs').readFileSync(join(ROOT, 'index.html'), 'utf8');
+    const canEditN = (ixC2.match(/canEditTask\(/g) || []).length;
+    T('C240 A-2c ① 앱: canEditTask 정의(관리자 · taskForMe · taskFromMe) · 수정 창·삭제·보류·되돌리기·선택 삭제·복구·영구 삭제가 canEditTask를 봄(' + canEditN + '곳)',
+      /function canEditTask\(t\)\{\s*if \(!canDo\("tasks"\)\) return false;\s*if \(isAdmin\(\)\) return true;\s*return !!\(t && \(taskForMe\(t\) \|\| taskFromMe\(t\)\)\);/.test(ixC2) && canEditN >= 18
+      && /function openTaskModal\(id\)\{\s*if \(!canEditTask\(findTask\(id\)\)\) return;/.test(ixC2) && /function deleteTask\(id\)\{\s*if \(!canEditTask\(findTask\(id\)\)\) return;/.test(ixC2));
+  } catch (e) { T('C240 A-2c 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
 }
 
 console.log(fail ? '\n실패 ' + fail + ' / 통과 ' + pass : '\n서버 테스트 전 항목 통과 (' + pass + ')');process.exit(fail ? 1 : 0);
