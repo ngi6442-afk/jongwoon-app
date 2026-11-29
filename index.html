@@ -4267,6 +4267,8 @@
       rsOut[col] = (rsOut[col] || 0) + 1; (rsFly[col] || (rsFly[col] = {}))[k] = 1;
       var fin = function(st, ec){ rsOut[col]--; delete rsFly[col][k]; if (st === 409 && rsFns(col)){ rsRe[col] = 1; rsSoon(function(){ delete rsRe[col]; }); } if (g === rsGen) rsSeen(col, st, uid, k, ec); };   // 409 바로 뒤 이 자료의 첫 읽기 = 그 저장 함수의 다시 읽기(같은 약속 줄기 안에서 나감)
       p.then(function(res){ fin((res && res.status) || 0, res && res.body && res.body.error_code); }, function(){ fin(0); });
+      //   C331 판 B-1(결정 1의 전제 · 오류기록_끊김확인_1127): 사람 저장이 200이 아니거나 끊기면 관리자 오류 기록에 '저장 실패 <자료> <응답 번호|끊김>' — 409 한 번은 정상 흐름(병합 길)이라 안 적음 · 겹침 멈춤(412)은 대역이 적음(saveConflictStop)
+      if (typeof sbLog === "function") p.then(function(res){ var s = (res && res.status) || 0; if (s !== 200 && s !== 409) sbLog(col, s); }, function(){ sbLog(col, 0); });
       return;
     }
     if (fn === "gw-data" && body && body.action === "get" && rsFns(body.collection)){
@@ -4452,13 +4454,13 @@
       if (res.status === 401){ onSessionInvalid(); return _ghResp(401, {}); }
       // 쓰기권한 없음: 서버가 이미 막았고 재시도해도 결과가 같아 200으로 흘린다(무한 재시도 방지). 단 v331부터 조용히 넘기지 않고 표시한다 —
       // 종전에는 화면상 저장된 것처럼 보여, 권한 없는 사람이 만진 값이 사라진 것을 아무도 몰랐다.
-      if (res.status === 403){ _col409[col] = 0; return _ghResp(200, { content: { sha: "gw" }, write_denied: 1 }); }   // v456 검토: 거절도 저장 줄기 끝 — 연속 409 셈을 비움
+      if (res.status === 403){ _col409[col] = 0; return _ghResp(200, { content: { sha: "gw" }, write_denied: 1, deny: (res.body && res.body.error_code) || "" }); }   // v456 검토: 거절도 저장 줄기 끝 — 연속 409 셈을 비움 · C331: 거절 까닭(기기 미승인 DEVICE_NOT_APPROVED · 권한 NO_WRITE 등)도 넘김
       if (res.status === 409){   // 동시 저장 충돌 — 각 컬렉션의 기존 409 재조회·병합·재시도 경로로
         // v456(C079): 이 컬렉션이 연달아 3번째 409면 멈춤 — 412(SAVE_CONFLICT_STOP)로 돌려 호출부의 일반 실패 길(재시도 없음)로 · 알림 1번
         //   v456 검토: 셈은 저장 줄기 단위 — 마지막 409에서 30초(_COL409_MS)가 지났으면 새로 센다(재시도 1번뿐인 문서함·거래처가 409 2번 뒤 포기하면 수가 남아,
         //   몇 분 뒤 정상 동시 편집의 첫 409가 병합 없이 바로 멈추던 것)
         var n409 = (Date.now() - (_col409t[col] || 0) < _COL409_MS) ? (_col409[col] || 0) : 0;
-        if (saveConflictStop(n409)){ _col409[col] = 0; return _ghResp(412, { error_code: "SAVE_CONFLICT_STOP" }); }
+        if (saveConflictStop(n409, col)){ _col409[col] = 0; return _ghResp(412, { error_code: "SAVE_CONFLICT_STOP" }); }
         _col409[col] = n409 + 1; _col409t[col] = Date.now();
         return _ghResp(409, {});
       }
@@ -4581,16 +4583,64 @@
   // C242 판 A(줄기 D 「원천」): 띠를 컬렉션별로 — 종전엔 전역 띠 하나를 체크·지시·차량·기성·인허가 다섯이 켜고 꺼서, 지시 저장 500 뒤 차량 읽기 200이 띠를 껐다(지시는 여전히 대기).
   //   11/25 검토 확정(후보 ㉯ 재현): 읽기 한 번 실패로 켠 띠는 그 컬렉션을 다시 읽는 일이 없으면 영영 안 꺼졌다 → 다시 보낼 저장이 적혀 있는 컬렉션(rsQ)만 제 이름으로 켜고, 나머지(읽기 실패·다시 안 보내는 400·412)는 종전대로 어느 요청이든 성공하면 꺼짐("boot")
   //   col = 켜고 끄는 컬렉션(없으면 "boot" — 오프라인 콜드스타트) · 띠·isOffline은 켜 둔 컬렉션이 하나라도 있을 때만 · 끄면 제 컬렉션과 "boot"만 끔(어느 요청이든 성공 = 연결은 됨) · 띠 글·모양 그대로
+  //   C331 판 B-1: 띠 글을 까닭대로(sbPaint) — 켜고 끄는 규칙은 그대로 · 자동 없는 저장 실패가 켠 "boot" 띠는 그 글(sbBand가 setOffline.naNext로 넘김)
   function setOffline(state, col){
-    if (state && typeof rsQuiet !== "undefined" && rsQuiet) return;   // 자동 줄기의 실패 — 띠는 그대로(이미 사람 저장의 실패가 켬)
+    var na = setOffline.naNext; setOffline.naNext = null;
+    if (state && typeof rsQuiet !== "undefined" && rsQuiet){ sbPaint(); Promise.resolve().then(sbPaint); return; }   // 자동 줄기의 실패 — 켜고 끄기는 그대로(이미 사람 저장의 실패가 켬) · 글만 다시(멈춤·적은 것 지움 뒤)
     var oc = setOffline.cols || (setOffline.cols = {});
     col = col || "boot";
     if (state && col !== "boot" && !(col === "checklist" && typeof ckQ !== "undefined" && ckQ) && !(typeof rsQ !== "undefined" && rsQ[col])){ delete oc[col]; col = "boot"; }   // C329 검토: 체크는 ckQ(체크 다시 보내기)가 적혀 있을 때 제 이름
     if (state) oc[col] = 1; else { delete oc[col]; delete oc.boot; }
+    if (state && col === "boot" && na) setOffline.na = na;
+    if (!oc.boot) setOffline.na = null;
     isOffline = Object.keys(oc).length > 0;
     var b = document.getElementById("offlineBanner");
     if (isOffline) b.classList.add("show"); else b.classList.remove("show");
+    sbPaint();
   }
+  // C331 판 B-1(원장 C331 · 시안 C242_판B_시안_1127 결정 1·2·5·7): 저장이 안 됐을 때의 화면 글을 상황별 한 글로 — 다시 보내기 동작(rs…·ck… 함수)은 그대로, 그 상태(rsQ·ckQ의 last·stop)를 읽기만
+  function sbName(col){ return { tasks: "지시", vehicles: "차량", receivables: "기성", licenses: "인허가", checklist: "주기업무", leaves: "휴가", onbid: "공매·부동산", quotes: "견적서", promo: "홍보 기록", workers: "일용직 명부", family: "가족친화 대장", asbestos: "현장 대장", edu: "안전 › 체크 칸 기록", clients: "거래처 대장", bids: "입찰 공고", mytasks: "내 할 일", documents: "문서함", contracts: "계약" }[col] || ""; }
+  function sbCol(what){ var C = ["tasks", "vehicles", "receivables", "licenses", "checklist", "leaves", "onbid", "quotes", "promo", "workers", "family", "asbestos", "edu", "clients", "bids", "mytasks", "documents", "contracts"]; for (var i = 0; i < C.length; i++) if (sbName(C[i]) === what) return C[i]; return ""; }
+  //   자동 다시 보내기가 적혀 있는 자료의 줄기(12자료 rsQ · 체크 ckQ) — 없으면 null(자동 없음 · 자동이 꺼짐)
+  function sbQ(col){ if (col === "checklist") return (typeof ckQ !== "undefined" && ckQ) || null; return (col && typeof rsQ !== "undefined" && rsQ[col]) || null; }
+  //   마지막 응답(0 = 끊김) — 12자료는 줄기가 적은 것(e.last) · 체크·줄기 없는 자료는 실패 길이 적은 것(sbBand)
+  function sbLast(col){ var q = sbQ(col); if (q && q.last !== undefined) return q.last; return (sbBand.st || {})[col]; }
+  function sbMsg(what, k){
+    if (k === "stop") return what + " 저장이 계속 안 됩니다 — 고친 내용은 이 화면에만 있습니다. 관리자에게 알려 주세요.";
+    if (k === "wait") return what + " 저장이 아직 안 됐습니다 — 자동으로 다시 보냅니다(새로 고치지 마세요).";
+    if (k === "next") return what + " 저장이 아직 안 됐습니다 — 다음에 저장할 때 같이 보냅니다(새로 고치지 마세요).";
+    if (k === "netA") return "인터넷 연결 끊김 — 연결되면 자동으로 다시 보냅니다";
+    if (k === "netN") return "인터넷 연결 끊김 — 연결되면 다음 저장 때 같이 보냅니다";
+    if (k === "bandA") return "저장 대기 — 자동으로 다시 보냅니다";
+    if (k === "redo") return what + " 저장이 안 됐습니다 — 새로 고친 뒤 없으면 다시 해 주세요.";
+    if (k === "reject") return what + " 저장이 거절됐습니다 — 다시 보내지 않습니다. 관리자에게 알려 주세요.";
+    if (k === "conflict") return "다른 기기 저장과 겹쳐 잠시 멈췄습니다 — 아무 칸이나 다시 고치면 다시 보냅니다.";   // saveConflictToast와 같은 글(그 함수는 이름으로 떼어 쓰는 시험 틀이 있어 글을 제 안에 둠)
+    return "오프라인 — 연결되면 자동 저장";   // 저장 실패가 아닌 띠(오프라인으로 켜기·목록 읽기 실패) — 종전 글 그대로
+    //   권한 없음·승인 안 된 기기 글은 saveDeniedToast 한 곳(대역이 403을 200 + 거절 표시로 넘겨 saveFailToast까지 403이 오지 않음)
+  }
+  //   띠 글: 자동이 멈춘 자료 > 끊김 > 서버 오류(자동) · 이름 없는 띠("boot")는 자동 없는 저장 실패가 넘긴 글, 없으면 종전 글
+  function sbBandText(){
+    var oc = setOffline.cols || {}, cs = Object.keys(oc).filter(function(c){ return c !== "boot"; }), i, q, off = typeof navigator !== "undefined" && navigator.onLine === false;
+    for (i = 0; i < cs.length; i++){ q = sbQ(cs[i]); if (q && q.stop) return sbMsg(sbName(cs[i]), "stop"); }
+    if (cs.length){ for (i = 0; i < cs.length; i++) if (sbLast(cs[i]) === 0) off = true; return sbMsg("", off ? "netA" : "bandA"); }
+    return setOffline.na || sbMsg("", "");
+  }
+  function sbPaint(){ try { var b = document.getElementById("offlineBanner"), t = sbBandText(); if (b && b.textContent !== t) b.textContent = t; } catch(e){} }
+  //   띠로 알리는 자료(지시·차량·기성·인허가·체크)의 끊김·5xx — 응답을 적고 띠를 켬(자동이 없으면 '다음 저장 때' 글로)
+  function sbBand(col, st){
+    if (!(typeof rsQuiet !== "undefined" && rsQuiet)) (sbBand.st || (sbBand.st = {}))[col] = st;
+    setOffline.naNext = sbMsg(sbName(col), st ? "next" : "netN");
+    setOffline(true, col);
+  }
+  //   지시·차량·기성·인허가 저장 실패(catch): 412 = 겹침 멈춤(충돌 글만 · 띠 없음) · 그 밖 4xx = 거절 글(다시 안 보내므로 띠 없음) · 끊김·5xx = 띠
+  function saveBandFail(col, e){
+    var m = /^HTTP (\d+)$/.exec(String((e && e.message) || "")), st = m ? Number(m[1]) : 0;
+    if (st === 412) return;
+    if (st >= 400 && st < 500){ saveFailToast(sbName(col), st); return; }
+    sbBand(col, st);
+  }
+  //   관리자 오류 기록에 저장 실패 한 줄 — 자료 이름·응답 번호만(내용·사람·id 없음) · 거르기는 reportErr 그대로(세션당 같은 글 1번·10건까지)
+  function sbLog(col, st){ try { if (typeof reportErr === "function") reportErr("저장 실패 " + (sbName(col) || String(col || "").slice(0, 20)) + " " + (st || "끊김"), "gwSave"); } catch(e){} }
   // 화면 알림(v331) — alert처럼 흐름을 막지 않되 저장 실패·되돌림은 반드시 눈에 띄게. 같은 문구가 연속으로 쌓이지 않게 타이머 하나만 쓴다.
   var gwToastTimer = null;
   // C240 A-2b: 서버가 받지 않은 줄(leave_kept·task_kept) 뒤 다시 읽기 — 1분에 한 번까지(되풀이 막음) · 묶이면 남은 시간 뒤 한 번 예약(알림대로 화면이 서버 값으로 맞춰지게 — 좁은 확인)
@@ -4613,23 +4663,41 @@
   //   종전엔 저장 → 409 → 다시 읽기·병합 → 저장을 끝없이 되풀이할 수 있었다(서버 문서 updated_at이 숫자가 아닐 때 시험 서버에서 몇 분에 요청 3,000건+ · 다시 읽기 실패 뒤 곧바로 다시 저장하는 꼴).
   //   n = 이 저장 줄기에서 이미 받은 409 수(첫 저장 0). 직접 저장 넷(일용직·현장 대장·체크 칸·가족친화)은 n을 넘기고, fetch 대역을 타는 컬렉션은 대역이 컬렉션별로 센다(_col409).
   //   알림은 다음 차례에 띄운다(같은 차례의 저장 실패 안내 토스트가 이 글을 덮지 않게). 고친 내용은 화면(메모리)에 남고, 다음에 고치면 다시 3번까지 보낸다.
-  function saveConflictToast(){ setTimeout(function(){ gwToast("저장 충돌 — 새로고침해 주세요. 같은 저장이 연달아 충돌해 더 보내지 않았습니다(고친 내용은 아직 서버에 들어가지 않았습니다).", true); }, 0); }
-  function saveConflictStop(n){ if ((n || 0) + 1 < 3) return false; saveConflictToast(); return true; }
+  //   C331 판 B-1: 글은 시안 상황 7(겹침 멈춤 — 고친 것은 대기로 남아 다음 고침이 다시 보냄) · col = 그 자료(오류 기록 한 줄 '저장 실패 <자료> 412')
+  function saveConflictToast(){ setTimeout(function(){ gwToast("다른 기기 저장과 겹쳐 잠시 멈췄습니다 — 아무 칸이나 다시 고치면 다시 보냅니다.", true); }, 0); }
+  function saveConflictStop(n, col){ if ((n || 0) + 1 < 3) return false; if (col && typeof sbLog === "function") sbLog(col, 412); saveConflictToast(); return true; }
   // P1 판24h(C206 D5): 서버가 받지 않은 저장(5xx·412·그 밖 거절·끊김)을 성공처럼 넘기지 않는다 — 저장 대기 표시는 남기고(다음 저장·다시 읽기 병합이 이 화면의 고침을 지킴) 다시 보내지는 않으며 알림 한 번(지금 토스트 그대로).
   //   st = 응답 코드(없으면 끊김) · 412 = 같은 저장이 연달아 충돌해 멈춤 — 충돌 알림(saveConflictToast)이 이미 뜨므로 건너뜀 · 401 = 세션 만료 — 로그인 창으로(공통 길과 같음 · 알림 없음)
   //   판24h 검토: 실패한 고침은 저장 대기로 남아 그 탭의 다음 저장에 함께 나간다 — 같은 내용을 다시 넣으면 두 번 들어가므로 그렇게 알린다.
   //     한 세션 안에서만 그렇다 — 세션 만료 뒤 다시 로그인하면 거래처·내 할 일·문서함은 대기 병합 없이 서버 값으로 덮여 사라진다(v493도 같음 — 2차 검토) · 그래서 '사라질 수 있습니다'
   //   redo = 대기로 남지 않는 자료(문서함 — 다시 읽으면 화면에서 빠짐)는 새로고침 뒤 없으면 다시 하라고
+  //   C331 판 B-1: 글은 상황별 한 글(sbFailMsg — 응답 번호는 화면에 안 씀 · 오류 기록에만) · 자동 줄기의 실패는 그대로 알리지 않되, 그 실패로 자동이 멈췄으면 '계속 안 됩니다' 한 번(sbStopSay)
   function saveFailToast(what, st, redo){
-    if (typeof rsQuiet !== "undefined" && rsQuiet) return;   // C242 판 A: 자동 줄기의 실패는 알리지 않음(사람 저장의 실패 알림은 그대로)
+    if (typeof rsQuiet !== "undefined" && rsQuiet){ sbStopSay(sbCol(what)); return; }   // C242 판 A: 자동 줄기의 실패는 알리지 않음(사람 저장의 실패 알림은 그대로)
     if (st === 412) return;
     if (st === 401){ onSessionInvalid(); return; }
-    gwToast(what + " 저장에 실패했습니다" + (st ? "(서버 응답 " + st + ")" : "(연결 끊김)") + (redo
-      ? " — 방금 고친 내용은 서버에 들어가지 않았습니다.\n새로고침한 뒤 그 내용이 없으면 다시 해 주세요(계속 실패하면 관리자에게 알려 주세요)."
-      : " — 방금 고친 내용은 이 화면에만 남아 있고 서버에는 아직 들어가지 않았습니다.\n같은 내용을 다시 넣지 마세요(두 번 들어갑니다) — 이 탭에서 다음에 저장할 때 함께 올라갑니다. 계속 실패하면 관리자에게 알려 주세요(다시 로그인하거나 새로고침하면 이 고친 내용은 사라질 수 있습니다)."), true);
+    gwToast(sbFailMsg(what, st, redo), true);
+  }
+  //   st = 응답 코드(없으면 끊김) · redo = 대기로 남지 않는 자료(문서함) · 자동 = 그 자료에 다시 보내기가 적혀 있음(rsQ·ckQ — 저장 응답을 지켜보는 자리가 이 글보다 먼저 적음)
+  function sbFailMsg(what, st, redo){
+    var q = sbQ(sbCol(what));
+    if (redo) return sbMsg(what, "redo");
+    if (st === 409 || st === 412) return sbMsg(what, "conflict");   // 다시 읽어 한 번 더 보낸 뒤에도 겹침(거래처 등) — 고친 것은 남아 다음 저장이 보냄
+    if (st && st < 500) return sbMsg(what, "reject");
+    if (q && q.stop) return sbMsg(what, "stop");
+    if (!st) return sbMsg(what, q ? "netA" : "netN");
+    return sbMsg(what, q ? "wait" : "next");
+  }
+  //   자동 줄기가 상한(RS_MAX)으로 멈춘 그 실패 — 그 줄기에 한 번만(줄기의 마지막 보낸 시각으로 가름)
+  function sbStopSay(col){
+    var q = sbQ(col), s = sbStopSay.at || (sbStopSay.at = {});
+    if (!q || !q.stop || s[col] === q.at) return;
+    s[col] = q.at; gwToast(sbMsg(sbName(col), "stop"), true);
   }
   //   판24h 검토: 공통 길은 403을 모두 write_denied로 넘겨(권한 없음·기기 미승인을 가르지 않음) 까닭을 단정하지 않는다
-  function saveDeniedToast(what){ gwToast(what + " 변경을 서버가 받지 않았습니다(저장 권한이나 기기 승인을 확인해 주세요).\n화면 값은 새로고침하면 서버 값으로 돌아갑니다.", true); }
+  //   C331 판 B-1: 기기 글의 '누구에게'는 C270(v546) 규칙 그대로 '기기 승인 담당(시스템 관리 계정)'(관리자는 기기를 승인하지 못함 — 시안의 '관리자에게'는 정할 것으로 보고)
+  //   C331 판 B-1(결정 7): 대역이 거절 까닭(서버 error_code)을 넘김(write_denied와 함께 deny) — DEVICE_NOT_APPROVED = 승인 안 된 기기 · 그 밖(NO_WRITE·ADMIN_ONLY 등) = 권한 없음 · back = 곧바로 서버 값으로 다시 읽는 자료(일용직 명부)
+  function saveDeniedToast(what, why, back){ gwToast(why === "DEVICE_NOT_APPROVED" ? "승인되지 않은 기기라 저장되지 않았습니다 — 기기 승인 담당(시스템 관리 계정)에게 승인을 요청하세요." : what + " 저장 권한이 없어 저장되지 않았습니다 — " + (back ? "원래 값으로 돌렸습니다." : "새로 고치면 원래 값으로 돌아갑니다."), true); }
 
   // ── 저장 ↔ 화면 갱신 분리 (v336 — PM 2026-09-10 "저장됐으면 저장됐다고만 나오게, 갱신은 실패할 수 없게")
   // 9/9 석면 사고의 진짜 원인은 렌더 코드가 아니라 데이터 모양이었다. 9/2 일괄 입력분 130건이
@@ -5356,7 +5424,8 @@
         apprFlushCreates();   // 다음 건 — 직렬
       } else if (res.status >= 500 || res.status === 401 || res.status === 429 || (res.status === 403 && !(res.body && res.body.error_code && res.body.error_code !== "DEVICE_NOT_APPROVED"))){   // 29 판⑤: 403은 기기 승인 대기(DEVICE_NOT_APPROVED·코드 없음)만 다시 시도 — 권한 없음(NO_WRITE 등)은 아래에서 버리고 알림(종전엔 영영 다시 보냄)
         // 일시 장애·세션 문제 — 버리면 영속화가 무의미해진다(리뷰 high). 큐 보존, 다음 트리거 때 재시도
-        apprToastShow("상신 대기 중 — 잠시 후 자동 재시도됩니다");
+        if (res.status === 401 && typeof onSessionInvalid === "function") onSessionInvalid();   // C331 판 B-1(시안 상황 13): 세션 만료면 로그인 창(큐는 그대로 — 다시 로그인한 뒤 보냄)
+        else apprToastShow("상신 대기 중 — 자동으로 다시 보냅니다");
       } else {
         // 400대 형식 오류만 재시도 무의미 — 버리고 알린다
         apprPendingCreates.splice(idx, 1); apprSavePending();
@@ -5367,7 +5436,7 @@
       }
     }).catch(function(){
       apprFlushBusy = false;   // 네트워크 실패 — 큐 보존(영속). 5분 폴·online 복귀·다음 지시 저장 때 자동 재시도
-      apprToastShow("상신 대기 중 — 연결되면 자동 전송됩니다");
+      apprToastShow("상신 대기 중 — 자동으로 다시 보냅니다");   // C331 판 B-1(시안 상황 13): 한 글
     });
   }
   document.getElementById("apprBadge").addEventListener("click", apprOpen);
@@ -7234,14 +7303,17 @@
         saveCache();
         if (typeof saveTimer === "undefined" || !saveTimer) pendingSave = false;   // P1 판24j 검토: 저장 타이머가 걸려 있으면 대기 표시를 남김
         if (typeof ckSeen === "function") ckSeen(200, ckU, ckG, ckK);   // C329: 들어감(쓰기 거절 write_denied도 서버가 끝낸 것) — 다시 보낼 것 없음
-        // v331: 종전엔 403(쓰기권한 없음)이 200으로 위조돼 저장된 것처럼 보였다 — 이제 표시한다
-        if (json.write_denied) gwToast("주기업무 저장 권한이 없어 서버가 이 변경을 받지 않았습니다.\n화면 값은 새로고침하면 서버 값으로 돌아갑니다.", true);
+        // v331: 종전엔 403(쓰기권한 없음)이 200으로 위조돼 저장된 것처럼 보였다 — 이제 표시한다 · C331: 까닭(권한 없음·승인 안 된 기기)대로
+        if (json.write_denied) saveDeniedToast("주기업무", json.deny);
       });
     }).catch(function(err){
       var ckM = /^HTTP (\d+)$/.exec(String((err && err.message) || "")), ckSt = ckM ? Number(ckM[1]) : 0;   // C329: 대역이 넘긴 코드(5xx·400·412 등) · 끊김 = 0
       if (typeof ckSeen === "function" && ckSeen(ckSt, ckU, ckG, ckK) === 1) return;   // C329 검토: 띠보다 먼저 — 다시 보낼 것이 적혀 있으면 띠를 체크 이름으로 켬 · 뒤 저장이 이미 들어간 앞 저장의 늦은 실패는 띠·알림 없음
-      setOffline(true, "checklist");
-      if (!auto) gwToast("주기업무 저장에 실패했습니다 — 편집은 남아 있고 연결되면 다시 저장합니다.", true);
+      // C331 판 B-1: 412 = 겹침 멈춤(충돌 글만 · 띠 없음) · 그 밖 4xx = 거절(다시 안 보냄 — 띠 없이 거절 글) · 끊김·5xx = 띠 + 글(자동이 적혀 있으면 '자동으로 다시 보냅니다', 멈췄으면 '계속 안 됩니다')
+      if (ckSt === 412) return;
+      if (ckSt >= 400 && ckSt < 500){ if (!auto) saveFailToast("주기업무", ckSt); return; }
+      sbBand("checklist", ckSt);
+      if (!auto) gwToast(sbFailMsg("주기업무", ckSt), true); else sbStopSay("checklist");
     });
   }
 
@@ -7419,10 +7491,11 @@
         if (!tasksSaveTimer) tasksPending = false;
         // C240 A-2b: 서버가 받지 않은 지시 줄(권한 밖 고침·낡은 화면의 완료 등)이 있으면 알림 + 서버 값으로 다시 읽기(1분에 한 번까지 — 되풀이 막음)
         if (json.task_kept && json.task_kept.length){ gwToast("권한 밖이거나 이미 바뀐 지시는 저장되지 않았습니다 — 서버 값으로 다시 불렀습니다.", true); gwKeptReload("_taskKept", function(){ if (tasksSaveTimer) return false; tasksPending = false; loadTasks(); }); }
+        if (json.write_denied) saveDeniedToast("지시", json.deny);   // C331 판 B-1(결정 7): 종전엔 거절 표시를 안 봐 무소식
         apprFlushCreates();   // 대표 상신은 지시 저장이 실제로 성공한 뒤에만(결재함 C안)
       });
-    }).catch(function(){
-      setOffline(true, "tasks");
+    }).catch(function(e){
+      saveBandFail("tasks", e);   // C331 판 B-1: 끊김·5xx = 띠(까닭대로 글) · 412 = 띠 없음 · 그 밖 4xx = 거절 글
     });
   }
 
@@ -7739,7 +7812,7 @@
     gwCall("gw-data",{action:"push_send", self:true, title:"알림 테스트", body:"알림함과 팝업 동작 확인용입니다."}).then(function(res){
       b.disabled=false; b.textContent="📨 알림 테스트 보내기";
       if(res.status===200 && res.body && res.body.sent>0) alert("보냈습니다. 잠시 후 팝업이 뜨고, 헤더 🔔 알림함에도 남습니다.");
-      else alert("발송 결과를 확인하지 못했습니다. 이 기기 알림이 켜져 있는지 확인하세요.");
+      else alert(res.status >= 500 ? "서버 오류로 시험 알림을 보내지 못했습니다 — 잠시 뒤 다시 해 주세요." : "발송 결과를 확인하지 못했습니다. 이 기기 알림이 켜져 있는지 확인하세요.");   // C331 판 B-1(시안 상황 12): 서버 오류는 따로(보낼 기기 0대인 200 등은 글 그대로)
     }).catch(function(){ b.disabled=false; b.textContent="📨 알림 테스트 보내기"; alert("요청 실패 — 네트워크를 확인하세요."); });
   });
   document.getElementById("memberPin").addEventListener("keydown", function(e){ if (e.key === "Enter") doMemberLogin(); });
@@ -12203,8 +12276,8 @@
       if (resp.status === 401){ clearToken(); showTokenScreen(true); return; }
       if (resp.status === 409 || resp.status === 422){ return resolveVehConflictAndRetry(); }
       if (!resp.ok) throw new Error("HTTP " + resp.status);
-      return resp.json().then(function(json){ vehSha = json.content && json.content.sha; setOffline(false, "vehicles"); saveVehiclesCache(); if (typeof vehSaveTimer === "undefined" || !vehSaveTimer) vehPending = false; });   // P1 판24j 검토: 저장 타이머가 걸려 있으면 대기 표시를 남김(판24i 지시와 같은 꼴)
-    }).catch(function(){ setOffline(true, "vehicles"); });
+      return resp.json().then(function(json){ vehSha = json.content && json.content.sha; setOffline(false, "vehicles"); saveVehiclesCache(); if (typeof vehSaveTimer === "undefined" || !vehSaveTimer) vehPending = false; if (json.write_denied) saveDeniedToast("차량", json.deny); });   // P1 판24j 검토: 저장 타이머가 걸려 있으면 대기 표시를 남김(판24i 지시와 같은 꼴) · C331: 거절 표시를 읽어 글
+    }).catch(function(e){ saveBandFail("vehicles", e); });
   }
   function resolveVehConflictAndRetry(){
     var imG0 = (typeof imSt === "function") ? imSt("vehicles").gen : 0;
@@ -12758,7 +12831,7 @@
       // 저장 직후 재조회 — 서버 스탬프(등재자 by·게이트 상태 대기/등재·비관리자 재구성분)를 화면에 반영. 응답엔 updated_at만 온다
       return resp.json().then(function(json){
         docSha = json.content && json.content.sha;
-        if (json.write_denied){ saveFailToast("문서함", 403, true); return; }   // C242 판 A(줄기 C): 쓰기 거절(대역이 200 + write_denied로 넘김)을 성공처럼 지나가 다시 읽기로 고친 것을 소리 없이 지우지 않고 이 함수의 실패 길로(위 줄과 같은 글)
+        if (json.write_denied){ saveDeniedToast("문서함", json.deny); return; }   // C242 판 A(줄기 C): 쓰기 거절(대역이 200 + write_denied로 넘김)을 성공처럼 지나가 다시 읽기로 고친 것을 소리 없이 지우지 않고 이 함수의 실패 길로(위 줄과 같은 글)
         if (json.register_warn) alert("등재 요청이 아직 결재함에 못 갔습니다 — 자동 재시도됩니다(관리자가 결재함을 열면 카드가 만들어집니다).");
         loadDocuments();
       });
@@ -14098,7 +14171,7 @@
     return gwCall("gw-data",{action:"save",collection:"workers",doc:{schema:1,items:workers},base:wkBase}).then(function(res){
       if(imV) imSvEnd(imV);
       if(res.status===409){
-        if(saveConflictStop(n)) return;   // v456(C079): 연달아 3번째 409면 멈춤·알림(대기·고친 줄 표시는 남김 — 다음에 고치면 다시 보냄)
+        if(saveConflictStop(n, "workers")) return;   // v456(C079): 연달아 3번째 409면 멈춤·알림(대기·고친 줄 표시는 남김 — 다음에 고치면 다시 보냄)
         var imG0=(typeof imSt==="function")?imSt("workers").gen:0;
         return gwCall("gw-data",{action:"get",collection:"workers"}).then(function(r2){
           var nq=-1; if(r2.status===200&&typeof imRead==="function"){ var dq=(r2.body&&r2.body.doc)||{}; nq=imRead("workers", imG0, workers, Array.isArray(dq.items)?dq.items:[], true, mergeWorkers, dq.updated_at||0); if(nq===0) return; if(nq===1) return saveConflictToast(); }   // P1 판24j: 칸 단위(병합은 옛 기준 → 기준 = 받은 명부) · 로그아웃 사이면 끝 · 옛 판이면 다시 읽기 실패와 같이
@@ -14111,10 +14184,10 @@
       //   권한(NO_WRITE — 일용직 수행이 아님 · 권한이 바뀐 직후 등)이면 서버가 이 변경을 받을 일이 없으므로 대기·표시·잡힌 저장을 내리고 서버 명부를 다시 읽는다
       //   (종전엔 403을 삼켜 대기 표시가 켜진 채 남아, 그 뒤 읽기마다 이 기기에만 있는 줄이 병합으로 살아남았다 — 표·현장 창·서류 명단 후보에 서버에 없는 사람)
       if(res.status===403){
-        if((res.body&&res.body.error_code)==="DEVICE_NOT_APPROVED") gwToast("승인되지 않은 기기입니다 — 기기 승인 담당(시스템 관리 계정)에게 승인을 요청하세요.\n일용직 명부 변경은 아직 서버에 저장되지 않았습니다.", true);
+        if((res.body&&res.body.error_code)==="DEVICE_NOT_APPROVED") saveDeniedToast("일용직 명부", "DEVICE_NOT_APPROVED");   // C331: 글만 시안 상황 5
         else {
           wkPending=false; wkDirty={}; if(wkSaveTimer){ clearTimeout(wkSaveTimer); wkSaveTimer=null; }
-          gwToast("일용직 명부 저장 권한이 없어 서버가 이 변경을 받지 않았습니다.\n명부를 서버 값으로 다시 읽습니다.", true);
+          saveDeniedToast("일용직 명부", "", true);   // C331: 글만 시안 상황 4(곧바로 다시 읽음 — '원래 값으로 돌렸습니다')
           loadWorkers();
         }
       }
@@ -16212,7 +16285,7 @@
       // 판24g(C201 J4): 409 뒤 다시 읽기가 실패(5xx·네트워크)하면 병합·기준 사본 세우기를 하지 않음 — 종전엔 빈 목록으로 기준 사본을 지워 다음 병합이 칸 단위가 아닌 통째 고르기(같은 날이면 이 화면 통째)였다. 1.4초 뒤 다시 저장(409가 이어지면 공통 길의 3번째 멈춤 알림)
       if(resp.status===409||resp.status===422){ return fetch(CONTRACT_API,{headers:ghHeaders()}).then(function(r){ if(r.status!==404&&!r.ok) return { gwReadFail: 1 }; return r.status===404?null:r.json();}, function(){ return { gwReadFail: 1 }; }).then(function(j){ if(j&&j.gwReadFail&&healS&&typeof csApprHealLater === "function"&&csApprHealLater()) return; if(j&&j.gwReadFail){ scheduleContractSave(); return; } if(j){ var up={}; try{up=JSON.parse(b64DecodeUnicode(j.content))||{};}catch(e){} if (typeof csApprHealSeen === "function"){ try { csApprHealSeen(up.items||[]); } catch(e){} } contracts=mergeContracts(contracts, up.items||[]); if (typeof conBaseSet === "function") conBaseSet(up.items||[]); contractSha=j.sha; if (typeof renderContracts === "function") renderContracts(); } if (healS && typeof csApprHealOnly === "function" && csApprHealOnly()){ csApprHealSend(doSaveContracts); return; } return doSaveContracts(); }); }
       // P1 판24-③: 서버가 결재 없는 단계 완료·결재함에 없는 승인·상신 사본 바뀜을 거절(400 CON_APPR_REQUIRED) — 조용히 넘기지 않고 알린 뒤 서버 값으로 다시 읽는다(이 저장에 같이 들어간 다른 고침도 서버에 없음)
-      if(resp.status===400){ return resp.json().then(function(json){ var ec=(json&&json.error_code)||""; if (typeof csApprHealFail === "function") csApprHealFail(400); contractSha=json&&json.content&&json.content.sha; contractsPending=false; if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); if(ec==="CON_APPR_REQUIRED"){ alert(CON_APPR_REJECT_MSG); loadContracts(); } else if(ec==="CON_APPR_REVOKED"){ alert(CON_APPR_REVOKED_MSG); loadContracts(); } else if(ec==="CON_DUP_ID"){ alert(CON_DUP_ID_MSG); loadContracts(); } }); }   // 5차 B: 승인된 변경계약 되돌리기 거절은 그 까닭의 글
+      if(resp.status===400){ return resp.json().then(function(json){ var ec=(json&&json.error_code)||""; if (typeof csApprHealFail === "function") csApprHealFail(400); contractSha=json&&json.content&&json.content.sha; contractsPending=false; if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); if(ec==="CON_APPR_REQUIRED"){ alert(CON_APPR_REJECT_MSG); loadContracts(); } else if(ec==="CON_APPR_REVOKED"){ alert(CON_APPR_REVOKED_MSG); loadContracts(); } else if(ec==="CON_DUP_ID"){ alert(CON_DUP_ID_MSG); loadContracts(); } else saveFailToast("계약", 400); }); }   // 5차 B: 승인된 변경계약 되돌리기 거절은 그 까닭의 글 · C331 판 B-1: 그 밖 400은 거절 글(종전 무소식 — 동작은 그대로: 대기 풂·다시 읽지 않음)
       // P1 판24-③ 검토(11/15 B9): 서버 오류(5xx — 결재함 못 읽음 APPROVALS_READ_FAILED 포함)도 조용히 넘기지 않는다(종전: 저장 대기 표시만 풀려 결재한 기기엔 '진행됨'으로 보이고 서버엔 없음)
       // P1 판40 검토 N2: 자동 풀기(csApprHeal)가 방금 보낸 저장의 5xx는 알림 창 없이 서버 값으로 다시 읽기만(사람이 고친 것이 실리지 않은 저장 — 다음 결재함 목록 때 다시 풂) · 그 밖의 5xx는 아래 종전 줄 그대로
       // C281: 조용히 넘기는 것은 그 저장 표식이 있고(자동 풀기가 보낸 저장 · 409로 다시 보낸 것 포함) 지금 사람 고침 저장 예약·나가 있는 다른 저장이 없을 때만(다시 읽기가 그 고침을 덮으므로 그때는 아래 종전 알림 창)
@@ -16221,8 +16294,8 @@
       // 11/16(남은 것 2 — 재현됨): 이월 응답 뒤 다시 읽을 때, 이 저장을 보낸 뒤 고친 내용(디바운스로 아직 안 나간 것)이 있으면 대기 표시를 다시 세워
       //   다시 읽기가 통째로 덮지 않고 병합(mergeContracts — 로컬 고침은 남고 승인 차수만 서버 값 csKeepApproved)하게 한다. 그 고침은 걸려 있는 디바운스 저장이 보낸다
       //   11/16 검토 B2: 저장 함수 밖(결재 동기화 등)이 예약 없이 목록을 바꿨으면 저장도 예약(이미 예약돼 있으면 대기 표시만)
-      return resp.json().then(function(json){ if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); if (resp.ok && typeof conBaseSet === "function" && conBaseGen === sentGen) conBaseSet(JSON.parse(body).items); else if (resp.ok && typeof conBaseLate === "function") conBaseLate(body); contractSha=json.content&&json.content.sha; contractsPending=false; if(json&&json.con_kept&&json.con_kept.length&&JSON.stringify({schema:1, items:contracts})!==body){ if(contractSaveTimer) contractsPending=true; else scheduleContractSave(); } if(json&&json.con_kept&&json.con_kept.length) loadContracts(); });   // 5차: 서버가 승인 차수를 지켰으면(낡은 사본) 화면을 서버 값으로
-    }, function(){ if (typeof conSaveOut !== "undefined" && conSaveOut > 0) conSaveOut--; }).catch(function(){});   // 판24g: 네트워크 실패도 나가 있는 저장 수에서 뺌
+      return resp.json().then(function(json){ if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); if (resp.ok && typeof conBaseSet === "function" && conBaseGen === sentGen) conBaseSet(JSON.parse(body).items); else if (resp.ok && typeof conBaseLate === "function") conBaseLate(body); contractSha=json.content&&json.content.sha; contractsPending=false; if(json&&json.con_kept&&json.con_kept.length&&JSON.stringify({schema:1, items:contracts})!==body){ if(contractSaveTimer) contractsPending=true; else scheduleContractSave(); } if(json&&json.con_kept&&json.con_kept.length) loadContracts(); if(json&&json.write_denied) saveDeniedToast("계약", json.deny); });   // 5차: 서버가 승인 차수를 지켰으면(낡은 사본) 화면을 서버 값으로 · C331 판 B-1(결정 7): 쓰기 거절은 까닭대로 글(종전 무소식 — 동작은 그대로)
+    }, function(){ if (typeof conSaveOut !== "undefined" && conSaveOut > 0) conSaveOut--; if (!healS) saveFailToast("계약", 0); }).catch(function(){});   // 판24g: 네트워크 실패도 나가 있는 저장 수에서 뺌 · C331 판 B-1(시안 상황 2): 끊김 = '다음 저장 때 같이 보냅니다'(대기는 종전대로 남음 · 자동 풀기가 보낸 저장은 사람이 고친 것이 아니라 글 없음)
   }
   var WASTE_BACKBONE = [
     {name:"신고접수",due:"manual"},
@@ -19767,7 +19840,7 @@
           if(j&&typeof imRead==="function"){ var uq=null; try{uq=JSON.parse(b64DecodeUnicode(j.content))||{};}catch(e){} var nx=imRead("leaves", imG0, leaves, uq?(uq.items||[]):null, true, mergeLeaves); if(nx===0) return; if(nx!==1) leaves=nx; leavesSha=j.sha; j=null; }   // j=null: 아래 종전 병합 건너뜀(다시 저장은 한 곳)
           if(j){var up={};try{up=JSON.parse(b64DecodeUnicode(j.content))||{};}catch(e){} leaves=mergeLeaves(leaves,up.items||[]); leavesSha=j.sha;} return doSaveLeaves(); }); }
       if(!resp.ok){ saveFailToast("휴가", resp.status); return; }   // P1 판24h(C206 D5): 500·412 등을 성공으로 넘기지 않음(대기 남김 — 종전엔 대기를 풀어 새로고침 뒤 사라짐)
-      return resp.json().then(function(json){ if(json&&json.write_denied){ leavesPending=false; saveDeniedToast("휴가"); return; } leavesSha=json.content&&json.content.sha; if(typeof leavesSaveTimer==="undefined"||!leavesSaveTimer) leavesPending=false;
+      return resp.json().then(function(json){ if(json&&json.write_denied){ leavesPending=false; saveDeniedToast("휴가", json.deny); return; } leavesSha=json.content&&json.content.sha; if(typeof leavesSaveTimer==="undefined"||!leavesSaveTimer) leavesPending=false;
         // C240 A-2a: 서버가 받지 않은 줄(이미 승인·반려된 휴가를 낡은 화면에서 고침·철회 등)이 있으면 휴가를 서버 값으로 다시 읽고 알림 — 화면만 철회된 것으로 보이지 않게
         if(json && json.leave_kept && json.leave_kept.length){ gwToast("이미 처리된 휴가는 바뀌지 않았습니다(승인된 휴가는 [취소 요청]으로) — 서버 값으로 다시 불렀습니다.", true); gwKeptReload("_leaveKept", function(){ if(leavesSaveTimer) return false; leavesPending=false; loadLeaves(); }); } });   // C240 A-2b: 다시 읽기는 1분에 한 번까지 — 묶이면 남은 시간 뒤 한 번(gwKeptReload)   // P1 판24j 검토: 보내는 사이 또 고쳐 저장 타이머가 걸려 있으면 대기 표시를 남김(판24i 지시와 같은 꼴 — 풀면 그사이 읽기가 목록을 통째로 바꿔 고침이 사라짐)
     }).catch(function(){ saveFailToast("휴가"); });
@@ -20217,7 +20290,7 @@
     gwCall("gw-data",{action:"save",collection:"family",doc:{schema:1,items:fam},base:famBase}).then(function(res){
       if (imV) imSvEnd(imV);
       if(res.status===409){   // 동시 저장 충돌 — 재조회·병합·재시도(휴가와 같은 규칙)
-        if(saveConflictStop(n)) return;   // v456(C079): 연달아 3번째 409면 멈춤·알림
+        if(saveConflictStop(n, "family")) return;   // v456(C079): 연달아 3번째 409면 멈춤·알림
         var imG0 = (typeof imSt === "function") ? imSt("family").gen : 0;
         return gwCall("gw-data",{action:"get",collection:"family"}).then(function(r2){
           var nq=-1; if(r2.status===200 && typeof imRead === "function"){ var dq=(r2.body&&r2.body.doc)||{}; nq=imRead("family", imG0, fam, Array.isArray(dq.items)?dq.items:[], true, mergeFam, dq.updated_at||0); if(nq===0) return; if(nq===1) return saveConflictToast(); }   // P1 판24j: 칸 단위(병합은 옛 기준 → 기준 = 받은 대장) · 로그아웃 사이면 끝 · 옛 판이면 다시 읽기 실패와 같이
@@ -20226,6 +20299,7 @@
         });
       }
       if(res.status===200){ famBase=(res.body&&res.body.updated_at)||Date.now(); if(typeof famSaveTimer==="undefined"||!famSaveTimer) famPending=false; if (imV) imSvOk(imV, famBase); }
+      else if(res.status===403) saveDeniedToast("가족친화 대장", res.body&&res.body.error_code);   // C331 판 B-1(결정 7): 403은 까닭대로(종전 '다음 저장 때 함께 올라갑니다'는 틀림 — 권한이 없어 다시 보내도 안 들어감 · 대기는 종전대로 남김)
       else saveFailToast("가족친화 대장", res.status);   // P1 판24h(C206): 실패 알림(대기는 남김 — 종전엔 알림 0)
     }).catch(function(){ if (imV) imSvEnd(imV); saveFailToast("가족친화 대장"); });
   }
@@ -20309,7 +20383,7 @@
     return gwCall("gw-data",{action:"save",collection:"asbestos",doc:{schema:1,items:asb},base:asbBase}).then(function(res){
       if (imV) imSvEnd(imV);
       if(res.status===409){
-        if(saveConflictStop(n)) return;   // v456(C079): 연달아 3번째 409면 멈춤·알림
+        if(saveConflictStop(n, "asbestos")) return;   // v456(C079): 연달아 3번째 409면 멈춤·알림
         var imG0 = (typeof imSt === "function") ? imSt("asbestos").gen : 0;
         return gwCall("gw-data",{action:"get",collection:"asbestos"}).then(function(r2){
           var nq=-1; if(r2.status===200 && typeof imRead === "function"){ var dq=(r2.body&&r2.body.doc)||{}, rq=Array.isArray(dq.items)?dq.items:[]; rq.forEach(normAsbRow); nq=imRead("asbestos", imG0, asb, rq, true, mergeAsb, dq.updated_at||0); if(nq===0) return; if(nq===1) return saveConflictToast(); }   // P1 판24j: 칸 단위(모양 교정한 받은 대장과 — 병합은 옛 기준 → 기준 = 받은 대장) · 로그아웃 사이면 끝 · 옛 판이면 다시 읽기 실패와 같이
@@ -20328,6 +20402,7 @@
       }
       if(res.status===200&&imV) imSvOk(imV, (res.body&&res.body.updated_at)||0);   // P1 판24j: 저장 200 = 보낸 대장이 서버 사본(세대가 같거나 이 판이 기준 판보다 새로울 때만)
       if(res.status===200){ asbBase=(res.body&&res.body.updated_at)||Date.now(); asbPending=false; if(!canSee("safety")) loadSiteEduGap(sent); }   // v433: 저장한 대장(보낸 서명)으로 특별교육 줄 다시 확인 — 응답 전에 또 고친 줄은 다음 저장 뒤까지 '확인 못 함'(화면 대장으로 서명하면 옛 이름이 확인된 것처럼 그려짐 — v433 검토)
+      else if(res.status===403) saveDeniedToast("현장 대장", res.body&&res.body.error_code);   // C331 판 B-1(결정 7): 403은 까닭대로(대기는 종전대로 남김)
       else if(!(res.status===400&&res.body&&res.body.error_code==="ORPHAN_WORKER")) saveFailToast("현장 대장", res.status);   // P1 판24h(C206): 500 등도 알림(대기는 남김 — 종전엔 알림 0 · 명부 밖 일용직 거절은 위 제 알림)
       if(res.status===200&&typeof asbSaveTimer!=="undefined"&&asbSaveTimer) asbPending=true;   // P1 판24j 검토: 보내는 사이 또 고쳐 저장 타이머가 걸려 있으면 대기 표시를 남김(위 200 줄 글은 v433 검사가 글자째 봄)
     }).catch(function(){ if (imV) imSvEnd(imV); saveFailToast("현장 대장"); });
@@ -22152,7 +22227,7 @@
     return gwCall("gw-data",{action:"save",collection:"edu",doc:{schema:1,items:edu},base:eduBase}).then(function(res){
       if (imV) imSvEnd(imV);
       if(res.status===409){
-        if(saveConflictStop(n)) return;   // v456(C079): 연달아 3번째 409면 멈춤·알림
+        if(saveConflictStop(n, "edu")) return;   // v456(C079): 연달아 3번째 409면 멈춤·알림
         var imG0 = (typeof imSt === "function") ? imSt("edu").gen : 0;
         return gwCall("gw-data",{action:"get",collection:"edu"}).then(function(r2){
           var nq=-1; if(r2.status===200 && typeof imRead === "function"){ var dq=(r2.body&&r2.body.doc)||{}; nq=imRead("edu", imG0, edu, Array.isArray(dq.items)?dq.items:[], true, mergeEdu, dq.updated_at||0); if(nq===0) return; if(nq===1) return saveConflictToast(); }   // P1 판24j: 칸 단위(병합은 옛 기준 → 기준 = 받은 기록) · 로그아웃 사이면 끝 · 옛 판이면 다시 읽기 실패와 같이
@@ -22166,8 +22241,8 @@
       //   v430(검토): 기기 승인 취소(403 DEVICE_NOT_APPROVED — 서버 handleSave가 권한보다 먼저 본다)는 권한 문제가 아니다 — 기기 안내를 띄우고
       //   보류는 유지한다(로컬 변경을 버리지 않음 — 기기를 다시 승인받은 뒤 다음 저장 때 함께 올라간다. 그 밖의 오류와 같은 처리)
       if(res.status===403){
-        if((res.body&&res.body.error_code)==="DEVICE_NOT_APPROVED") gwToast("승인되지 않은 기기입니다 — 기기 승인 담당(시스템 관리 계정)에게 승인을 요청하세요.\n안전 › 체크 칸 기록 변경은 아직 서버에 저장되지 않았습니다.", true);
-        else { eduPending=false; gwToast("안전 › 체크 칸 기록 저장 권한이 없어 서버가 이 변경을 받지 않았습니다.\n화면 값은 새로고침하면 서버 값으로 돌아갑니다.", true); }
+        if((res.body&&res.body.error_code)==="DEVICE_NOT_APPROVED") saveDeniedToast("안전 › 체크 칸 기록", "DEVICE_NOT_APPROVED");   // C331: 글만 시안 상황 5
+        else { eduPending=false; saveDeniedToast("안전 › 체크 칸 기록", ""); }   // C331: 글만 시안 상황 4
       }
       if(res.status!==200&&res.status!==403) saveFailToast("안전 › 체크 칸 기록", res.status);   // P1 판24h(C206): 500 등도 알림(대기는 남김 — 종전엔 알림 0)
     }).catch(function(){ if (imV) imSvEnd(imV); saveFailToast("안전 › 체크 칸 기록"); });
@@ -23308,7 +23383,7 @@
         return fetch(BIDS_API,{headers:ghHeaders()}).then(function(r){return r.status===404?null:r.json();}).then(function(j){
           if(j&&typeof imRead==="function"){ var uq=null; try{uq=JSON.parse(b64DecodeUnicode(j.content))||{};}catch(e){} var nx=imRead("bids", imG0, bids, uq?(uq.items||[]):null, true, mergeBidsLocal); if(nx===0) return; if(nx!==1){ bids=nx; if(uq.health) bidsHealth=uq.health; if(uq.awards) bidsAwards=uq.awards; } bidsSha=j.sha; j=null; }   // j=null: 아래 종전 병합 건너뜀(다시 저장은 한 곳)
           if(j){var up={};try{up=JSON.parse(b64DecodeUnicode(j.content))||{};}catch(e){} bids=mergeBidsLocal(bids,up.items||[]); if(up.health) bidsHealth=up.health; if(up.awards) bidsAwards=up.awards; bidsSha=j.sha;} return doSaveBids(); }); }
-      return resp.json().then(function(json){ if(resp.status===400&&json&&json.error_code==="GATE_CORP_REG"){ bidCorpGateRevert(json); return; } if(!resp.ok){ saveFailToast("입찰 공고", resp.status); return; } if(json&&json.write_denied){ bidsPending=false; saveDeniedToast("입찰 공고"); return; } bidsSha=json.content&&json.content.sha; if(typeof bidsSaveTimer==="undefined"||!bidsSaveTimer) bidsPending=false; });   // P1 판1: 투찰 잠금 거절은 그 줄만 되돌려 다시 저장(@corp-reg) · P1 판24h(C206): 그 밖 실패(500·412 등)는 성공으로 넘기지 않음(대기 남김 · 종전엔 대기를 풀었다)
+      return resp.json().then(function(json){ if(resp.status===400&&json&&json.error_code==="GATE_CORP_REG"){ bidCorpGateRevert(json); return; } if(!resp.ok){ saveFailToast("입찰 공고", resp.status); return; } if(json&&json.write_denied){ bidsPending=false; saveDeniedToast("입찰 공고", json.deny); return; } bidsSha=json.content&&json.content.sha; if(typeof bidsSaveTimer==="undefined"||!bidsSaveTimer) bidsPending=false; });   // P1 판1: 투찰 잠금 거절은 그 줄만 되돌려 다시 저장(@corp-reg) · P1 판24h(C206): 그 밖 실패(500·412 등)는 성공으로 넘기지 않음(대기 남김 · 종전엔 대기를 풀었다)
     }).catch(function(){ saveFailToast("입찰 공고"); });
   }
   function bidNewCount(){ return liveBids().filter(function(b){ return b.status==="new" && !bidExpired(b); }).length; }
@@ -23360,7 +23435,7 @@
           if(j&&typeof imRead==="function"){ var uq=null; try{ uq=JSON.parse(b64DecodeUnicode(j.content))||{}; }catch(e){} var nx=imRead("quotes", imG0, quotes, uq?(uq.items||[]):null, true, mergeQuotes); if(nx===0) return; if(nx!==1) quotes=nx; quoteSha=j.sha; j=null; }   // j=null: 아래 종전 병합 건너뜀(다시 저장은 한 곳)
           if(j){ var up={}; try{ up=JSON.parse(b64DecodeUnicode(j.content))||{}; }catch(e){} quotes=mergeQuotes(quotes,up.items||[]); quoteSha=j.sha; } return doSaveQuotes(); }); }
       if(!resp.ok){ saveFailToast("견적서", resp.status); return; }   // P1 판24h(C206 D5): 실패는 실패로(대기 남김)
-      return resp.json().then(function(json){ if(json&&json.write_denied){ quotePending=false; saveDeniedToast("견적서"); return; } quoteSha=json.content&&json.content.sha; if(typeof quoteSaveTimer==="undefined"||!quoteSaveTimer) quotePending=false; renderQuotes(); });
+      return resp.json().then(function(json){ if(json&&json.write_denied){ quotePending=false; saveDeniedToast("견적서", json.deny); return; } quoteSha=json.content&&json.content.sha; if(typeof quoteSaveTimer==="undefined"||!quoteSaveTimer) quotePending=false; renderQuotes(); });
     }).catch(function(){ saveFailToast("견적서"); });
   }
   // 채번: YYYYMM-NN (해당 월 발행분 중 최대 일련 +1). 수동 수정도 허용.
@@ -25595,7 +25670,7 @@
           if(j&&typeof imRead==="function"){ var uq=null; try{ uq=JSON.parse(b64DecodeUnicode(j.content))||{}; }catch(e){} var nx=imRead("promo", imG0, promoItems, uq?(uq.items||[]):null, true, mergePromo); if(nx===0) return; if(nx!==1) promoItems=nx; promoSha=j.sha; j=null; }   // j=null: 아래 종전 병합 건너뜀(다시 저장은 한 곳)
           if(j){ var up={}; try{ up=JSON.parse(b64DecodeUnicode(j.content))||{}; }catch(e){} promoItems=mergePromo(promoItems,up.items||[]); promoSha=j.sha; } return doSavePromo(); }); }
       if(!resp.ok){ saveFailToast("홍보 기록", resp.status); return; }   // P1 판24h(C206 D5): 실패는 실패로 — 대기 남김 · 서버에 없는 기록으로 초안 생성·사진 가리기·갤러리 전송을 이어 가지 않음(기다리는 일은 다음 저장 200 뒤)
-      return resp.json().then(function(json){ if(json&&json.write_denied){ promoPending=false; saveDeniedToast("홍보 기록"); return; } promoSha=json.content&&json.content.sha; if(typeof promoSaveTimer==="undefined"||!promoSaveTimer) promoPending=false; renderPromo();
+      return resp.json().then(function(json){ if(json&&json.write_denied){ promoPending=false; saveDeniedToast("홍보 기록", json.deny); return; } promoSha=json.content&&json.content.sha; if(typeof promoSaveTimer==="undefined"||!promoSaveTimer) promoPending=false; renderPromo();
         if(paAutoWait){ var w=paAutoWait; paAutoWait=""; paKick(w, true); }   // 새 기록이 서버에 실린 뒤에만 자동 생성
         if(maskAutoWait){ var mw=maskAutoWait; maskAutoWait=""; maskKick(mw, false); }   // v354: 사진 가리기 자동 감지도 저장 뒤에
         if(galWait){ var g=galWait; galWait=""; galleryRelaySend(g); }        // 혁신⑥ — posted 저장이 서버에 실린 뒤에만 갤러리 전송
@@ -28218,7 +28293,7 @@
           if(j&&typeof imRead==="function"){ var uq=null; try{uq=JSON.parse(b64DecodeUnicode(j.content))||{};}catch(e){} var nx=imRead("onbid", imG0, onbids, uq?(uq.items||[]):null, true, function(a, b){ return mergeBidsLocal(a, b, "onbid"); }); if(nx===0) return; if(nx!==1) onbids=nx; onbidSha=j.sha; j=null; }   // j=null: 아래 종전 병합 건너뜀(다시 저장은 한 곳)
           if(j){var up={};try{up=JSON.parse(b64DecodeUnicode(j.content))||{};}catch(e){} onbids=mergeBidsLocal(onbids,up.items||[]); onbidSha=j.sha;} return doSaveOnbid(); }); }
       if(!resp.ok){ saveFailToast("공매·부동산", resp.status); return; }   // P1 판24h(C206 D5): 실패는 실패로(대기 남김)
-      return resp.json().then(function(json){ if(json&&json.write_denied){ onbidPending=false; saveDeniedToast("공매·부동산"); return; } onbidSha=json.content&&json.content.sha; if(typeof onbidSaveTimer==="undefined"||!onbidSaveTimer) onbidPending=false; });
+      return resp.json().then(function(json){ if(json&&json.write_denied){ onbidPending=false; saveDeniedToast("공매·부동산", json.deny); return; } onbidSha=json.content&&json.content.sha; if(typeof onbidSaveTimer==="undefined"||!onbidSaveTimer) onbidPending=false; });
     }).catch(function(){ saveFailToast("공매·부동산"); });
   }
   function setObStatus(id, st){
@@ -28584,9 +28659,9 @@
       if (resp.status === 401) return;
       if (resp.status === 409) return cliSaveConflict(retried);   // v441 검토: 종전엔 409를 소리 없이 삼켜 이 저장과 그 뒤 이 기기 저장이 새로고침 때까지 모두 버려졌다
       // v456(원장 C080): 서버도 새로 바뀐 사업자번호 칸의 13자리(주민·법인등록번호 꼴)를 400 CLI_BIZ13으로 막는다(옛 캐시 앱·콘솔 길) — 지금 토스트로 같은 안내(저장 안 됨 · 고친 표시는 남김)
-      if (resp.status === 400) return resp.json().then(function(j){ if (j && j.error_code === "CLI_BIZ13") gwToast(CLI_BIZ13_MSG + "\n(이번 저장은 서버에 들어가지 않았습니다 — 그 거래처를 [수정]에서 고쳐 주세요.)", true); });
+      if (resp.status === 400) return resp.json().then(function(j){ if (j && j.error_code === "CLI_BIZ13") gwToast(CLI_BIZ13_MSG + "\n(이번 저장은 서버에 들어가지 않았습니다 — 그 거래처를 [수정]에서 고쳐 주세요.)", true); else saveFailToast("거래처 대장", 400); });   // C331 판 B-1: 그 밖 400은 거절 글(종전 무소식)
       if (!resp.ok){ saveFailToast("거래처 대장", resp.status); return; }   // P1 판24h(C206): 500 등은 알림(고친 표시는 남겨 다음 저장이 보냄 — 종전엔 알림 없이 판 표식만 비웠다)
-      return resp.json().then(function(json){ cliSha = json.content && json.content.sha; if (json && json.write_denied) saveDeniedToast("거래처 대장"); if (resp.ok) Object.keys(sent).forEach(function(id){ if (cliDirty[id] === sent[id]) delete cliDirty[id]; }); });
+      return resp.json().then(function(json){ cliSha = json.content && json.content.sha; if (json && json.write_denied) saveDeniedToast("거래처 대장", json.deny); if (resp.ok) Object.keys(sent).forEach(function(id){ if (cliDirty[id] === sent[id]) delete cliDirty[id]; }); });
     }).catch(function(){ saveFailToast("거래처 대장"); });
   }
   // v441 검토: 저장이 409 — 서버 대장을 다시 읽어(낙관락 base도 새로) 이 기기에서 고친 거래처(cliDirty)만 이 기기 것으로 합친 뒤 한 번 더 저장. 또 튕기거나 다시 읽기에 실패하면 알림(새로고침).
@@ -29225,7 +29300,7 @@
     fetch(MYTASKS_API, {method: "PUT", headers: Object.assign({"Content-Type":"application/json"}, ghHeaders()), body: JSON.stringify(payload)}).then(function(resp){
       if (resp.status === 401) return;
       if (!resp.ok){ saveFailToast("내 할 일", resp.status); return; }   // 판24h: 실패 알림(종전엔 삼킴)
-      return resp.json().then(function(json){ myTodoSha = json.content && json.content.sha; if (json && json.write_denied) saveFailToast("내 할 일", 403); });   // C242 판 A(줄기 C): 쓰기 거절을 성공처럼 넘기지 않고 이 함수의 실패 길로(위 줄과 같은 글)
+      return resp.json().then(function(json){ myTodoSha = json.content && json.content.sha; if (json && json.write_denied) saveDeniedToast("내 할 일", json.deny); });   // C242 판 A(줄기 C): 쓰기 거절을 성공처럼 넘기지 않고 이 함수의 실패 길로(위 줄과 같은 글)
     }).catch(function(){ saveFailToast("내 할 일"); });
   }
   // 기한(due, 선택) — 지시와 같은 D-day 배지(경과 빨강·3일 내 주황). 미완료 행에는 인라인 날짜칸으로 기한을 바로 고친다(v309, PM 9/3).
@@ -29687,8 +29762,8 @@
       if (resp.status === 401){ clearToken(); showTokenScreen(true); return; }
       if (resp.status === 409 || resp.status === 422){ return resolveRecConflictAndRetry(); }
       if (!resp.ok) throw new Error("HTTP " + resp.status);
-      return resp.json().then(function(json){ recSha = json.content && json.content.sha; setOffline(false, "receivables"); saveRecCache(); if (typeof recSaveTimer === "undefined" || !recSaveTimer) recPending = false; });
-    }).catch(function(){ setOffline(true, "receivables"); });
+      return resp.json().then(function(json){ recSha = json.content && json.content.sha; setOffline(false, "receivables"); saveRecCache(); if (typeof recSaveTimer === "undefined" || !recSaveTimer) recPending = false; if (json.write_denied) saveDeniedToast("기성", json.deny); });   // C331: 거절 표시를 읽어 글
+    }).catch(function(e){ saveBandFail("receivables", e); });
   }
 
   function resolveRecConflictAndRetry(){
@@ -30603,8 +30678,8 @@
       if (resp.status === 401){ clearToken(); showTokenScreen(true); return; }
       if (resp.status === 409 || resp.status === 422){ return resolveLicConflictAndRetry(); }
       if (!resp.ok) throw new Error("HTTP " + resp.status);
-      return resp.json().then(function(json){ licSha = json.content && json.content.sha; setOffline(false, "licenses"); saveLicCache(); if (typeof licSaveTimer === "undefined" || !licSaveTimer) licPending = false; if (json.lic_kept && json.lic_kept.length) lmKeptNotice(json.lic_kept); });
-    }).catch(function(){ setOffline(true, "licenses"); });
+      return resp.json().then(function(json){ licSha = json.content && json.content.sha; setOffline(false, "licenses"); saveLicCache(); if (typeof licSaveTimer === "undefined" || !licSaveTimer) licPending = false; if (json.lic_kept && json.lic_kept.length) lmKeptNotice(json.lic_kept); if (json.write_denied) saveDeniedToast("인허가", json.deny); });   // C331: 거절 표시를 읽어 글
+    }).catch(function(e){ saveBandFail("licenses", e); });
   }
   function resolveLicConflictAndRetry(){
     var imG0 = (typeof imSt === "function") ? imSt("licenses").gen : 0;
@@ -33915,7 +33990,7 @@ function dutyStage(nx){
           + "잠겼습니다. 잠금은 입력한 값 기준이라, 아이디가 기억나지 않으면 지금 바로 이름으로 로그인하세요(로그인 후 본인 아이디를 알려드립니다).";
         errEl.classList.add("show"); return;
       }
-      if (res.status !== 200 || !res.body || !res.body.token){ errEl.textContent = "아이디 또는 PIN이 올바르지 않습니다."; errEl.classList.add("show"); return; }
+      if (res.status !== 200 || !res.body || !res.body.token){ errEl.textContent = res.status >= 500 ? "서버 오류로 로그인하지 못했습니다 — 잠시 뒤 다시 해 주세요." : "아이디 또는 PIN이 올바르지 않습니다."; errEl.classList.add("show"); return; }   // C331 판 B-1(시안 상황 9): 서버 오류는 따로(틀린 PIN 글 그대로)
       // 이름으로 들어왔는데 아이디가 있으면 알려준다 — 아이디를 잊어 못 들어오던 상황의 해소책
       if (res.body.uid_hint){
         try{ localStorage.setItem("jw_last_uid", res.body.uid_hint); }catch(e){}
@@ -34035,6 +34110,7 @@ function dutyStage(nx){
       if (res.status !== 200){
         var code = res.body && res.body.error_code;
         errEl.textContent = code === "PIN_MISMATCH" ? ("현재 " + (m.admin ? "비밀번호" : "PIN") + "가 일치하지 않습니다.")
+          : res.status >= 500 ? "서버 오류로 바꾸지 못했습니다 — 잠시 뒤 다시 해 주세요."   // C331 판 B-1(시안 상황 10)
           : ("변경 실패 — " + (m.admin ? "비밀번호 8자 이상 확인." : "PIN 형식 확인."));
         errEl.classList.add("show"); return;
       }
@@ -36286,9 +36362,9 @@ function dutyStage(nx){
       }
       if (st){ st.textContent = "저장됨 ✓"; setTimeout(function(){ var s2 = document.getElementById("pmstat-" + id); if (s2 && s2.textContent === "저장됨 ✓") s2.textContent = ""; }, 1600); }
       render();
-    }).catch(function(){
+    }).catch(function(e){
       if (!isRetry){ if (st) st.textContent = "재시도 중…"; setTimeout(function(){ pmSave(id, true); }, 2500); return; }
-      if (st) st.textContent = "⚠ 저장 실패 — 네트워크 확인 후 아무 칸이나 다시 누르세요";
+      if (st) st.textContent = /^HTTP 5\d\d$/.test(String((e && e.message) || "")) ? "⚠ 서버 오류로 저장 안 됨 — 잠시 뒤 아무 칸이나 다시 누르세요" : "⚠ 저장 실패 — 네트워크 확인 후 아무 칸이나 다시 누르세요";   // C331 판 B-1(시안 상황 11): 서버 오류는 따로(끊김 글 그대로)
     });
   }
   function openMemberEdit(id, inline){

@@ -19313,4 +19313,30 @@ function J91a(x) { return JSON.stringify(x); }
   } catch (e) { T('C240 A-2c 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
 }
 
+// C331 판 B-1(원장 C331 · 오류기록_끊김확인_1127): 앱이 저장 실패를 err_log로 보냄 — 실제 handleErrLog·handleErrList로 한 줄 쌓임·최근 200건 자르기·관리자만 목록·로그인 없으면 401
+{
+  try {
+    const hadU = mem.gw_users['member:uadmin'], hadD = mem.gw_users['device:dev1']; mem.gw_users['member:uadmin'] = ADMIN; mem.gw_users['device:dev1'] = { status: 'approved' };
+    const had = mem.gw_data['err:log']; delete mem.gw_data['err:log'];
+    const e1 = await call({ action: 'err_log', msg: '저장 실패 차량 500', src: 'gwSave', stack: '', ua: 'e2e' }, tokA, 'dev1');
+    const rows1 = ((mem.gw_data['err:log'] || {}).items || []);
+    const l1 = await call({ action: 'err_list' }, tokA, 'dev1');
+    const one = e1.code === 200 && rows1.length === 1 && rows1[0].msg === '저장 실패 차량 500' && rows1[0].src === 'gwSave' && typeof rows1[0].ts === 'number'
+      && l1.code === 200 && ((l1.body && l1.body.items) || []).some((x) => x && x.msg === '저장 실패 차량 500');
+    //   직원도 보냄(앱의 reportErr는 회원이면 보냄) · 목록은 관리자만 · 로그인 없으면 401
+    const W331 = { id: 'uc331w', name: '가짜직원', admin: false, perms: { tasks: 'do' } }; mem.gw_users['member:uc331w'] = W331; const tokW331 = issueSession(W331).token;   // 앞 절들이 바꾼 직원 계정과 따로
+    const e2 = await call({ action: 'err_log', msg: '저장 실패 주기업무 400', src: 'gwSave' }, tokW331, 'dev1'), lW = await call({ action: 'err_list' }, tokW331, 'dev1'); delete mem.gw_users['member:uc331w']; const eN = await call({ action: 'err_log', msg: '저장 실패 차량 끊김' }, null);
+    const rows2 = ((mem.gw_data['err:log'] || {}).items || []);
+    const who = e2.code === 200 && rows2.length === 2 && rows2[1].msg === '저장 실패 주기업무 400' && lW.code === 403 && eN.code === 401;
+    //   최근 200건 자르기: 205번 더 보내면 200건 · 가장 늦은 것이 끝 · 가장 이른 두 줄(위 둘)은 빠짐
+    for (let i = 0; i < 205; i++) await call({ action: 'err_log', msg: '저장 실패 차량 ' + (500 + (i % 4)), src: 'gwSave', stack: String(i) }, tokA, 'dev1');
+    const rows3 = ((mem.gw_data['err:log'] || {}).items || []);
+    const cut = rows3.length === 200 && rows3[199].stack === '204' && rows3[0].stack === '5' && !rows3.some((x) => x.msg === '저장 실패 주기업무 400');
+    if (had) mem.gw_data['err:log'] = had; else delete mem.gw_data['err:log'];
+    if (hadU) mem.gw_users['member:uadmin'] = hadU; else delete mem.gw_users['member:uadmin']; if (hadD) mem.gw_users['device:dev1'] = hadD; else delete mem.gw_users['device:dev1'];
+    T('C331 오류 기록(실제 err_log·err_list): 저장 실패 한 줄 = 그대로 쌓임(글·src·시각) · 관리자 목록에 보임 · 직원도 보냄·목록은 403 · 로그인 없음 401 · 205건 더 = 최근 200건(가장 늦은 것 끝·이른 두 줄 빠짐)',
+      one && who && cut, JSON.stringify({ one, who, cut, n: rows3.length, e1: e1.code, l1: l1.code, e2: e2.code, lW: lW.code, eN: eN.code }));
+  } catch (e) { T('C331 오류 기록 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
+}
+
 console.log(fail ? '\n실패 ' + fail + ' / 통과 ' + pass : '\n서버 테스트 전 항목 통과 (' + pass + ')');process.exit(fail ? 1 : 0);
