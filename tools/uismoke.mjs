@@ -25770,8 +25770,8 @@ try {
     const FT = ['`VEH_COLS`', '`CON_COLS`', '`.cs-end-d`', '원장 C330', 'C330_표칸넘침_전수_1128.md'];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const closed = true;
-    const ok = /기준: v582 \(2026-11-28\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 1 && op.length === 2 && closed
-      && d.cl.indexOf('**C330(v582)**') > 0 && /SHELL_CACHE = 'jw-shell-v582'/.test(d.sw);
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 582 && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 1 && op.length === 2 && closed
+      && d.cl.indexOf('**C330(v582)**') > 0 && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 582;
     return { ok, info: { mF, cb: cb.length, gate: gate.length, op: op.length, closed } };
   };
   const rW = chkW(DW);
@@ -26021,6 +26021,31 @@ try {
   const mres322 = MU322.map((m) => { if (html.indexOf(m[1]) < 0) return m[0] + ':원문 없음'; let rr; try { rr = run322(html.split(m[1]).join(m[2])); } catch (e) { return m[0] + ':실행 오류 ' + e.message; } return ok322(rr) ? m[0] + ':못 잡음' : ''; }).filter(Boolean);
   T('C322 결함 사본 ' + MU322.length + '벌(고친 줄을 하나씩 되돌림)이 전부 ✗', mres322.length === 0, mres322.join(' · '));
 } catch (e) { console.log('  (C322 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v583(C322 적격 계산기 예규 판 · 원장 C322): 실행 검사는 위 C244 입찰·C322 블록 · 여기는 문서·판 번호 정확 검사
+try {
+  const rd583 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D583 = { ft: rd583('FEATURES.md'), tl: rd583('TESTLIST.md'), sw: rd583('sw.js'), cl: rd583('CLAUDE.md') };
+  const chk583 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v583 (11/29)', '\n### '), tlv = cut(d.tl, '\n## v583 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ["`qualYeGyu`", "`qualSmallFull`", "`qualYeSplit`", "`QUAL_LG5`", "PDF 119쪽", "원장 C244·C322"];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const ok = /기준: v583 \(2026\-11\-29\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 6 && gate.length === 2 && scr.length === 4 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**C322(v583') > 0
+      && /SHELL_CACHE = 'jw-shell-v583'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
+  };
+  const r583 = chk583(D583);
+  const mu583 = (k, f) => chk583(Object.assign({}, D583, { [k]: f(D583[k]) })).ok;
+  const M583 = [mu583('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v582 (')), mu583('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v582'")),
+    mu583('ft', (s) => s.split('`qualYeGyu`').join('qualYeGyu')),
+    mu583('cl', (s) => s.replace('**C322(v583', 'C322(')),
+    mu583('tl', (s) => s.replace('\n- [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 C322_게이트_v583_1129.txt', '\n- (AI) 게이트'))];
+  T('v583 문서·판 번호(정확 검사): FEATURES 기준 v583 (2026-11-29)·v583 절(C322) · TESTLIST v583 칸 6(화면·운영 확인 4 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v583 · 결함 사본 모두 ✗',
+    r583.ok && M583.every((v) => v === false), JSON.stringify({ r: r583.info, mut: M583 }));
+} catch (e) { console.log('  (v583 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);
