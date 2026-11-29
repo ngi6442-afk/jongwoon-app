@@ -16615,7 +16615,7 @@ try {
   const chkSaveP24 = async (H) => {
     const a = await runSaveP24(H, 400, 'CON_APPR_REQUIRED'), b = await runSaveP24(H, 400, 'OTHER'), c = await runSaveP24(H, 200, ''), d = await runSaveP24(H, 500, 'APPROVALS_READ_FAILED'), e = await runSaveP24(H, 502, '');
     return msgP24.length > 60 && a.alerts.length === 1 && /계약 저장이 거절됐습니다/.test(a.alerts[0]) && /다시 불러옵니다/.test(a.alerts[0]) && a.loads === 1 && a.pending === false
-      && b.alerts.length === 0 && b.loads === 0 && b.pending === true && b.toasts.join() === '계약 400' && c.alerts.length === 0 && c.loads === 0 && c.pending === false
+      && b.alerts.length === 0 && b.loads === 0 && b.pending === false && b.toasts.join() === '계약 400' && c.alerts.length === 0 && c.loads === 0 && c.pending === false
       && d.alerts.length === 0 && d.loads === 0 && d.pending === true && d.toasts.join() === '계약 500' && e.alerts.length === 0 && e.loads === 0 && e.pending === true && e.toasts.join() === '계약 502'   // 검토 B9 5xx → C331 판 B-3(시안 결정 3 가): 알림 창·다시 읽기 대신 B-1 글 · 대기 남김(고친 것이 화면에 남아 다음 저장 때)
       && (await (async () => { const g = await runSaveP24(H, 400, 'CON_APPR_REVOKED'), k = await runSaveP24(H, 200, 'KEPT');   // 5차: 되돌리기 거절 = 맞는 글 · 이월 응답 = 알림 없이 다시 읽기
         return g.alerts.length === 1 && /이미 승인된 변경계약은 되돌릴 수 없습니다/.test(g.alerts[0]) && g.loads === 1 && k.alerts.length === 0 && k.loads === 1 && k.pending === false; })());
@@ -16638,9 +16638,9 @@ try {
     !(await chkSaveP24(mutS('if(resp.status>=500){', 'if(false){'))),
     !(await chkSaveP24(mutS(' else if(ec==="CON_APPR_REVOKED"){ alert(CON_APPR_REVOKED_MSG); loadContracts(); }', ''))),   // 5차 B
     !(await chkSaveP24(mutS('if(json&&json.con_kept&&json.con_kept.length) loadContracts();', ''))),   // 5차 이월 응답 뒤 다시 읽기
-    //   C331 판 B-3: 5xx를 종전(알림 창 + 대기 풂 + 다시 읽기)으로 되돌림 · 그 밖 400을 종전(대기 풂)으로 되돌림
+    //   C331 판 B-3: 5xx를 종전(알림 창 + 대기 풂 + 다시 읽기)으로 되돌림 · 5xx 대기 풂
     !(await chkSaveP24(mutS('      if(resp.status>=500){ saveFailToast("계약", resp.status); return; }', '      if(resp.status>=500){ return resp.json().catch(function(){ return {}; }).then(function(json){ contractsPending=false; if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); alert("계약이 서버에 저장되지 않았습니다(서버 오류) — 서버에 저장된 값으로 다시 불러옵니다." + (json && json.error_code ? " (" + json.error_code + ")" : "")); loadContracts(); }); }'))),
-    !(await chkSaveP24(mutS('ec!=="CON_DUP_ID"&&!(healS', 'false&&!(healS'))),
+    !(await chkSaveP24(mutS('      if(resp.status>=500){ saveFailToast("계약", resp.status); return; }', '      if(resp.status>=500){ contractsPending=false; saveFailToast("계약", resp.status); return; }'))),
     parP24(appKindP24(mutS('  var CON_APPR_KINDS = [[/청구|입금/, "청구 검수"], [/계약서/, "계약 단계"]];', '  var CON_APPR_KINDS = [[/청구/, "청구 검수"], [/계약/, "계약 단계"]];'))).diff > 0];
   // ③-3 재검토: 상신 때 같은 사본이 결재함 카드(approval_create snap)와 단계(appr.snap)에 · 결재 카드에 '승인하면 반영되는 값' 줄 = 그 사본(실행 — 실제 csApprSubmit·apprFlushCreates·apprSnapLine)
   const runSubP24 = async (H) => {
@@ -16713,7 +16713,7 @@ try {
   const synMut2 = synP24(html.replace('snap: it.snap })){ c.updated = todayStr(); if (typeof conSaveOut', 'snap: it.snap })){   // 3차 재검토 c.updated = todayStr(); if (typeof conSaveOut'));   // 결함 사본: 54e5eea 꼴 그대로
   T('P1 판24 앱 스크립트 전체 문법: index.html 인라인 스크립트 ' + syn.n + '개 전부 node:vm 파싱 오류 0(실행 안 함) · 결함 사본 2개(함수 닫는 괄호 하나 지움 · 54e5eea 꼴 주석이 본문을 삼킴) = 오류로 잡힘',
     syn.n >= 1 && syn.errs.length === 0 && synMut.errs.length > 0 && synMut2.errs.length > 0, JSON.stringify({ syn, mut: synMut.errs.slice(0, 2), mut2: synMut2.errs.slice(0, 2) }));
-  T('P1 판24-③ 화면: 계약 저장 400 CON_APPR_REQUIRED = "계약 저장이 거절됐습니다 … 다시 불러옵니다" 알림 1번 + 서버 값 다시 읽기 1번(실행 — 실제 doSaveContracts) · (검토 B9 → C331 판 B-3) 서버 오류 500 APPROVALS_READ_FAILED·502 = 알림 창·다시 읽기 0 · B-1 글 1번 · 대기 남음 · 다른 400 = 알림 창·다시 읽기 0 · B-1 거절 글 · 대기 남음 · 200 = 알림 0·다시 읽기 0·대기 풂 · 결재 대상 판정 두 벌(앱 csApprKindOf = 서버 _lib/conappr apprKindOf, 표본 ' + SP24.length + ' · 다름 0 · 결재 대상 ≥ 8) · (5차) 400 CON_APPR_REVOKED = "이미 승인된 변경계약은 되돌릴 수 없습니다 …" 알림 + 다시 읽기 · 200 con_kept(서버가 승인 차수를 지킴) = 알림 없이 다시 읽기 · 결함 사본 ' + kS.length + '개(거절 알림 걷음·5xx 길 걷음·되돌리기 글 걷음·이월 뒤 다시 읽기 걷음·5xx 종전 알림 창·다시 읽기로 되돌림·그 밖 400 대기 풂으로 되돌림·앱 판정표만 바꿈) = 모두 ✗',
+  T('P1 판24-③ 화면: 계약 저장 400 CON_APPR_REQUIRED = "계약 저장이 거절됐습니다 … 다시 불러옵니다" 알림 1번 + 서버 값 다시 읽기 1번(실행 — 실제 doSaveContracts) · (검토 B9 → C331 판 B-3) 서버 오류 500 APPROVALS_READ_FAILED·502 = 알림 창·다시 읽기 0 · B-1 글 1번 · 대기 남음 · 다른 400 = 알림 창·다시 읽기 0 · B-1 거절 글 · 대기 풂(종전) · 200 = 알림 0·다시 읽기 0·대기 풂 · 결재 대상 판정 두 벌(앱 csApprKindOf = 서버 _lib/conappr apprKindOf, 표본 ' + SP24.length + ' · 다름 0 · 결재 대상 ≥ 8) · (5차) 400 CON_APPR_REVOKED = "이미 승인된 변경계약은 되돌릴 수 없습니다 …" 알림 + 다시 읽기 · 200 con_kept(서버가 승인 차수를 지킴) = 알림 없이 다시 읽기 · 결함 사본 ' + kS.length + '개(거절 알림 걷음·5xx 길 걷음·되돌리기 글 걷음·이월 뒤 다시 읽기 걷음·5xx 종전 알림 창·다시 읽기로 되돌림·5xx 대기 풂·앱 판정표만 바꿈) = 모두 ✗',
     okS && par.diff === 0 && par.hits >= 8 && kS.every((v) => v === true), JSON.stringify({ okS, par, kS }));
 } catch (e) { console.log('  (P1 판24 검사 생략 — ' + e.message + ')'); fails++; }
 
@@ -17461,7 +17461,7 @@ try {
     ['    if (typeof csValEditsApply === "function" && csValEditsApply(c)) changed = true;\n', ''],   // 결함 2 접목 뒤 다시 얹기 걷음(종전)
     [' if (typeof csValMerge === "function") csValMerge(m, x);', ''],   // 결함 1 409 병합 칸 단위 걷음(종전 — 계약 통째)
     [' if (typeof csValEditNote === "function") csValEditNote(c, p, i, k);', ''],   // 고침 기록 안 남김
-    ['        if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); if (resp.ok', '        if (resp.ok'],   // 저장 200 뒤 기록 안 지움(다른 기기 뒤 값을 계속 덮음)
+    ['      return resp.json().then(function(json){ if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); ', '      return resp.json().then(function(json){ '],   // 저장 200 뒤 기록 안 지움(다른 기기 뒤 값을 계속 덮음)
     ['if (rs.vals && Object.keys(rs.vals).length) s.vals = JSON.parse(JSON.stringify(rs.vals)); else delete s.vals; });', '});'],   // 병합이 서버 칸 값을 안 씀
     ['if (sc && typeof csSaveDoneSeq !== "undefined" && csSaveDoneSeq !== seq0){ sc = null; csApprSyncAt[id] = 0; }', ''],   // 검토 ① 낡은 사본 버리기 걷음
     ['      p.stages.forEach(function(s, i){ var rs = rp.stages[i]; if (!s || !rs || s === rs ||', '      p.stages = p.stages.map(function(s){ return Object.assign({}, s); }); p.stages.forEach(function(s, i){ var rs = rp.stages[i]; if (!s || !rs || s === rs ||'],   // 검토 ② 병합이 단계 객체를 새로 만듦
@@ -24408,7 +24408,7 @@ try {
       return Promise.resolve({ status: st, body: {} });
     };
     const api = new Function('ENV', 'B64D', 'B64E', 'setTimeout', 'clearTimeout', 'Date', 'navigator', src)(E, (s) => Buffer.from(s, 'base64').toString('utf8'), (s) => Buffer.from(s, 'utf8').toString('base64'),
-      (fn, ms) => { E.timers.push({ fn, ms: ms || 0 }); return E.timers.length; }, (id) => { if (id) E.timers[id - 1] = null; }, { now: () => E.now }, { get onLine() { return E.online; } });
+      (fn, ms) => { E.timers.push({ fn, ms: ms || 0 }); return E.timers.length; }, (id) => { if (id) E.timers[id - 1] = null; }, { now: () => E.now, parse: (s) => Date.parse(s) }, { get onLine() { return E.online; } });   // C331 판 B-3: 실제 병합(휴지통 mergeDel)이 날짜 글을 읽음
     E.ex = (s) => api.ex(s); E.fl = async () => { for (let i = 0; i < 120; i++) await new Promise((r) => setImmediate(r)); };
     //   0초 타이머(충돌 알림)·저장 예약(1.2~1.5초)만 돌림 — 자동 다시 보내기 시간 타이머(15초~)는 계기로만
     E.tick = async () => { for (let n = 0; n < 20; n++) { const i = E.timers.findIndex((t) => t && t.ms < 2000); if (i < 0) break; const t = E.timers[i]; E.timers[i] = null; t.fn(); await E.fl(); } };
@@ -24702,9 +24702,14 @@ try {
     'function renderXgWorkers(){} function canSee(){ return false; } function loadWorkers(){} function loadEdu(){}',
     fnB(h, 'sessReadReset'), fnB(h, 'sessViewerSwap'), fnB(h, 'conSwapDrop'),
     fnB(h, 'loadContracts'), fnB(h, 'scheduleContractSave'), fnB(h, 'conBaseSet'), fnB(h, 'doSaveContracts'), fnB(h, 'csApprHealSend'), fnB(h, 'csApprHealOnly'), fnB(h, 'csApprHealLater'), fnB(h, 'csApprHealFail'), fnB(h, 'csApprHealSeen'),
+    //   로그아웃·승인 대기 화면 [다른 계정으로 로그인] 길(실제 clearSessionData — 비우는 다른 자료는 그 자리에서 새로 생김)
+    'function stmtReset(){} function askClear(){}', fnB(h, 'clearSessionData'),
     'conBaseSet(contracts);'].join('\n');
+  //   실제 병합(mergeContracts·conMerge3·csValMerge 등 그 함수가 부르는 것 전부)으로 도는 틀 — 위 대역 병합을 덮어씀(나중 선언)
+  const MRG3 = ['mergeContracts', 'conMerge3', 'mergeDel', 'csKeepApproved', 'csValMerge', 'conStatusFix', 'conCfKept', 'conConflictToast', 'mgEq', 'conWalk3', 'csTitle', 'conW3Label', 'mTime', 'csValEditsApply', 'conProgOf', 'conStageIds', 'mgKey', 'mgKeysOf', 'mgWalkKey', 'conProgSet', 'conIsArr', 'mgPlain', 'mgKind', 'mgWalkRows', 'mgCopy', 'conDocsView', 'csDocsLost', 'csStageDocItems', 'csParseStageDocs', 'stageDocsOf', 'csSplitTop', 'stageDocsFor'];
+  const X3m = (h) => [X3(h), ['CON_W3_SKIP', 'CON_W3_LBL', 'CON_W3_CI'].map((v) => { const m = new RegExp('\\n  var ' + v + ' ?=[^\\n]*').exec(h); if (!m) throw new Error('변수 없음 ' + v); return m[0].slice(1); }).join('\n')].concat(MRG3.map((n) => fnB(h, n))).join('\n');
   const runB3 = async (h) => {
-    const o = {}; let E; const src3 = X3(h);
+    const o = {}; let E; const src3 = X3(h), srcM = X3m(h);
     const up = () => { E = mkB(h, src3); E.cgets = 0; E.cdocs = []; E.csrv = [{ id: 'c1', title: '가짜계약', a: '0', b: '0' }]; E.alerts = []; E.getLag = 0;
       const r0 = E.reply; E.reply = (b) => {
         if (b.collection === 'contracts' && b.action === 'get') { E.cgets++; if (E.getQ && E.getQ.length) return Promise.resolve({ status: E.getQ.shift(), body: {} }); return Promise.resolve({ status: 200, body: { doc: { schema: 1, items: JSON.parse(JSON.stringify(E.csrv)), updated_at: 5 } } }); }
@@ -24731,35 +24736,74 @@ try {
     o.sb = [sb0.join(','), sb1, E.toasts.filter((t) => t === '성공 계약').length, E.cdocs.join(' ')];
     //   로그인 창 전환(앞사람 m1 → m7 · afterLogin처럼 sessViewerSwap 뒤 loadContracts): 앞사람의 실패 대기(500·쓰기 거절 403·끊김)·예약 중 고침이 m7 저장에 안 실림 · m7 화면 = 서버 값 · 같은 사람 다시 로그인 = 그대로
     //   swapTo가 돌려줌 = 전환 바로 뒤(서버 읽기 응답 전) 화면 값 — 그 사이 저장이 나가도 앞사람 고침이 안 실리게 기준 사본 값이어야 함
-    const swapTo = async (who) => { E.me = who; E.tok = b64uB({ mid: who }) + '.sig'; const v = E.ex('sessViewerSwap(); contracts.map(function(c){ return c.a + c.b; }).join(",")'); E.ex('loadContracts()'); await E.fl(); return v; };
+    const swapTo = async (who) => { E.me = who; E.tok = b64uB({ mid: who }) + '.sig'; const v = E.ex('var g9 = conBaseGen; sessViewerSwap(); contracts.map(function(c){ return c.a + c.b; }).join(",") + (conBaseGen !== g9 ? "" : "#세대 그대로")'); /* 세대가 오름 = 앞사람이 요청한 결재 동기화 사본(csApprSync — 요청 때 세대)을 버림 */ E.ex('loadContracts()'); await E.fl(); return v; };
     for (const s of [500, 'w403', 'net', 'timer']) {
       up(); E.next.contracts = s === 'timer' ? ['ok'] : [s, 'ok']; E.ex('contracts[0].a = "1"; scheduleContractSave()'); if (s !== 'timer') { await E.fl(); await E.tick(); }
       const p0 = E.ex('contractsPending'), v0 = await swapTo('m7'); const scr = v0 + '|' +E.ex('contracts[0].a + contracts[0].b + "/" + contractsPending + "/" + !!contractSaveTimer');
       edit('b', '2'); await E.fl(); await E.tick(); o['sw_' + s] = [p0, scr, E.cdocs.join(' '), E.csrv.map((c) => c.a + c.b).join(',')];
     }
     up(); E.next.contracts = [500]; edit('a', '1'); await E.fl(); await E.tick(); await swapTo('m1'); o.swSame = [E.ex('contractsPending'), E.ex('contracts[0].a + contracts[0].b'), E.cgets];
+    //   전환: 저장 안 된 새 계약 줄 버림 · 단계 칸 고침 기록 비움 (전환 바로 뒤 · 서버 읽기 응답 전)
+    up(); E.next.contracts = [500]; E.ex('contracts.push({ id: "c9", title: "가짜새계약", a: "9", b: "9" }); csValEdits = { c1: [{ seq: 1, path: ["x"] }] };'); edit('a', '1'); await E.fl(); await E.tick(); o.swNew = [await swapTo('m7'), E.ex('Object.keys(csValEdits).length')];
+    //   로그아웃 길(실제 clearSessionData): 예약 저장·대기 지움 → 다음 사람 로그인 뒤 앞사람 예약이 안 나감
+    up(); E.next.contracts = ['ok']; E.ex('contracts[0].a = "1"; scheduleContractSave()'); E.ex('clearSessionData()'); const lo0 = E.ex('String(!!contractSaveTimer) + "/" + contractsPending'); E.me = 'm7'; E.tok = b64uB({ mid: 'm7' }) + '.sig'; E.ex('loadContracts()'); await E.fl(); await E.tick(); o.logout = [lo0, E.cdocs.join(' '), E.ex('contractsPending')];
+    //   ── 실제 병합 + 낙관락 가짜 서버(base ≠ 서버 판 = 409 · base 0인데 서버에 줄 있음 = 409 · 판 c1·c2·c3 · 칸 m·n)
+    const C3 = () => [{ id: 'c1', title: '가짜1', m: '0', n: '0', updated: '2026-11-01' }, { id: 'c2', title: '가짜2', m: '0', n: '0', updated: '2026-11-01' }, { id: 'c3', title: '가짜3', m: '0', n: '0', updated: '2026-11-01' }];
+    const upM = () => { E = mkB(h, srcM); E.cs = { at: 5, items: C3() }; E.cf = []; E.cgetF = 0; E.alerts = []; E.cl = [];
+      const r0 = E.reply; E.reply = (b) => {
+        if (b.collection !== 'contracts') return r0(b);
+        if (b.action === 'get') { if (E.cgetF > 0) { E.cgetF--; return Promise.resolve({ status: 500, body: {} }); } return Promise.resolve({ status: 200, body: { doc: { schema: 1, items: JSON.parse(JSON.stringify(E.cs.items)), updated_at: E.cs.at } } }); }
+        if (b.action !== 'save') return r0(b);
+        const f = E.cf.shift(), apply = () => { if ((b.base || 0) !== E.cs.at) { E.cl.push('409'); return { status: 409, body: {} }; } E.cs.items = JSON.parse(JSON.stringify(b.doc.items)); E.cs.at++; E.cl.push('200'); return { status: 200, body: { status: 'OK', updated_at: E.cs.at } }; };
+        if (f === 500) { E.cl.push('500'); return Promise.resolve({ status: 500, body: {} }); }
+        if (f === 'hold') return new Promise((r) => { E.hold = E.hold || []; E.hold.push((x) => { if (x) { E.cl.push(String(x)); r({ status: x, body: {} }); } else r(apply()); }); });
+        return Promise.resolve(apply()); };
+      E.ex('contracts = []; loadContracts();'); return E; };
+    const srvM = () => E.cs.items.map((c) => c.id + '=' + (c.m || '') + '/' + (c.n || '') + (c.del === 1 ? '/휴지통' : '')).sort().join(' ');
+    const edM = (id, k, v) => E.ex('(function(){ var c = contracts.filter(function(x){ return x.id === "' + id + '"; })[0]; c.' + k + ' = "' + v + '"; c.updated = "2026-11-29"; scheduleContractSave(); })()');
+    const fail3 = () => E.toasts.filter((t) => t === next_('계약')).length;
+    //   (가) m1 저장이 나가 있는 사이 전환 → m2가 서버를 읽음 → m1 저장 늦은 200(서버에 c1.m=A) → m2가 c2.n을 고쳐 저장 = 409 → 다시 읽어 병합 → 서버에 둘 다
+    for (const rf of [0, 1]) { upM(); await E.fl(); E.cf = ['hold']; edM('c1', 'm', 'A'); await E.fl(); await E.tick(); E.cgetF = rf; await swapTo('m2'); E.hold.shift()(); await E.fl(); await E.tick();
+      edM('c2', 'n', 'B'); await E.fl(); await E.tick(); o['late200' + (rf ? 'rf' : '')] = [srvM(), E.cl.join(','), fail3()]; }
+    //   (나) 같은 장면 · 늦은 응답이 500 = m2 화면에 실패 글 0
+    { upM(); await E.fl(); E.cf = ['hold']; edM('c1', 'm', 'A'); await E.fl(); await E.tick(); await swapTo('m2'); E.hold.shift()(500); await E.fl(); await E.tick(); o.late500 = [fail3(), E.ex('contractsPending'), srvM()]; }
+    //   5xx 대기 중 다른 기기가 다른 칸·다른 계약·휴지통·새 계약을 고침 → 이 화면 다음 저장(409 병합) = 서버에 모두
+    { upM(); await E.fl(); E.cf = [500]; edM('c1', 'm', 'A'); await E.fl(); await E.tick(); const pd = E.ex('contractsPending');
+      E.cs.items[0].n = 'X'; E.cs.items[1].m = 'Y'; E.cs.items[2].del = 1; E.cs.items.push({ id: 'c4', title: '가짜4', m: 'Z', n: '0', updated: '2026-11-29' }); E.cs.at++;
+      edM('c2', 'n', 'B'); await E.fl(); await E.tick(); o.other = [pd, srvM(), E.cl.join(','), E.ex('contractsPending')]; }
+    //   로그아웃(실제 clearSessionData) 뒤 앞사람 저장의 늦은 200 + 다음 사람 계약 읽기 실패 → 새 계약 한 건 저장 = 서버 계약 셋이 한 건으로 바뀌지 않음(종전부터 있던 결함 — 대역 기준 시각)
+    { upM(); await E.fl(); E.cf = ['hold']; edM('c1', 'm', 'A'); await E.fl(); await E.tick(); E.ex('clearSessionData()'); E.me = 'm2'; E.tok = b64uB({ mid: 'm2' }) + '.sig'; E.cgetF = 1; E.ex('loadContracts()'); await E.fl(); E.hold.shift()(); await E.fl(); await E.tick();
+      E.ex('contracts.push({ id: "c9", title: "가짜새계약", m: "N", n: "0", updated: "2026-11-29" }); scheduleContractSave();'); await E.fl(); await E.tick(); o.logoutRf = [srvM(), E.cl.join(',')]; }
     return JSON.stringify(o);
   };
-  const expB3 = JSON.stringify({ ok: [false, '', 0, 0, '10', 1, '"1"'], s500: [true, next_('계약'), 0, 0, '10', 0, '"0"'], s503: [true, next_('계약'), 0, 0, '10', 0, '"0"'], s400: [true, rej_('계약'), 0, 0, '10', 0, '"0"'],
-    w403: [true, deny_('계약'), 0, 0, '10', 0, '"0"'], d403: [true, DV_, 0, 0, '10', 0, '"0"'], net: [true, N_, 0, 0, '10', 0, '"0"'], s401: [true, '', 0, 0, '10', 0, '"0"'],
+  const expB3 = JSON.stringify({ ok: [false, '', 0, 0, '10', 1, '"1"'], s500: [true, next_('계약'), 0, 0, '10', 0, '"0"'], s503: [true, next_('계약'), 0, 0, '10', 0, '"0"'], s400: [false, rej_('계약'), 0, 0, '10', 1, '"0"'],
+    w403: [false, deny_('계약'), 0, 0, '10', 1, '"1"'], d403: [false, DV_, 0, 0, '10', 1, '"1"'], net: [true, N_, 0, 0, '10', 0, '"0"'], s401: [true, '', 0, 0, '10', 0, '"0"'],
     r_CON_APPR_REQUIRED: [false, 1, 1, 1], r_CON_APPR_REVOKED: [false, 1, 1, 1], r_CON_DUP_ID: [false, 1, 1, 1], s412: [false, CF_, 0, 2, '10', 1], kept: [false, 1],
     next500: ['12', false], next400: ['12', false], nextw403: ['12', false],
     cA: [true, '10'], cB: [true, '10'], cC: [true, '10'], cD: [true, '10'], cE: [false, '12 10'],
     heal500: [false, 0, 1], heal400: [false, 1, 0], healw403: [false, 1, 0],
     sb: ['저장 중…', [next_('계약'), 0], 0, '12'],
-    sw_500: [true, '00|00/false/false', '02', '02'], sw_w403: [true, '00|00/false/false', '02', '02'], sw_net: [true, '00|00/false/false', '02', '02'], sw_timer: [true, '00|00/false/false', '02', '02'], swSame: [true, '10', 1] });
+    //   그 밖 400·쓰기 거절 403 = v589 그대로(대기 풂 · 403은 기준 사본을 보낸 값으로 — 그래서 403 뒤 전환 바로 뒤 화면에 앞사람 거절 고침 '10' · 서버 읽기 뒤 서버 값)
+    sw_500: [true, '00|00/false/false', '02', '02'], sw_w403: [false, '10|00/false/false', '02', '02'], sw_net: [true, '00|00/false/false', '02', '02'], sw_timer: [true, '00|00/false/false', '02', '02'], swSame: [true, '10', 1],
+    swNew: ['00', 0], logout: ['false/false', '', false],
+    //   실제 병합 + 낙관락 가짜 서버: 늦은 200(읽기 성공·실패) = 서버에 c1=A와 c2=B 둘 다(409 → 병합) · 늦은 500 = 실패 글 0 · 5xx 대기 중 다른 기기 고침 = 다 남음 · 로그아웃 뒤 늦은 200 + 읽기 실패 + 새 계약 = 서버 셋 그대로 + 새 계약
+    late200: ['c1=A/0 c2=0/B c3=0/0', '200,409,200', 0], late200rf: ['c1=A/0 c2=0/B c3=0/0', '200,409,200', 0], late500: [0, false, 'c1=0/0 c2=0/0 c3=0/0'],
+    other: [true, 'c1=A/X c2=Y/B c3=0/0/휴지통 c4=Z/0', '500,409,200', false], logoutRf: ['c1=A/0 c2=0/0 c3=0/0 c9=N/0', '200,409,200'] });
   const gotB3 = await runB3(html);
-  //   결함 사본(동작으로 떨어져야 함): 5xx 종전(알림 창·대기 풂·다시 읽기)으로 · 5xx 대기 풂 · 그 밖 400 대기 풂 · 결재 거절까지 대기 남김 · rsPendX에서 계약 뺌 · 쓰기 거절 종전(대기 풂·기준 사본 세움) · 자동 풀기만의 저장도 새 길 · 5xx 뒤 고침 기록 지움
+  //   결함 사본(동작으로 떨어져야 함): 5xx 종전(알림 창·대기 풂·다시 읽기)으로 · 5xx 대기 풂 · 5xx 뒤 고침 기록 지움 · rsPendX에서 계약 뺌 · 자동 풀기만의 5xx도 새 길 · 늦은 응답 세대 확인 걷음(대역·계약) · 전환·로그아웃 비우기 걷음·줄이기
   const MUTB3 = [
     ['5xx 알림 창·다시 읽기로 되돌림', '      if(resp.status>=500){ saveFailToast("계약", resp.status); return; }', '      if(resp.status>=500){ return resp.json().catch(function(){ return {}; }).then(function(json){ contractsPending=false; if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); alert("계약이 서버에 저장되지 않았습니다(서버 오류) — 서버에 저장된 값으로 다시 불러옵니다." + (json && json.error_code ? " (" + json.error_code + ")" : "")); loadContracts(); }); }'],
     ['5xx 대기 풂', '      if(resp.status>=500){ saveFailToast("계약", resp.status); return; }', '      if(resp.status>=500){ contractsPending=false; saveFailToast("계약", resp.status); return; }'],
     ['5xx 고침 기록 지움', '      if(resp.status>=500){ saveFailToast("계약", resp.status); return; }', '      if(resp.status>=500){ if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); saveFailToast("계약", resp.status); return; }'],
-    ['그 밖 400 대기 풂', 'ec!=="CON_DUP_ID"&&!(healS', 'false&&!(healS'],
-    ['결재 거절까지 대기 남김', 'if(ec!=="CON_APPR_REQUIRED"&&ec!=="CON_APPR_REVOKED"&&ec!=="CON_DUP_ID"&&', 'if('],
     ['rsPendX에서 계약 뺌', ', contracts: [function(){ return contractsPending; }, function(){ contractsPending = true; }] }[col];', ' }[col];'],
-    ['쓰기 거절 종전(대기 풂)', 'if (json && json.write_denied && !(healS && typeof csApprHealOnly === "function" && csApprHealOnly())){ saveDeniedToast("계약", json.deny); return; }', ''],
-    ['자동 풀기 400도 새 길', 'ec!=="CON_DUP_ID"&&!(healS && typeof csApprHealOnly === "function" && csApprHealOnly())', 'ec!=="CON_DUP_ID"'],
-    ['자동 풀기 쓰기 거절도 새 길', 'json.write_denied && !(healS && typeof csApprHealOnly === "function" && csApprHealOnly())', 'json.write_denied'],
+    ['자동 풀기만의 5xx도 새 길', 'if(resp.status>=500 && typeof csApprHealFail === "function" && csApprHealFail(resp.status, healS && typeof csApprHealOnly === "function" && csApprHealOnly())){', 'if(false){'],
+    //   사람·세션이 바뀌기 전에 보낸 저장의 늦은 응답(11/29 저녁 확인 ②·③)
+    ['대역 세대 확인 걷음', '      if (gStale){ if (gOld === undefined) delete _colBase[col]; else _colBase[col] = gOld; }\n', ''],
+    ['계약 응답 세대 확인 걷음', '      if(resp.status===401) return;\n      if (gone()) return;', '      if(resp.status===401) return;'],
+    ['전환 때 새 줄 안 버림', '.filter(function(c){ return c && c.id && b[c.id]; }).map(function(c){ return JSON.parse(JSON.stringify(b[c.id])); });', '.filter(function(c){ return c && c.id; }).map(function(c){ return b[c.id] ? JSON.parse(JSON.stringify(b[c.id])) : c; });'],
+    ['전환 때 고침 기록 안 지움', '    if (typeof csValEdits !== "undefined") csValEdits = {};\n    var b = (typeof conBase', '    var b = (typeof conBase'],
+    ['로그아웃 길 비우기 걷음', '    if (typeof conSwapDrop === "function") conSwapDrop();   // C331 판 B-3: 계약 대기·예약 저장·고침 기록도', '    //   C331 판 B-3: 계약 대기·예약 저장·고침 기록도'],
+    ['전환 때 세대 안 올림', '.map(function(c){ return JSON.parse(JSON.stringify(b[c.id])); });\n    conBaseSet(contracts);', '.map(function(c){ return JSON.parse(JSON.stringify(b[c.id])); });\n    conBase = {}; contracts.forEach(function(x){ conBase[x.id] = JSON.parse(JSON.stringify(x)); });'],
     //   로그인 창 전환
     ['전환 비우기 걷음', '    if (typeof conSwapDrop === "function") conSwapDrop();   // C331 판 B-3: 앞사람의', '    //   C331 판 B-3: 앞사람의'],
     ['같은 사람에게도 비움', '    var who = myId();\n    if (sessViewerId === who) return false;', '    var who = myId(); if (typeof conSwapDrop === "function") conSwapDrop();\n    if (sessViewerId === who) return false;'],
@@ -24776,7 +24820,7 @@ try {
   if (process.env.C331_B3_TABLE) console.log('  [C331 B-3 결함 사본] ' + mB3t.join(' · '));
   //   글자: 종전 알림 창 글 CON_SAVE_FAIL_MSG는 선언째 없음 · 다시 보내기 등록부(rsFns)에 계약 없음
   const st3 = html.indexOf('CON_SAVE_FAIL_MSG') < 0 && !/\n      contracts: \[function\(\)\{ doSave/.test(html);
-  T('C331 판 B-3 계약 저장 실패 = 대기 남김(실행 — 실제 doSaveContracts·loadContracts·scheduleContractSave·conBaseSet·csApprHeal* · 실제 대역·gwCall·gwCallWatch·rs 등록부·saveFailToast·sbAfter): 500·503 = "' + next_('계약') + '"·대기 남음·다시 읽기 0·고친 값 화면에 남음·알림 창 0·고침 기록 남음 · 그 밖 400 = 거절 글·대기 남음 · 쓰기 거절·기기 403 = 까닭 글·대기 남음·기준 사본 안 바뀜 · 끊김·401 = 종전(대기 남음) · 결재 거절 셋 = 알림 창 1·다시 읽기 1·대기 풂(종전) · 409 셋 = 겹침 글(종전) · con_kept = 다시 읽기(종전) · 실패 뒤 다른 칸 고침 저장 200 = 서버에 둘 다 · C298 계약 A·B·C·D = 늦은 200이 대기를 안 풂(E = 풂) · 자동 풀기만의 저장 = 종전 길 · sbAfter = 500에 성공 글 0·"저장 중…" 내림·대기 남은 뒤 다음 200에도 0 · 로그인 창 전환(실제 sessViewerSwap·conSwapDrop) = 앞사람 500·쓰기 거절·끊김·예약 중 고침이 뒷사람 저장에 안 실림·전환 바로 뒤 화면 = 기준 사본·읽은 뒤 서버 값 · 같은 사람 다시 로그인 = 대기·고친 값 그대로 · 결함 사본 ' + MUTB3.length,
+  T('C331 판 B-3 계약 저장 실패 = 대기 남김(실행 — 실제 doSaveContracts·loadContracts·scheduleContractSave·conBaseSet·csApprHeal* · 실제 대역·gwCall·gwCallWatch·rs 등록부·saveFailToast·sbAfter): 500·503 = "' + next_('계약') + '"·대기 남음·다시 읽기 0·고친 값 화면에 남음·알림 창 0·고침 기록 남음 · 그 밖 400·쓰기 거절·기기 403 = v589 그대로(글·대기 풂·403 기준 사본) · 끊김·401 = 종전(대기 남음) · 사람·세션이 바뀌기 전에 보낸 저장의 늦은 200·500(실제 병합·낙관락 가짜 서버) = 대역 기준 시각·계약 기준 사본·대기·글을 안 건드림 → 다음 사람 저장 409 병합으로 서버에 앞 저장 남음 · 로그아웃 뒤 늦은 200 + 읽기 실패 + 새 계약 = 서버 셋 그대로 · 5xx 대기 중 다른 기기 고침(칸·계약·휴지통·새 계약) = 다 남음 · 결재 거절 셋 = 알림 창 1·다시 읽기 1·대기 풂(종전) · 409 셋 = 겹침 글(종전) · con_kept = 다시 읽기(종전) · 실패 뒤 다른 칸 고침 저장 200 = 서버에 둘 다 · C298 계약 A·B·C·D = 늦은 200이 대기를 안 풂(E = 풂) · 자동 풀기만의 저장 = 종전 길 · sbAfter = 500에 성공 글 0·"저장 중…" 내림·대기 남은 뒤 다음 200에도 0 · 로그인 창 전환(실제 sessViewerSwap·conSwapDrop) = 앞사람 500·쓰기 거절·끊김·예약 중 고침이 뒷사람 저장에 안 실림·전환 바로 뒤 화면 = 기준 사본·읽은 뒤 서버 값 · 같은 사람 다시 로그인 = 대기·고친 값 그대로 · 결함 사본 ' + MUTB3.length,
     gotB3 === expB3 && mB3.every((x) => x === 1) && st3, JSON.stringify({ same: gotB3 === expB3, got: gotB3, mut: mB3.filter((x) => x !== 1), st3 }));
 } catch (e) { console.log('  (C331 검사 생략 — ' + e.message + ')'); fails++; }
 

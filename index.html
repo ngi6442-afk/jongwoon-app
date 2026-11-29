@@ -4536,6 +4536,7 @@
     // P1 판24j(C209): 판24i 저장 쪽 세 줄(나가 있는 저장·보낼 때 세대·200이면 기준 — 쓰기 거절이면 안 세움)을 자료마다 베끼지 않고 여기서 — doc은 이 저장만 쓰는 풀어 쓴 사본이라 깊은 복사 없이
     var imV = (typeof imItemsOf === "function" && imColOn(col)) ? imSvGo(col, imItemsOf(col, doc), true) : null;
     if (imV && col === "checklist") imV.rec = (doc && doc.records && typeof doc.records === "object") ? doc.records : {};   // 검토 반영(X2): 보낸 체크 기록 — 200이면 받은 체크 기록으로
+    var gSend = (typeof rsGen !== "undefined") ? rsGen : 0;   // C331 판 B-3: 보낼 때 세션 세대(로그인 창 전환·로그아웃·세션 만료에 오름)
     var bidsP = (col === "bids" && typeof bidsPatchOf === "function") ? bidsPatchOf(doc, saveBase) : null;   // C308 ②: 입찰은 바뀐 줄만(save + patch) — 못 고르면 종전 통째 save · 아래 응답 처리는 같은 길
     return gwCall("gw-data", bidsP || { action: "save", collection: col, doc: doc, base: saveBase }).then(function(res){
       if (imV) imSvEnd(imV);
@@ -4558,11 +4559,15 @@
       // C308 ② 검토 반영: 바뀐 줄 저장(bidsP)의 200은 '내 줄이 들어갔다'일 뿐 서버 문서 전체가 이 화면 목록과 같다는 뜻이 아니다(그사이 수집·남의 다른 줄) —
       //   기준 시각(_colBase)을 앞당기지 않는다. 앞당기면 그 뒤 통째 save(바뀐 줄 0·절반 초과 등으로 빠질 때)가 낙관락을 통과해 남의 줄을 덮는다.
       //   그대로 두면 다음 통째 save는 409 → doSaveBids 다시 읽기·병합 길 · 다음 바뀐 줄 저장은 줄 지문으로 따로 본다. 받은 사본은 보낸 목록을 그 옛 시각으로(그사이 더 새 읽기가 있었으면 imSvOk가 안 세움)
+      //   C331 판 B-3(원천): 사람·세션이 바뀌기 전에 보낸 저장의 늦은 200은 바뀐 뒤 세션의 기준 시각을 올리지 않음(아래에서 받을 때 값으로 되돌림) — 올리면 화면은 서버 값으로 되돌렸는데 기준만 앞사람 저장 뒤라 다음 저장이 409 없이 그 저장을 덮음
+      //     그 뒤 세션은 afterLogin의 다시 읽기가 기준을 세움(못 읽었으면 기준 없음 → base 0 가드 J3) · 내 할 일(mytasks)은 409 병합 길이 없어 종전대로 올림
+      var gStale = gSend !== ((typeof rsGen !== "undefined") ? rsGen : 0) && col !== "mytasks", gOld = _colBase[col];
       if (bidsP){ if (imV) imSvOk(imV, saveBase); }
       else {
       _colBase[col] = (res.body && res.body.updated_at) || Date.now();
       if (imV) imSvOk(imV, _colBase[col]);   // P1 판24j: 저장 200 = 보낸 목록이 서버 사본(세대가 같거나 이 판이 기준 판보다 새로울 때만)
       }
+      if (gStale){ if (gOld === undefined) delete _colBase[col]; else _colBase[col] = gOld; }
       // register_warn(문서함 v314): 저장은 됐는데 등재 결재 카드 자동 상신이 실패한 건수 — saveDocuments가 직원에게 알린다(관리자 결재함 폴이 자동 복구)
       return _ghResp(200, { content: { sha: "gw" }, register_warn: (res.body && res.body.register_warn) || 0, lic_kept: (res.body && Array.isArray(res.body.lic_kept)) ? res.body.lic_kept : null, con_kept: (res.body && Array.isArray(res.body.con_kept)) ? res.body.con_kept : null, leave_kept: (res.body && Array.isArray(res.body.leave_kept)) ? res.body.leave_kept : null, task_kept: (res.body && Array.isArray(res.body.task_kept)) ? res.body.task_kept : null });   // C240 A-2a leave_kept: 서버가 받지 않은 휴가 줄 — doSaveLeaves가 다시 읽음   // P1 판24 5차 con_kept: 계약 저장에서 서버가 승인 차수를 지킨 단계   // P1 판28 검토 2: 인허가 저장에서 서버가 담당 단추 기준일을 지킨 행
     }, function(e){ if (imV) imSvEnd(imV); throw e; });
@@ -16420,13 +16425,16 @@
     if(contractSha) payload.sha=contractSha;
     // 판24g(C201 J5): 나가 있는 저장 수 — 결재 동기화 사본이 오는 순간 저장이 나가 있으면 접목하지 않음(csApprSync·csApprOnDecided)
     if (typeof conSaveOut !== "undefined") conSaveOut++;
+    //   C331 판 B-3(원천): 보낼 때 세션 세대 — 로그인 창 전환·로그아웃·세션 만료(saveRetryReset) 뒤에 온 응답은 그 뒤 세션의 기준 사본·대기·글·다시 읽기·다시 보내기를 건드리지 않음
+    var sG = (typeof rsGen !== "undefined") ? rsGen : 0, gone = function(){ return sG !== ((typeof rsGen !== "undefined") ? rsGen : 0); };
     fetch(CONTRACT_API, {method:"PUT", headers:Object.assign({"Content-Type":"application/json"}, ghHeaders()), body:JSON.stringify(payload)}).then(function(resp){
       if (typeof conSaveOut !== "undefined" && conSaveOut > 0) conSaveOut--;
       if(resp.status===401) return;
+      if (gone()) return;
       // 판24g(C201 J4): 409 뒤 다시 읽기가 실패(5xx·네트워크)하면 병합·기준 사본 세우기를 하지 않음 — 종전엔 빈 목록으로 기준 사본을 지워 다음 병합이 칸 단위가 아닌 통째 고르기(같은 날이면 이 화면 통째)였다. 1.4초 뒤 다시 저장(409가 이어지면 공통 길의 3번째 멈춤 알림)
-      if(resp.status===409||resp.status===422){ return fetch(CONTRACT_API,{headers:ghHeaders()}).then(function(r){ if(r.status!==404&&!r.ok) return { gwReadFail: 1 }; return r.status===404?null:r.json();}, function(){ return { gwReadFail: 1 }; }).then(function(j){ if(j&&j.gwReadFail&&healS&&typeof csApprHealLater === "function"&&csApprHealLater()) return; if(j&&j.gwReadFail){ scheduleContractSave(); return; } if(j){ var up={}; try{up=JSON.parse(b64DecodeUnicode(j.content))||{};}catch(e){} if (typeof csApprHealSeen === "function"){ try { csApprHealSeen(up.items||[]); } catch(e){} } contracts=mergeContracts(contracts, up.items||[]); if (typeof conBaseSet === "function") conBaseSet(up.items||[]); contractSha=j.sha; if (typeof renderContracts === "function") renderContracts(); } if (healS && typeof csApprHealOnly === "function" && csApprHealOnly()){ csApprHealSend(doSaveContracts); return; } return doSaveContracts(); }); }
+      if(resp.status===409||resp.status===422){ return fetch(CONTRACT_API,{headers:ghHeaders()}).then(function(r){ if(r.status!==404&&!r.ok) return { gwReadFail: 1 }; return r.status===404?null:r.json();}, function(){ return { gwReadFail: 1 }; }).then(function(j){ if (gone()) return; if(j&&j.gwReadFail&&healS&&typeof csApprHealLater === "function"&&csApprHealLater()) return; if(j&&j.gwReadFail){ scheduleContractSave(); return; } if(j){ var up={}; try{up=JSON.parse(b64DecodeUnicode(j.content))||{};}catch(e){} if (typeof csApprHealSeen === "function"){ try { csApprHealSeen(up.items||[]); } catch(e){} } contracts=mergeContracts(contracts, up.items||[]); if (typeof conBaseSet === "function") conBaseSet(up.items||[]); contractSha=j.sha; if (typeof renderContracts === "function") renderContracts(); } if (healS && typeof csApprHealOnly === "function" && csApprHealOnly()){ csApprHealSend(doSaveContracts); return; } return doSaveContracts(); }); }
       // P1 판24-③: 서버가 결재 없는 단계 완료·결재함에 없는 승인·상신 사본 바뀜을 거절(400 CON_APPR_REQUIRED) — 조용히 넘기지 않고 알린 뒤 서버 값으로 다시 읽는다(이 저장에 같이 들어간 다른 고침도 서버에 없음)
-      if(resp.status===400){ return resp.json().then(function(json){ var ec=(json&&json.error_code)||""; if (typeof csApprHealFail === "function") csApprHealFail(400); contractSha=json&&json.content&&json.content.sha; if(ec!=="CON_APPR_REQUIRED"&&ec!=="CON_APPR_REVOKED"&&ec!=="CON_DUP_ID"&&!(healS && typeof csApprHealOnly === "function" && csApprHealOnly())){ saveFailToast("계약", 400); return; } contractsPending=false; if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); if(ec==="CON_APPR_REQUIRED"){ alert(CON_APPR_REJECT_MSG); loadContracts(); } else if(ec==="CON_APPR_REVOKED"){ alert(CON_APPR_REVOKED_MSG); loadContracts(); } else if(ec==="CON_DUP_ID"){ alert(CON_DUP_ID_MSG); loadContracts(); } else saveFailToast("계약", 400); }); }   // C331 판 B-3(시안 결정 3 가): 그 밖 400 = 대기 남김(고친 것이 화면에 남아 다음 계약 저장 때 같이 나감 · 고침 기록도 남김) · 결재 거절 셋·자동 풀기만의 저장(표식이 있고 사람 고침 예약·나가 있는 다른 저장이 없음 — 5xx 조용한 다시 읽기와 같은 가름)은 종전 그대로   // 5차 B: 승인된 변경계약 되돌리기 거절은 그 까닭의 글 · C331 판 B-1: 그 밖 400은 거절 글(종전 무소식 — 동작은 그대로: 대기 풂·다시 읽지 않음)
+      if(resp.status===400){ return resp.json().then(function(json){ var ec=(json&&json.error_code)||""; if (typeof csApprHealFail === "function") csApprHealFail(400); contractSha=json&&json.content&&json.content.sha; contractsPending=false; if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); if(ec==="CON_APPR_REQUIRED"){ alert(CON_APPR_REJECT_MSG); loadContracts(); } else if(ec==="CON_APPR_REVOKED"){ alert(CON_APPR_REVOKED_MSG); loadContracts(); } else if(ec==="CON_DUP_ID"){ alert(CON_DUP_ID_MSG); loadContracts(); } else saveFailToast("계약", 400); }); }   // 5차 B: 승인된 변경계약 되돌리기 거절은 그 까닭의 글 · C331 판 B-1: 그 밖 400은 거절 글(종전 무소식 — 동작은 그대로: 대기 풂·다시 읽지 않음)
       // P1 판24-③ 검토(11/15 B9): 서버 오류(5xx — 결재함 못 읽음 APPROVALS_READ_FAILED 포함)도 조용히 넘기지 않는다(종전: 저장 대기 표시만 풀려 결재한 기기엔 '진행됨'으로 보이고 서버엔 없음)
       // P1 판40 검토 N2: 자동 풀기(csApprHeal)가 방금 보낸 저장의 5xx는 알림 창 없이 서버 값으로 다시 읽기만(사람이 고친 것이 실리지 않은 저장 — 다음 결재함 목록 때 다시 풂) · 그 밖의 5xx는 아래 종전 줄 그대로
       // C281: 조용히 넘기는 것은 그 저장 표식이 있고(자동 풀기가 보낸 저장 · 409로 다시 보낸 것 포함) 지금 사람 고침 저장 예약·나가 있는 다른 저장이 없을 때만(다시 읽기가 그 고침을 덮으므로 그때는 아래 종전 알림 창)
@@ -16435,8 +16443,7 @@
       // 11/16(남은 것 2 — 재현됨): 이월 응답 뒤 다시 읽을 때, 이 저장을 보낸 뒤 고친 내용(디바운스로 아직 안 나간 것)이 있으면 대기 표시를 다시 세워
       //   다시 읽기가 통째로 덮지 않고 병합(mergeContracts — 로컬 고침은 남고 승인 차수만 서버 값 csKeepApproved)하게 한다. 그 고침은 걸려 있는 디바운스 저장이 보낸다
       //   11/16 검토 B2: 저장 함수 밖(결재 동기화 등)이 예약 없이 목록을 바꿨으면 저장도 예약(이미 예약돼 있으면 대기 표시만)
-      return resp.json().then(function(json){ if (json && json.write_denied && !(healS && typeof csApprHealOnly === "function" && csApprHealOnly())){ saveDeniedToast("계약", json.deny); return; }   // C331 판 B-3(시안 결정 3 가): 쓰기 거절(대역이 200 + write_denied로 넘김) = 대기 남김 · 기준 사본·고침 기록 안 건드림(글은 종전 그대로) · 자동 풀기만의 저장은 종전 그대로(아래)
-        if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); if (resp.ok && typeof conBaseSet === "function" && conBaseGen === sentGen) conBaseSet(JSON.parse(body).items); else if (resp.ok && typeof conBaseLate === "function") conBaseLate(body); contractSha=json.content&&json.content.sha; contractsPending=false; if(json&&json.con_kept&&json.con_kept.length&&JSON.stringify({schema:1, items:contracts})!==body){ if(contractSaveTimer) contractsPending=true; else scheduleContractSave(); } if(json&&json.con_kept&&json.con_kept.length) loadContracts(); if(json&&json.write_denied) saveDeniedToast("계약", json.deny); });   // 5차: 서버가 승인 차수를 지켰으면(낡은 사본) 화면을 서버 값으로 · C331 판 B-1(결정 7): 쓰기 거절은 까닭대로 글(종전 무소식 — 동작은 그대로)
+      return resp.json().then(function(json){ if (typeof csValEditsDone === "function") csValEditsDone(sentSeq); if (resp.ok && typeof conBaseSet === "function" && conBaseGen === sentGen) conBaseSet(JSON.parse(body).items); else if (resp.ok && typeof conBaseLate === "function") conBaseLate(body); contractSha=json.content&&json.content.sha; contractsPending=false; if(json&&json.con_kept&&json.con_kept.length&&JSON.stringify({schema:1, items:contracts})!==body){ if(contractSaveTimer) contractsPending=true; else scheduleContractSave(); } if(json&&json.con_kept&&json.con_kept.length) loadContracts(); if(json&&json.write_denied) saveDeniedToast("계약", json.deny); });   // 5차: 서버가 승인 차수를 지켰으면(낡은 사본) 화면을 서버 값으로 · C331 판 B-1(결정 7): 쓰기 거절은 까닭대로 글(종전 무소식 — 동작은 그대로)
     }, function(){ if (typeof conSaveOut !== "undefined" && conSaveOut > 0) conSaveOut--; if (!healS) saveFailToast("계약", 0); }).catch(function(){});   // 판24g: 네트워크 실패도 나가 있는 저장 수에서 뺌 · C331 판 B-1(시안 상황 2): 끊김 = '다음 저장 때 같이 보냅니다'(대기는 종전대로 남음 · 자동 풀기가 보낸 저장은 사람이 고친 것이 아니라 글 없음)
   }
   var WASTE_BACKBONE = [
