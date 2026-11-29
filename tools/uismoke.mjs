@@ -5700,7 +5700,7 @@ try {
     for (let q = 1; q <= 22; q++) { const dd = '2026-10-' + String(q).padStart(2, '0'); L.push(T0({ id: 'z' + q, title: '완료 ' + q, who_id: 'm1', who: '관리자A', scope: ['m1'], status: 'done', done_at: dd, done_by: '관리자A', approved_by: '관리자A', approved_at: dd })); }
     return L;
   };
-  const REAL39 = ['esc', 'isDate', 'vehDday', 'ddayInfo', 'pad', 'fmtDate', 'liveTasks', 'findTask', 'taskForMe', 'taskVisible', 'canActTask', 'canApproveTask', 'toggleTaskDone', 'approveTask', 'rejectTask', 'setTaskStatus',
+  const REAL39 = ['esc', 'isDate', 'vehDday', 'ddayInfo', 'pad', 'fmtDate', 'liveTasks', 'findTask', 'taskForMe', 'taskVisible', 'canActTask', 'taskFromMe', 'canEditTask', 'canApproveTask', 'toggleTaskDone', 'approveTask', 'rejectTask', 'setTaskStatus',
     'advanceRecur', 'spawnNextRecur', 'taskNotMineBtn', 'procChipHtml', 'taskRowHtml', 'bindTaskHandlers', 'selCount', 'selBoxHtml', 'bindSelBoxes', 'renderSelBar', 'hardDelete', 'bulkDelete', 'bulkRestore', 'renderDeletedList',
     'moduleArr', 'moduleLive', 'moduleDeleted', 'moduleCan', 'moduleFind', 'saveModule', 'scheduleModuleSave', 'renderModuleList', 'renderModule', 'renderTasksLegacy', 'csTitle', 'csSiteText'];
   const VARS39 = ['  var SHOW_TASK_ISSUER = ', '  var RECUR_LABEL = ', '  var ASSIGN_PREFIX_TXT = '].map((h) => line39(html, h));
@@ -5872,7 +5872,7 @@ try {
   T('v439 ③ 처리 버튼 권한별: 관리자 처리 열 a 완료·h 승인·b 승인·g 완료·l 완료·i 완료·n 완료·p 완료·c 완료·d 재개 · 펼침 b(승인 대기) 승인·반려·완료취소·삭제 / c(계약 단계) 완료·📄 서류·보류·수정·삭제 / d(보류) 완료·재개·수정·삭제 / p(남의 자동) 완료·보류·수정·삭제 · 직원B(지시 수행·기성 숨김) 행 = a,h,b,g,n,p,c,d(관리자 전용 i 빠짐 · 기성 연동 입금확인 l도 빠짐 — v440 검토: 기성을 못 보면 빈 공개범위 기성 연동 지시도 안 보임) "보이는 8건 / 전체 10건" · 처리 열 b 없음(앱 기준 자동은 승인권자 아님)·h 승인(자기가 지시)·d 재개 · 펼침 b 완료취소·삭제 / h 승인·반려·완료취소·삭제 / p(자기 담당 자동) 완료·보류·수정·내 것 아님·삭제 / c 완료·📄 서류(계약 수행)·보류·수정·삭제',
     a3 === 'a:done,h:approve,b:approve,g:done,l:done,i:done,n:done,p:done,c:done,d:resume'
     && det3.b === 'approve,reject,cancel,del' && det3.c === 'done,doc,hold,edit,del' && det3.d === 'done,resume,edit,del' && det3.p === 'done,hold,edit,del'
-    && b3[0] === 'a,h,b,g,n,p,c,d' && b3[1] === '보이는 8건 / 전체 10건' && b3[2] === 'a:done,h:approve,b:-,g:done,n:done,p:done,c:done,d:resume'
+    && b3[0] === 'a,h,b,g,n,p,c,d' && b3[1] === '보이는 8건 / 전체 10건' && b3[2] === 'a:done,h:approve,b:-,g:-,n:-,p:done,c:done,d:resume'   // C240 A-2c(PM C321 ①): 직원B는 남이 낸 남의 지시 g·n에 [완료] 없음(canActTask = canEditTask 또는 담당)
     && JSON.stringify(b3r) === '["a,h,b,g,l,n,p,c,d","보이는 9건 / 전체 11건"]'
     && detB3.b === 'cancel,del' && detB3.h === 'approve,reject,cancel,del' && detB3.p === 'done,hold,edit,notmine,del' && detB3.c === 'done,doc,hold,edit,del',
     JSON.stringify({ a3, det3, b3, b3r, detB3 }));
@@ -5943,9 +5943,9 @@ try {
   Y7.host.querySelector('[data-vs-selact="0"]').fire('click');
   const s7d = [tk39(Y7, 'a').del, tk39(Y7, 'i').del, Y7.env.log.indexOf('confirm:1건을 삭제할까요? (나중에 복구 가능)') >= 0];
   Y7.api.del(['i', 'g'], false); s7d.push(tk39(Y7, 'i').del, tk39(Y7, 'g').del);   // 삭제 함수를 직접 불러도 행 원천(보이는 지시) 밖 id는 버림
-  T('v439 ⑦ 전체선택·선택 삭제: 전체선택 = 그린 행 10건(진행 중 — 완료 24건 빠짐) "전체선택(보이는 10건)" · 완료 칩으로 바꾸면 숨은 선택 풂(0) · a·i 골라 [선택 삭제 (2)] = 확인 "2건을 삭제할까요? (나중에 복구 가능)" → del 1·선택 비움·행 빠짐 · 직원B: 안 보이는 i를 미리 골라 둬도 [선택 삭제 (1)]·숨은 선택 없음 → a만 지움(i 그대로) · 삭제 함수를 i·g로 직접 불러도 g만',
+  T('v439 ⑦ 전체선택·선택 삭제: 전체선택 = 그린 행 10건(진행 중 — 완료 24건 빠짐) "전체선택(보이는 10건)" · 완료 칩으로 바꾸면 숨은 선택 풂(0) · a·i 골라 [선택 삭제 (2)] = 확인 "2건을 삭제할까요? (나중에 복구 가능)" → del 1·선택 비움·행 빠짐 · 직원B: 안 보이는 i를 미리 골라 둬도 [선택 삭제 (1)]·숨은 선택 없음 → a만 지움(i 그대로) · 삭제 함수를 i·g로 직접 불러도 둘 다 그대로(g는 남이 낸 지시 — C240 A-2c)',
     s7a === 'a,b,c,d,g,h,i,l,n,p' && bar7 === '10' && s7b === 0 && btn7 === '선택 삭제 (2)' && JSON.stringify(s7c) === '[1,1,true,0,"h,b,g,l,n,p,c,d"]'
-    && JSON.stringify(yb7) === '["선택 삭제 (1)",true]' && JSON.stringify(s7d) === '[1,null,true,null,1]',
+    && JSON.stringify(yb7) === '["선택 삭제 (1)",true]' && JSON.stringify(s7d) === '[1,null,true,null,null]',   // C240 A-2c ①: 직원B가 g(남이 낸 남의 지시)를 직접 지워도 안 지워짐(종전 1)
     JSON.stringify({ s7a, bar7, s7b, btn7, s7c, yb7, s7d }).replace(/null/g, 'x'));
 
   // ⑧ 폰 legacy(859px 이하 — 퀴즈 2번 답 확인 중이라 지금 화면 그대로): 옛 본문 renderTasksLegacy = v438(43e61b0) renderTasks 본문 글자째(해시) · 실행 = 옛 카드 목록(자동 만기 접이식·완료 보기 20건·오늘 승인 일괄 링크·선택 막대)
@@ -5984,11 +5984,12 @@ try {
 
   // ⑩ 홈·내 업무 행 함수 무변 — taskRowHtml·myTaskRowHtml·bindTaskHandlers·renderMyTasks·myOpenTasks = v438(43e61b0) 원문 글자째(해시) · 표 구간이 이 함수들을 다시 정의하지 않음
   //   C185 판2 검토 4: taskRowHtml·bindTaskHandlers 해시 갱신 — 폰 지시 카드 [인사 카드](hr:·acct: 지시·관리자) 단추 한 줄·누름 길 한 묶음만 더함(그 둘을 걷으면 옛 해시와 같음)
-  const ROWSHA39 = { taskRowHtml: 'c602321b189d1d602e12674363af3ff665079d49e0a3d832de8ead79f3ef5158', myTaskRowHtml: '6ca787b55b82ea05024badf543c00e1ab70bbf8e08a13ffe5fbe6df22f90347f', bindTaskHandlers: '7ff15af70145c0b2db93fcf83ad0c11ea10a05901aac653ac89009ff5d7f9b88',
+  //   C240 A-2c(11/29 PM C321 ①): taskRowHtml 해시 갱신 — [되돌리기]·[보류]/[재개]·[수정] 단추 조건 canDo("tasks") → canEditTask(t) 세 자리만(그 셋을 되돌리면 옛 해시와 같음)
+  const ROWSHA39 = { taskRowHtml: 'eca47c3ef34c0f573bf3b8a15e32a2d3f70545ef66c6a86a1abe2cf8be4789b6', myTaskRowHtml: '6ca787b55b82ea05024badf543c00e1ab70bbf8e08a13ffe5fbe6df22f90347f', bindTaskHandlers: '7ff15af70145c0b2db93fcf83ad0c11ea10a05901aac653ac89009ff5d7f9b88',
     renderMyTasks: 'e97e59dd3ce324be31863f0f572f3b5e1912e8eafabd3e038c3a996f9d61c88f', myOpenTasks: 'fb2988cb6985492ae6103c7c5a7da5e7b739d3224ff0ad19596fac7d786ed8dc' };
   const rowBad39 = Object.keys(ROWSHA39).filter((n) => sha39(body39(n)) !== ROWSHA39[n] || (html.match(new RegExp('function ' + n + '\\(', 'g')) || []).length !== 1);
   T('v439 ⑩ 홈·내 업무 행 함수 무변: taskRowHtml·myTaskRowHtml·bindTaskHandlers·renderMyTasks·myOpenTasks = v438(43e61b0) 원문 글자째(sha256) · 파일에 한 번씩만 정의(표 구간은 칸·펼침 함수를 새로 씀)',
-    rowBad39.length === 0 && ['taskRowHtml', 'myTaskRowHtml', 'bindTaskHandlers'].every((n) => tsb39.indexOf('function ' + n + '(') < 0), '바뀜: ' + rowBad39.join(','));
+    rowBad39.length === 0 && ['taskRowHtml', 'myTaskRowHtml', 'bindTaskHandlers'].every((n) => tsb39.indexOf('function ' + n + '(') < 0), '바뀜: ' + rowBad39.map((n) => n + '=' + sha39(body39(n))).join(','));
 
   // ⑪ 제목·합계·오늘 승인 일괄·삭제된 지시 — 제목 '진행 중 n · 기한 경과 m'(보이는 행) · 합계 줄(1366: 자동·계약·경과·3일 내·대기·보류 / 1000: 구분 칸에 '자동 n · 계약 n') · [오늘 승인 일괄 (n)] = 앱 기준 자동 승인 대기(승인권자만)
   //   · 삭제된 지시 = 보이는 지시만(직원B j만 · 관리자 j·k) · [영구삭제] 관리자만(버튼·누름 길 둘 다) · 고른 것 중 안 보이는 id는 그릴 때 풂
@@ -20775,7 +20776,7 @@ try {
   // ② [인사 카드]
   const btnBox = (src) => new Function('U', 'LOG', [
     'function esc(s){ return String(s); } function isAdmin(){ return !!(U && U.admin); } function canDo(m){ return !!(U && U.admin); } function canSee(m){ return !!(U && (U.admin || (U.perms && U.perms[m] && U.perms[m] !== "hide"))); }',
-    'function canActTask(){ return true; } function canApproveTask(){ return false; } function csTaskChg(){ return false; } function taskNotMineBtn(){ return false; }',
+    'function canActTask(){ return true; } function canEditTask(){ return typeof canDo === "function" ? canDo("tasks") : true; } function canApproveTask(){ return false; } function csTaskChg(){ return false; } function taskNotMineBtn(){ return false; }',
     'function findTask(id){ return LOG.tasks[id]; } function taskVisible(){ return true; } function taskHrCardOpen(mid){ LOG.open.push(mid); } function toggleTaskDone(){} function approveTask(){} function rejectTask(){} function setTaskStatus(){} function openTaskModal(){} function openStageDoc(){} function taskNotMine(){} function taskSheetDelete(){}',
     fnP2('taskSheetBtn', src), fnP2('taskSheetDetBtns', src), fnP2('taskSheetAct', src), 'return { btns: taskSheetDetBtns, act: taskSheetAct };'].join('\n'));
   const chkBtn = (src) => {
@@ -21778,8 +21779,8 @@ try {
   const add = (name, fns, callName, cfg, judge) => S.push({ name, fns, callName, cfg, judge });
   const callOf = (n, args) => (a, E, st) => a[n].apply(null, typeof args === 'function' ? args(E, st) : (args || []));
   // 지시 수정
-  add('지시 수정 기한(saveTaskModal)', ['saveTaskModal'], callOf('saveTaskModal'), { els: { teTitle: { value: 'x' }, teDue: BAD }, stubs: () => ({ canDo: () => true, editingTaskId: 't1', findTask: () => task, getCheckedMembers: () => [], memberName: () => '' }) }, () => task.due === '2026-12-15');
-  add('지시 수정 기한 연도 6자리(saveTaskModal)', ['saveTaskModal'], callOf('saveTaskModal'), { els: { teTitle: { value: 'x' }, teDue: Y6 }, stubs: () => ({ canDo: () => true, editingTaskId: 't1', findTask: () => task, getCheckedMembers: () => [], memberName: () => '' }) }, () => task.due === '2026-12-15');
+  add('지시 수정 기한(saveTaskModal)', ['saveTaskModal'], callOf('saveTaskModal'), { els: { teTitle: { value: 'x' }, teDue: BAD }, stubs: () => ({ canDo: () => true, canEditTask: () => true, editingTaskId: 't1', findTask: () => task, getCheckedMembers: () => [], memberName: () => '' }) }, () => task.due === '2026-12-15');
+  add('지시 수정 기한 연도 6자리(saveTaskModal)', ['saveTaskModal'], callOf('saveTaskModal'), { els: { teTitle: { value: 'x' }, teDue: Y6 }, stubs: () => ({ canDo: () => true, canEditTask: () => true, editingTaskId: 't1', findTask: () => task, getCheckedMembers: () => [], memberName: () => '' }) }, () => task.due === '2026-12-15');
   // 인허가
   const lic = { id: 'l1', expiry: '2027-03-31', edu_due: '2027-01-31' };
   const licStub = () => ({ editingLicId: 'l1', findLic: () => lic, getCheckedMembers: () => [], licenses: [] });
