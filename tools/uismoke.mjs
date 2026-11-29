@@ -11052,7 +11052,7 @@ try {
   const ftv6 = (() => { const i = ft6.indexOf('\n### v449 (11/12)'); if (i < 0) return ''; const j = ft6.indexOf('\n### ', i + 5); return ft6.slice(i, j < 0 ? ft6.length : j); })();
   const tlv6 = (() => { const i = tl6.indexOf('\n## v449 '); if (i < 0) return ''; const j = tl6.indexOf('\n## ', i + 5); return tl6.slice(i, j < 0 ? tl6.length : j); })();
   const m219_6 = (() => { const i = man6.indexOf('<h3>21-9.'); return i < 0 ? '' : man6.slice(i, man6.indexOf('<h3>21-10.', i)); })();
-  const cb6 = tlv6.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), scr6 = cb6.filter((l) => /^- \[[ x]\] \(AI 시험 화면 대상/.test(l)), gate6 = cb6.filter((l) => /^- \[x\] \(AI\) `/.test(l));
+  const cb6 = tlv6.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), scr6 = cb6.filter((l) => /^- \[[ x]\] (?:~~)?\(AI 시험 화면 대상/.test(l)) /* 11/29 C241: 낡은 칸 취소선(~~) 대체 표시도 셈 */, gate6 = cb6.filter((l) => /^- \[x\] \(AI\) `/.test(l));
   const FT6 = ['명부에만 있는', '날짜 있는 교육 기록', '그 밖 일용직 · 2024년까지 현장·교육 기록만', '155명', '24명', 'uismoke v449', '서버 변경 없음', '노무비'];
   const MAN6 = ['명부에만 있는 일용직', '2024년까지의 현장·교육 기록만 있는 사람'];
   const GATE6 = ['uismoke', 'consheet_check', 'proctpl_check', 'settletest', 'servertest', 'rectest', 'promoqual_check', 'promogen_check'];
@@ -14647,7 +14647,7 @@ try {
     const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
     const ftv = cut(d.ft, '\n### v465 (11/14)', '\n### '), tlv = cut(d.tl, '\n## v465 ', '\n## ');
     const m2171 = cut(d.man, '<h3 id="s21-7-1">', '<h3'), m213 = cut(d.man, '<h3>21-3. 감사로그</h3>', '<h3'), m214 = cut(d.man, '<h3>21-4. 백업</h3>', '<h3');
-    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI 시험 화면 대상/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l));   // 11/28 C241: 확인 뒤 [x]로 닫은 화면 칸도 셈 — 칸이 있는지만 봄
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] (?:~~)?\(AI 시험 화면 대상/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l));   // 11/28 C241: 확인 뒤 [x]로 닫은 화면 칸도 셈 — 칸이 있는지만 봄 · 11/29: 낡은 칸 취소선(~~) 대체 표시도 셈
     const FT = ['C130', 'T476', 'T422', 'C138 ②', 'C128 ②', '`conchk_get`', '`conchk_confirm`', '`CONCHK_DONE`', '@pmcon-conchk-end', '`SMALL_N`', '`mchk_get`', '`mchk_ack`', '`mchk_run`', '`gw-mchk-cron`', '`0 22 * * *`',
       '`mchk:backup:YYYY-MM`', '`mchk:backup:since`', '`mchk:alerts:YYYY-MM`', '`mchk:alerts:since`', '`readMonth(month)`', '`audit:YYYY-MM:n`', '`PART_MAX`', '`.veh-no-w`', '8f1229b', '1,696줄·382,546바이트',
       '`auditListParts`', '머리를 다시 쓰지 않는다', '`ev.pfill`', '`ev.tauto`', '`mchk:since`', '`OVERDUE_DAY`', '`prev_acks`', '123 → 124건', '`backup_put`'];
@@ -14655,7 +14655,7 @@ try {
     const CL = ['**P1 판30 계약 서류 분기 점검 카드(v465', '**P1 판31 월 점검(v465', '**감사 기록 월 상한 분할(v465)**', '**조각을 넘길 때 머리를 다시 쓰지 말 것**', '`ev.pfill`', '`ev.tauto`', '`mchk:since`', '`prev_acks`'];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 465 && ftv.length > 0 && mF.length === 0   // v466: 기준 줄·sw는 이 판 이상(이 판 값은 v466 문서 검사)
-      && tlv.length > 0 && cb.length === 19 && scr.length === 15 && gate.length === 4 && cb.every((l) => /^- \[x\] \(AI\) /.test(l) || /^- \[[ x]\] \(AI 시험 화면 대상/.test(l)) && !cb.some((l) => /PM/.test(l))
+      && tlv.length > 0 && cb.length === 19 && scr.length === 15 && gate.length === 4 && cb.every((l) => /^- \[x\] \(AI\) /.test(l) || /^- \[[ x]\] (?:~~)?\(AI 시험 화면 대상/.test(l)) && !cb.some((l) => /PM/.test(l))
       && GATE.every((g) => gate.some((l) => l.indexOf('`' + g + '`') > 0)) && ["'P1 판30' 7항목", "'P1 판31' 13항목", "결함 사본 73", "'P1 판30' 5", "'P1 판31' 7", "'감사 기록 조각 1개 없음", "'월 점검 기록 없음 — 크론 확인'"].every((s) => tlv.indexOf(s) > 0)
       && ['점검 카드', '계약 서류 목록 — 분기 점검', '목록에 넣자는 제안', '서류 목록 편집 열기', '월 점검', '처리 지시', '새 알림(푸시)은 가지 않습니다', '<b>확인 못 함</b>은', '<b>월 점검 기록 없음 — 크론 확인</b>', '승인을 푼 때부터 7일'].every((s) => m2171.indexOf(s) > 0)
       && m213.indexOf('잘리지 않습니다') > 0 && m213.indexOf('<b>감사 기록 조각 n개 없음</b>') > 0 && m214.indexOf('월 점검') > 0 && !/mchk|conchk|audit:/.test(m2171 + m213 + m214)
@@ -14797,13 +14797,13 @@ try {
     const ftv = cut(d.ft, '\n### v468 (11/14)', '\n### '), tlv = cut(d.tl, '\n## v468 ', '\n## ');
     const m1 = cut(d.man, '<h2 id="s1">', '<h2'), m218 = cut(d.man, '<h3>21-8. 직원 카드와 기기 승인</h3>', '<h3'), m25 = cut(d.man, '<h2 id="s25">', '<h2');
     // 11/16: 시험 서버 확인 뒤 닫은 화면 칸([x])도 셈
-    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI 시험 화면 대상/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l));
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] (?:~~)?\(AI 시험 화면 대상/.test(l)) /* 11/29 C241: 낡은 칸 취소선(~~) 대체 표시도 셈 */, gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l));
     const FT = ['C142', 'T476', '`notifyNewPending`', '`runDaily`', '`devauto:pend:<회원>`', '`pend_note`', '`CFG.sendCapMs`', '`CFG.runCapMs`', '`timeoutMs`', '`devauto:state.stale`', '`devauto:state.rev[회원]`', '`left`', '`subs_left`', '`auto_rev{at,why,ld}`',
       '`devAutoChips`', '`device_approve`', '`push_sub_mine`', '`pushResync`', '`SUBS_READ_FAILED`', '`push.readSubs`', '`BAD_LEAVE_DATE`', '`settings:notify`', '배포 첫날 회수 0건', '0.2초 → 1.8초', 'a961b35', '909626c', '3a78afb', "'P1 판22' 14항목(결함 사본 44)"];
     const GATE = ['uismoke', 'consheet_check', 'proctpl_check', 'settletest', 'servertest', 'rectest', 'promoqual_check', 'promogen_check', 'promoqlearn_check', 'promostream_check', 'promo_wrap_check', 'promo_post_check', 'stmtread_a_check', 'stmtread_b_check', 'stmtread_c_check', 'stmtread_d_check'];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 468 && ftv.length > 0 && mF.length === 0   // v469: 기준 줄·sw = 이 판 이상
-      && tlv.length > 0 && cb.length === 14 && scr.length === 11 && gate.length === 3 && cb.every((l) => /^- \[x\] \(AI\) /.test(l) || /^- \[[ x]\] \(AI 시험 화면 대상/.test(l)) && !cb.some((l) => /PM/.test(l))
+      && tlv.length > 0 && cb.length === 14 && scr.length === 11 && gate.length === 3 && cb.every((l) => /^- \[x\] \(AI\) /.test(l) || /^- \[[ x]\] (?:~~)?\(AI 시험 화면 대상/.test(l)) && !cb.some((l) => /PM/.test(l))
       && GATE.every((g) => gate.some((l) => l.indexOf('`' + g + '`') > 0)) && ["'P1 판22' 14항목", "'P1 판22' 5항목", "'7일 넘은 대기'", "'퇴사 회수'", "'삭제 회수'"].every((s) => tlv.indexOf(s) > 0)
       && d.man.indexOf('승인 요청은 자동으로 가지 않습니다') < 0 && m1.indexOf('새 기기 승인 대기</b> 알림이 자동으로 갑니다') > 0 && m1.indexOf('2026-11 v468') > 0
       && ['<b>퇴사 회수</b>', '<b>삭제 회수</b>', '<b>7일 넘은 대기</b>', '<b>퇴사 다음 날 자동 정리</b> (2026-11 v468)', '<b>퇴사일 칸</b>', '<b>다시 입사하면</b>', '저절로 다시 등록됩니다'].every((s) => m218.indexOf(s) > 0)
@@ -16836,7 +16836,7 @@ try {
   const chk483 = (d) => {
     const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
     const ftv = cut(d.ft, '\n### v483 (11/15)', '\n### '), tlv = cut(d.tl, '\n## v483 ', '\n## ');
-    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] (?:~~)?\(AI (?:시험 화면 대상|운영 확인)/.test(l)) /* 11/29 C241: 낡은 칸 취소선(~~) 대체 표시도 셈 */;
     const FT = ['_lib/licduty.js`', '`lic_duty`', '`DUTY_FROM`', '`_lib/conappr.js`', '`CON_APPR_REQUIRED`', ' zipCheck`', ' lockKey`', '`PUSH_LOG_MAX`', '#### 판20', '#### 판24-②③', '원장 C184', '연습 모드', '무응답 = 연습 그대로'];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const MAN = ['<b>기한 지시(켜진 뒤)</b>', '<b>지난 기한은 닫을 때까지 남습니다</b>', '(계약 › 단계)', '(계약 › 넣기 박스)', '(관리 › 감사 기록)', '(알림함) 알림 기록은 최근 1000건'];
