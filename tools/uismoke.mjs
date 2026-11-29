@@ -26084,8 +26084,8 @@ try {
     const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l));
     const FT = ['`bidsPatchOf`', '`handleBidsPatch`', '`bidRowFp`', '`ROW_STALE`', '`rsFns`'];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
-    const ok = /기준: v584 \(2026-11-29\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 3 && !cb.some((l) => /\(PM/.test(l))
-      && d.cl.indexOf('**C308 ②(v584)**') > 0 && /SHELL_CACHE = 'jw-shell-v584'/.test(d.sw);
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 584 && ftv.length > 0 && mF.length === 0 && cb.length === 3 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**C308 ②(v584)**') > 0 && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 584;
     return { ok, info: { mF, cb: cb.length } };
   };
   const rX = chkX(DX), muX = (k, f) => chkX(Object.assign({}, DX, { [k]: f(DX[k]) })).ok;
@@ -26141,6 +26141,31 @@ try {
   T('C308② 입찰 바뀐 줄만(실행 — 실제 bidRowFp·bidsPatchOf ↔ 서버 bidRowFp): 지문 앱 = 서버(한글·이모지·\\u2028·숫자) · 바뀐 줄·새 줄만(save + patch · doc 없음 · 받은 줄 지문 · 새 줄 null) · 절반 = 보냄 · 절반 초과·지운 줄·같은 id·id 없음·base 0·받은 사본 없음·보낼 줄 0·빈 목록 = 통째(null) · 대역 한 줄 · 바뀐 줄 200은 기준 시각 안 앞당김(통째 200만) · gwCallWatch save 이름·rsFns 입찰 없음·rsPendX 입찰 그대로 · 서버 분기 · 결함 사본 ' + M308.length + '개 = 모두 ✗',
     ok308(r308) && wire && baseKeep && rsSame && srvWire && M308.every((v) => v === false), JSON.stringify({ r308, wire, baseKeep, rsSame, srvWire, mut: M308 }));
 } catch (e) { console.log('  (C308② 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v585(C333 신용 칸 BB− · 원장 C333): 실행 검사는 위 C333 블록 · 여기는 문서·판 번호 정확 검사
+try {
+  const rd585 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D585 = { ft: rd585('FEATURES.md'), tl: rd585('TESTLIST.md'), sw: rd585('sw.js'), cl: rd585('CLAUDE.md') };
+  const chk585 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v585 (11/29)', '\n### '), tlv = cut(d.tl, '\n## v585 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ["`t2m`", "PDF 113쪽", "PDF 117쪽", "3. 경영상태평가", "원장 C333"];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const ok = /기준: v585 \(2026\-11\-29\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 6 && gate.length === 2 && scr.length === 4 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**C333(v585') > 0
+      && /SHELL_CACHE = 'jw-shell-v585'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
+  };
+  const r585 = chk585(D585);
+  const mu585 = (k, f) => chk585(Object.assign({}, D585, { [k]: f(D585[k]) })).ok;
+  const M585 = [mu585('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v584 (')), mu585('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v584'")),
+    mu585('ft', (s) => s.split('`t2m`').join('t2m')),
+    mu585('cl', (s) => s.replace('**C333(v585', 'C333(')),
+    mu585('tl', (s) => s.replace('\n- [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 C333_게이트_v585_1129.txt', '\n- (AI) 게이트'))];
+  T('v585 문서·판 번호(정확 검사): FEATURES 기준 v585 (2026-11-29)·v585 절(C333) · TESTLIST v585 칸 6(화면·운영 확인 4 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v585 · 결함 사본 모두 ✗',
+    r585.ok && M585.every((v) => v === false), JSON.stringify({ r: r585.info, mut: M585 }));
+} catch (e) { console.log('  (v585 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);
