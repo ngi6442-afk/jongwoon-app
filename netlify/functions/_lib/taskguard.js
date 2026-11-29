@@ -138,7 +138,8 @@ function tasksView(me, items, viewKeep) {
     if (!t || typeof t !== 'object') return;
     // 앱 taskVisible과 같은 판정(담당·지시자·공개 범위 — 빈 공개 범위 = 전체 공개 · 입·퇴사·기성 연동 지시는 gw-data taskHiddenFor가 먼저 거름) + 다른 탭이 읽는 연결 지시
     //   → 화면에 그려지는 줄은 그대로이고, 빠지는 것은 '공개 범위가 정해져 있는데 그 사람이 들지 않은 남의 지시'(전수 표 11/29)
-    if (taskForMe(me, t) || taskIsFrom(me, t) || scopeIncludes(t.scope, me) || (viewKeep && viewKeep(t))) { out.push(t); return; }
+    // (좁은 확인: 앱 taskVisible의 지시자 갈래는 from === 이름도 봄 — by가 다른 옛 꼴 줄을 서버가 껍데기로 내리지 않게 같은 줄)
+    if (taskForMe(me, t) || taskIsFrom(me, t) || (me.name && t.from === me.name) || scopeIncludes(t.scope, me) || (viewKeep && viewKeep(t))) { out.push(t); return; }
     if (t.id == null || t.id === '') return;
     out.push({ id: t.id, del: 1, _view: 1 });
   });
