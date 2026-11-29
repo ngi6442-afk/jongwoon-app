@@ -25800,8 +25800,9 @@ try {
   const mk244 = (src, today) => {
     const env = { today, dom: {}, alerts: [], confirms: [], v: null };
     const body = [
-      "var bcQualKind='', bcQualMethod='', bcQualBudget=0, contracts=[], bids=[], xgCtx=null;",
+      "var bcQualKind='', bcQualMethod='', bcQualBudget=0, bcQualPosted='', contracts=[], bids=[], xgCtx=null;",   // C322: 공고일(예규 판) 칸 — 이 묶음은 공고일 없는 꼴(판 미정)
       'function todayStr(){ return __env.today; } function esc(s){ return String(s); }',
+      'function liveLic(){ return []; }',   // 11/29 옮김: 운영 bcQualFloor가 qualSafeAt(C269 — 인허가 lgrade_safe 만료일)를 부름 — 인허가 줄 없는 꼴
       'function bcMethodKind(){ return methodKindOf(bcQualMethod); }',
       'function liveContracts(){ return contracts.filter(function(c){ return c && c.del!==1; }); }',
       'function findProc(id){ for(var i=0;i<contracts.length;i++){ if(contracts[i].id===id) return contracts[i]; } return null; }',
@@ -25812,7 +25813,10 @@ try {
       'function alert(m){ __env.alerts.push(m); } function confirm(m){ __env.confirms.push(m); return false; }',
       varS244(src, 'QUAL_CFG'), varS244(src, 'QUAL_LG7'), varS244(src, 'QUAL_LG6'), varS244(src, 'QUAL_LG5'),
       varS244(src, 'QUAL_DEF'),   // 앱 등급 그대로 — 오늘을 인자(2026-11-20)로 주므로 만료 폴백이 실제 날짜로 흔들리지 않는다
-      ...['qualScores', 'qualNum', 'qualSign', 'methodKindOf', 'bcQualFloor', 'bcQualLine', 'isDate', 'pad', 'fmtDate', 'qualPerfPrefill', 'qualPerfCalc', 'qualRefresh'].map((n) => fnS244(src, n)),
+      (src.indexOf('var QUAL_YE393_FROM=') >= 0 ? src.slice(src.indexOf('var QUAL_YE393_FROM='), src.indexOf(';', src.indexOf('var QUAL_YE393_FROM=')) + 1) : ''),   // C322 예규 판 경계
+      ...['qualScores', 'qualNum', 'qualSign', 'methodKindOf', 'bcQualFloor', 'bcQualLine', 'isDate', 'pad', 'fmtDate', 'qualPerfPrefill', 'qualPerfCalc', 'qualRefresh']
+        .concat(src.indexOf('function qualSafeAt(') >= 0 ? ['qualSafeAt'] : [])
+        .concat(src.indexOf('function qualYeGyu(') >= 0 ? ['qualYeGyu', 'qualSmallFull', 'qualYeSplit', 'qualYeNote'] : []).map((n) => fnS244(src, n)),
       'return {',
       ' floor:function(k,m,b){ bcQualKind=k; bcQualMethod=m; bcQualBudget=b; return bcQualFloor(); },',
       ' line:function(k,m,b,l){ bcQualKind=k; bcQualMethod=m; bcQualBudget=b; return bcQualLine(l); },',
@@ -25914,6 +25918,91 @@ try {
   const mres244 = MU244.map((m) => { if (html.indexOf(m[1]) < 0) return m[0] + ':원문 없음'; let rr; try { rr = run244(html.split(m[1]).join(m[2])); } catch (e) { return m[0] + ':실행 오류'; } return ok244(rr) ? m[0] + ':못 잡음' : ''; }).filter(Boolean);
   T('C244 결함 사본 ' + MU244.length + '벌(고친 줄을 하나씩 되돌림)이 전부 ✗', mres244.length === 0, mres244.join(' · '));
 } catch (e) { console.log('  (C244 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── C322 예규 제393호(2026-10-30 일부개정 · 11-02 시행 · 원장 C322): 입찰공고일로 373·393 가름(부칙 2 — 393호 PDF 485쪽) · 별표7 '추정가격 8천만원 미만은 시공경험 만점'(PDF 119쪽)
+//    · 공고일 없음 = 판을 정하지 않음(통과선은 두 판 같은 값이라 그렇게 적고, 자기평점이 갈리면 두 값을 다 보이고 패킷 점수는 공란) · 별표5 사고사망만인율 가점(PDF 114쪽)은 안내 글만 · 별표6·7은 '확인 필요'만.
+//    실제 함수(qualYeGyu·qualSmallFull·qualScores·qualYeSplit·qualYeNote·bcQualFloor·bcQualLine·qualRefresh 원문)를 떼어 실행 — 오늘은 인자 · 시험 값은 가짜 · 결함 사본은 실패해야 한다.
+try {
+  const fn322 = (src, name) => { const i = src.indexOf('function ' + name + '('); if (i < 0) throw new Error('함수 없음: ' + name); let d = 0, st = false; for (let j = i; j < src.length; j++) { const ch = src[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return src.slice(i, j + 1); } } throw new Error('짝 없음: ' + name); };
+  const var322 = (src, name) => { const i = src.indexOf('var ' + name + '='); if (i < 0) throw new Error('값 없음: ' + name); if (src[i + name.length + 5] !== '{') return src.slice(i, src.indexOf(';', i) + 1); let d = 0, st = false; for (let j = i; j < src.length; j++) { const ch = src[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return src.slice(i, src.indexOf(';', j) + 1); } } throw new Error('짝 없음: ' + name); };
+  const mk322 = (src) => {
+    const env = { dom: {}, v: null };
+    const body = [
+      "var bcQualKind='', bcQualMethod='', bcQualBudget=0, bcQualPosted='', xgCtx=null;",
+      "function todayStr(){ return '2026-11-29'; } function esc(s){ return String(s); } function liveLic(){ return []; }",
+      'function bcMethodKind(){ return methodKindOf(bcQualMethod); }',
+      'function qualCollect(){ return __env.v; }',
+      'var document={ getElementById:function(id){ return __env.dom[id]||null; } };',
+      ...['QUAL_CFG', 'QUAL_LG7', 'QUAL_LG6', 'QUAL_LG5', 'QUAL_DEF', 'QUAL_YE393_FROM'].map((n) => var322(src, n)),
+      ...['qualYeGyu', 'qualSmallFull', 'qualScores', 'qualYeSplit', 'qualYeNote', 'qualNum', 'qualSign', 'qualSafeAt', 'methodKindOf', 'bcQualFloor', 'bcQualLine', 'qualRefresh', 'isDate'].map((n) => fn322(src, n)),
+      'return { ye:qualYeGyu, scores:qualScores, split:qualYeSplit,',
+      ' floor:function(k,b,p){ bcQualKind=k; bcQualMethod="적격심사제"; bcQualBudget=b; bcQualPosted=p; return bcQualFloor(); },',
+      ' line:function(k,b,p){ bcQualKind=k; bcQualMethod="적격심사제"; bcQualBudget=b; bcQualPosted=p; return bcQualLine("").replace(/<[^>]+>/g,""); },',
+      " refresh:function(v){ __env.v=v; __env.dom={ xqScore:{innerHTML:''} }; qualRefresh(); return __env.dom.xqScore.innerHTML.replace(/<[^>]+>/g,''); } };"].join('\n');
+    return new Function('__env', body)(env);
+  };
+  const run322 = (src) => {
+    const o = mk322(src), r = {};
+    // ① 판 가르기 — 입찰공고일 11-02 이후 393 · 그 전 373 · 없음/꼴 아님 0
+    r.ye = [o.ye('2026-11-01'), o.ye('2026-11-02'), o.ye('2026-11-02 10:00'), o.ye(''), o.ye('2026.11.02'), o.ye(null), o.ye('2027-01-05')].join() === '373,393,393,0,0,0,393';
+    // ② 별표7 시공경험: 실적 30%(→ 2×4/5 = 1.6) · 신용 BB° · 관할 — 393호이고 추정가격 8천만 미만일 때만 4점
+    const base = { basis: 'lg7', tier: 'mid', perf: 30, credit: 't2', safety: 'none_new', local: true, pledge: false, tax: false, bid: 0, pre: 0, a: 0 };
+    const sp = (ye, bud, perf) => o.scores(Object.assign({}, base, { ye, bud, perf: perf == null ? 30 : perf })).perf;
+    r.small = [sp(393, 79999999), sp(393, 80000000), sp(393, 199999999), sp(373, 79999999), sp(0, 79999999), sp(393, 0), sp(393, 79999999, 0)].join() === '4,1.6,1.6,1.6,1.6,1.6,4';
+    r.smallLg6 = o.scores(Object.assign({}, base, { basis: 'lg6', ye: 393, bud: 70000000 })).perf === 2;   // 별표6 기준에는 8천만 규칙 없음
+    // ③ 공고일 없음 + 두 판 갈림만 393 결과를 따로(8천만 미만 · 실적 미달) — 같으면 null
+    const s0 = o.split(Object.assign({}, base, { ye: 0, bud: 50000000 }));
+    r.split = !!s0 && s0.perf === 4 && o.split(Object.assign({}, base, { ye: 0, bud: 80000000 })) === null && o.split(Object.assign({}, base, { ye: 0, bud: 50000000, perf: 1e9 })) === null
+      && o.split(Object.assign({}, base, { ye: 393, bud: 50000000 })) === null && o.split(Object.assign({}, base, { ye: 373, bud: 50000000 })) === null;
+    // ④ 입찰 카드 통과선 — 경계 7곳 × 두 회사 × 공고일 3: 숫자(필요 평점·하한·상한·별표)는 판과 상관없이 같고, 글만 판을 드러냄
+    const BUD = [79999999, 80000000, 199999999, 200000000, 399999999, 400000000, 999999999], KIND = ['○○시 하천 준설 공사', '○○동 건축물 철거 공사'], P = ['2026-11-01', '2026-11-02', ''];
+    const numBad = [], txtBad = [];
+    const nums = (f) => f ? [f.need, f.rMin, f.rMax, f.tbl].join('|') : 'null';
+    BUD.forEach((b) => KIND.forEach((k) => {
+      const n = P.map((p) => nums(o.floor(k, b, p)));
+      if (n[0] !== n[1] || n[0] !== n[2]) numBad.push(b + '/' + k.slice(0, 6) + ' ' + n.join(' ~ '));
+      const L = P.map((p) => o.line(k, b, p)), tbl = b >= 400000000 ? 5 : (b >= 200000000 ? 6 : 7);
+      if (/예규|공고일|11\/2/.test(L[0])) txtBad.push(b + ' 373호 글에 판 표시');
+      if (L[1].indexOf('지자체 별표' + tbl + '·예규 제393호') < 0) txtBad.push(b + ' 393호 이름');
+      if (tbl === 5 ? L[1].indexOf('예규 제393호 사고사망만인율 가점(특별신인도 최대 +1.0)은 계산에 안 들어감') < 0 : L[1].indexOf('이 별표' + tbl + '에도 붙는지 확인 필요 — 공고 첨부 세부기준') < 0) txtBad.push(b + ' 393호 안내');
+      if (L[2].indexOf('지자체 별표' + tbl + '·공고일 없음(예규 제373·393호 같은 값)') < 0 || L[2].indexOf('11/2 이후 공고라면') < 0) txtBad.push(b + ' 공고일 없음 글');
+      if (L[0].replace(/[\d.]+/g, '#') !== L[1].replace(/·예규 제393호/, '').replace(/ · 예규 제393호[^.]*?(?=\s*$|<)/, '').replace(/ ·[^·]*?(계산에 안 들어감|세부기준)$/, '').replace(/[\d.]+/g, '#')) txtBad.push(b + ' 373·393 글 뼈대 다름');
+    }));
+    r.card = !numBad.length && !txtBad.length; r.cardInfo = numBad.concat(txtBad).slice(0, 6).join(' · ');
+    r.eduQuiet = !/예규/.test(o.line('○○교육지원청 ○○초등학교 석면 해체·제거공사', 150000000, '2026-11-20'));   // 교육청 석면 기준은 예규 밖 — 판 글 없음
+    // ⑤ 자기평점 창 글
+    const t393 = o.refresh(Object.assign({}, base, { ye: 393, bud: 60000000 })), t0 = o.refresh(Object.assign({}, base, { ye: 0, bud: 60000000 })), t373 = o.refresh(Object.assign({}, base, { ye: 373, bud: 60000000 }));
+    r.modal = /시공경험 4 /.test(t393) && /8천만원 미만이라 시공경험 만점\(별표7 1-가 ※\)/.test(t393) && /별표7에도 붙는지 확인 필요/.test(t393)
+      && /공고일 없음 — 예규 판을 정하지 않았습니다: 위 점수는 제373호로 센 값\(시공경험 1\.6 · 계 [\d.]+\), 제393호\(2026-11-02 이후 공고\)로 세면 추정가격 8천만원 미만이라 시공경험 만점 4 · 계 [\d.]+/.test(t0)
+      && !/예규|공고일/.test(t373) && /시공경험 1\.6 /.test(t373);
+    // ⑥ 화면 이음 — 두 [계산기] 길이 공고일을 넘김 · 패킷은 판이 갈리면 시공경험·소계·계 공란
+    r.wire = (src.split('budget: b.budget||0, posted: b.posted||""})').length - 1) === 2 && src.indexOf('bcQualPosted=pre.posted||"";') > 0
+      && src.indexOf('"점수계":qsp?"":qualNum(qs.total), "점수소계":qsp?"":qualNum(qs.sub), "점수실적":qsp?"":qualNum(qs.perf),') > 0;
+    return r;
+  };
+  const R322 = run322(html), ok322 = (r) => Object.keys(r).filter((k) => !/Info$/.test(k)).every((k) => r[k] === true);
+  T('C322 ① 예규 판 = 입찰공고일(11-02 이후 393 · 그 전 373 · 없음/꼴 아님 = 판 미정) · ② 별표7 8천만원 미만 시공경험 만점은 393호·추정가격 앎·별표7만(79,999,999 4점 · 80,000,000 1.6 · 373·판 미정·추정 0은 종전) · ③ 판 미정이고 두 판이 갈릴 때만 393 값을 따로',
+    R322.ye && R322.small && R322.smallLg6 && R322.split, JSON.stringify(R322));
+  T('C322 ④ 입찰 카드 통과선 경계 7곳 × 두 회사 × 공고일 3: 숫자는 판과 무관하게 같음 · 373호 글은 판 표시 없음(종전 글) · 393호 = 별표 이름에 판 · 별표5 사고사망만인율 가점 계산 밖 · 별표6·7 확인 필요 · 공고일 없음 = 같은 값이라 적음 · 교육청 석면은 판 글 없음',
+    R322.card && R322.eduQuiet, (R322.cardInfo || '') + ' / 교육청 ' + R322.eduQuiet);
+  T('C322 ⑤ 자기평점 창: 393호 8천만 미만 = 시공경험 4·만점 안내 · 판 미정 = 373·393 두 값을 다 보임 · 373호 = 종전 글 · ⑥ 계산기 두 길이 공고일을 넘기고 패킷 점수는 판이 갈리면 공란',
+    R322.modal && R322.wire, JSON.stringify({ modal: R322.modal, wire: R322.wire }));
+  const MU322 = [
+    ['판 경계일', 'var QUAL_YE393_FROM="2026-11-02";', 'var QUAL_YE393_FROM="2026-11-01";'],
+    ['공고일 없음 = 판 미정', '?(d>=QUAL_YE393_FROM?393:373):0; }', '?(d>=QUAL_YE393_FROM?393:373):373; }'],
+    ['8천만 미만(경계 포함 안 함)', '+v.bud<80000000; }', '+v.bud<=80000000; }'],
+    ['393호에서만', '&&v.ye===393&&', '&&'],
+    ['만점 대입', 'if(qualSmallFull(v)) sPerf=', 'if(false) sPerf='],
+    ['판 미정 두 값', 'return (s3.total!==s0.total||s3.perf!==s0.perf)?s3:null; }', 'return null; }'],
+    ['373호 글 그대로', '(f.edu||f.ye===373)?"":', '(f.edu)?"":'],
+    ['별표5 가점 안내', '(f.tbl===5?" 예규 제393호 사고사망만인율', '(false?" 예규 제393호 사고사망만인율'],
+    ['공고일 없음 이름', '(f.ye===0?"·공고일 없음(예규 제373·393호 같은 값)":"")', '""'],
+    ['계산기에 공고일', 'bcQualPosted=pre.posted||"";', 'bcQualPosted="";'],
+    ['패킷 공란', '"점수계":qsp?"":qualNum(qs.total)', '"점수계":qualNum(qs.total)'],
+  ];
+  const mres322 = MU322.map((m) => { if (html.indexOf(m[1]) < 0) return m[0] + ':원문 없음'; let rr; try { rr = run322(html.split(m[1]).join(m[2])); } catch (e) { return m[0] + ':실행 오류 ' + e.message; } return ok322(rr) ? m[0] + ':못 잡음' : ''; }).filter(Boolean);
+  T('C322 결함 사본 ' + MU322.length + '벌(고친 줄을 하나씩 되돌림)이 전부 ✗', mres322.length === 0, mres322.join(' · '));
+} catch (e) { console.log('  (C322 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);
