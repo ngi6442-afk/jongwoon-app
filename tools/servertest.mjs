@@ -12091,7 +12091,8 @@ function J91a(x) { return JSON.stringify(x); }
   const ADS = [
     ['광고 성과', { source: 'adwatch', title: '파워링크 주간 성과', date: TDC, alerts: ['[파워링크 주간 2026-11-23~2026-11-29] 노출 10 · 클릭 1 · 총비용 1,000원', '[가짜 캠페인] 노출 10 · 클릭 1 · 비용 1,000원'] }],
     ['광고 수집 실패', { source: 'adwatch', title: '파워링크 주간 성과', date: TDC, alerts: ['[파워링크] 수집 실패: 가짜 — API 키·권한 확인 필요'] }],
-    ['광고 4줄 이상', { source: 'adwatch', title: '파워링크 주간 성과', date: TDC, alerts: ['[파워링크 주간 x] a', '[가1] b', '[가2] c', '[가3] d', '[가4] e'] }]];
+    ['광고 4줄 이상', { source: 'adwatch', title: '파워링크 주간 성과', date: TDC, alerts: ['[파워링크 주간 x] a', '[가1] b', '[가2] c', '[가3] d', '[가4] e'] }],
+    ['광고 글 안에 머리(접두 아님)', { source: 'adwatch', title: '파워링크 주간 성과', date: TDC, alerts: ['[가짜 캠페인] 문구 [법령 개정 감지] 가짜법: a', '가짜 [계약 배경 재확인] 줄'] }]];
   const LAWS = [   // 법령 감시 회차 + 애매한 회차(종전대로 법령 감시)
     ['신형', LAW0],
     ['옛 꼴(source 없음)', { date: TDC, alerts: ['[포털 변동 감지] 가짜 포털: x'] }],
@@ -12100,10 +12101,15 @@ function J91a(x) { return JSON.stringify(x); }
     ['source 없음·title만', { title: '가짜 제목', date: TDC, alerts: ['가짜 글 2'] }],
     ['source 글자 아님', { source: 7, date: TDC, alerts: ['가짜 글 3'] }],
     ['source 빈 글자', { source: '', date: TDC, alerts: ['가짜 글 4'] }],
+    ['다른 source + 법령 개정 머리', { source: 'adwatch', date: TDC, alerts: ['[법령 개정 감지] 가짜머리법: a → b'] }],
+    ['다른 source + 포털 머리', { source: 'adwatch', date: TDC, alerts: ['[포털 변동 감지] 가짜 포털 2: y'] }],
+    ['다른 source + 선임 머리', { source: 'adwatch', date: TDC, alerts: ['[선임 의무] 가짜 선임 c161'] }],
     ['다른 source + 계약 배경 머리', { source: 'adwatch', date: TDC, alerts: ['[계약 배경 재확인] 개정 감지 1행'] }],
     ['다른 source + 문턱 머리', { source: 'adwatch', date: TDC, alerts: ['가짜 앞줄', '[문턱 접근 예고] 가짜'] }],
     ['다른 source + bg_recheck 칸', { source: 'other', date: TDC, alerts: ['가짜 글 5'], bg_recheck: [] }],
-    ['다른 source + law_changed 칸', { source: 'other', date: TDC, alerts: ['가짜 글 6'], law_changed: [{ name: '가짜령', date: TDC }] }]];
+    ['다른 source + bg_recheck 배열 아닌 값', { source: 'other', date: TDC, alerts: ['가짜 글 7'], bg_recheck: 'x' }],
+    ['다른 source + law_changed 칸', { source: 'other', date: TDC, alerts: ['가짜 글 6'], law_changed: [{ name: '가짜령', date: TDC }] }],
+    ['다른 source + law_changed 빈 배열', { source: 'other', date: TDC, alerts: ['가짜 글 8'], law_changed: [] }]];
   const resetC = () => { mem.gw_data = JSON.parse(snapC); KC.forEach((k) => { delete mem.gw_data[k]; }); blobsMock.hooks.failGet = null; process.env.BIDS_INGEST_KEY = 'test-ingest-key'; };
   const stepC = async (lw, body) => { const calls = []; pushMock.sendTo = async (ids, p) => { calls.push({ ids: ids.slice().sort(), p }); return { sent: ids.length, removed: 0 }; };
     const before = rawC(); const r = await lw.handler(evC(body)); pushMock.sendTo = savedSendC;
@@ -12152,13 +12158,19 @@ function J91a(x) { return JSON.stringify(x); }
       ['  if (alerts.some((a) => LAW_HEADS.some((h) => a.indexOf(h) === 0))) return true;\n', ''],
       ['a.indexOf(h) === 0)', 'a.indexOf(h) === 0 && a === alerts[0])'],
       ["'[문턱 접근 예고]', '[계약 배경'];", "'[문턱 접근 예고]'];"],
-      ['.trim().toLowerCase()', '']];
+      ['.trim().toLowerCase()', ''],
+      ["'[법령 개정 감지]', '[포털 변동 감지]',", "'[포털 변동 감지]',"],
+      ["'[포털 변동 감지]', '[선임 의무]',", "'[선임 의무]',"],
+      ["'[선임 의무]', '[문턱 접근 예고]',", "'[문턱 접근 예고]',"],
+      ['a.indexOf(h) === 0)', 'a.indexOf(h) >= 0)'],
+      ['d.bg_recheck !== undefined', 'Array.isArray(d.bg_recheck)'],
+      ['d.law_changed !== undefined', '(Array.isArray(d.law_changed) && d.law_changed.length > 0)']];
     const killC = [];
     for (const [from, to] of MUTC) {
       let ok; try { ok = (await chkC(loadC(mutC(from, to)))).ok; } catch (e) { ok = 'err ' + e.message; }
       if (ok !== false) killC.push(from.trim().slice(0, 60) + (ok === true ? ' 안 깨짐' : ' ' + ok));
     }
-    T('45-C161 ④ 결함 사본 ' + MUTC.length + '개(가리기 없음 = 종전 · 애매를 남으로 · source lawwatch·bg_recheck·law_changed·경보 머리 표식 하나씩 뺌 · 첫 줄만 봄 · 계약 배경 머리 뺌 · 대소문자·빈칸 안 다듬음) = 모두 ✗', killC.length === 0, killC.join(' | '));
+    T('45-C161 ④ 결함 사본 ' + MUTC.length + '개(가리기 없음 = 종전 · 애매를 남으로 · source lawwatch·bg_recheck·law_changed·경보 머리 표식 하나씩 뺌 · 첫 줄만 봄 · 계약 배경 머리 뺌 · 대소문자·빈칸 안 다듬음 · 법령 개정·포털·선임 머리 하나씩 뺌 · 글 안 어디든 머리 · bg_recheck 배열만 · law_changed 빈 배열 아님만) = 모두 ✗', killC.length === 0, killC.join(' | '));
   } catch (e) { T('45-C161 ④ 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
   finally { mem.gw_data = JSON.parse(snapC); pushMock.sendTo = savedSendC; pushMock.tierCtx = savedTCC; blobsMock.hooks.failGet = null; process.env.BIDS_INGEST_KEY = savedKeyC; }
 }

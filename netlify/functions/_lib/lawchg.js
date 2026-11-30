@@ -2,7 +2,7 @@
 
 // P1 판7(원장 C102) 법령 개정 감지 목록 — gw-lawwatch(쌓기)·gw-data lic_recheck_get(읽기) 공용.
 //   저장 = 별도 키 CHANGED_KEY('lawwatch:changed' {schema, items:[{name, date, mst, prev_mst}], ts}) — lawwatch:last(경보 전문·bg_recheck)와 나눔.
-//     gw-lawwatch는 이 키 읽기에 성공했을 때만(없음 = 빈 목록) 합쳐 씀 · 못 읽으면 안 씀(누적을 덮지 않음) · 바뀐 것이 없으면 안 씀(adwatch 등 감지 없는 회차).
+//     gw-lawwatch는 이 키 읽기에 성공했을 때만(없음 = 빈 목록) 합쳐 씀 · 못 읽으면 안 씀(누적을 덮지 않음) · 바뀐 것이 없으면 안 씀(감지 없는 회차) · 광고(adwatch 등) 회차는 이 키·lawwatch:last 둘 다 안 씀(45-C161 ④ gw-lawwatch fromLawwatch).
 //   원천 = 수집기 POST law_changed + 경보 글 '[법령 개정 감지] 이름: …'(날짜 = 그 회차 date — 11/9 감지분·이 키 쓰기를 못 한 회차가 lawwatch:last에 남은 꼴).
 //     gw-lawwatch는 덮기 전 앞 판 lawwatch:last의 경보 글 감지분도 주워 담고, lic_recheck_get은 이 키 + 지금 lawwatch:last 경보 글을 합쳐 내린다.
 //   같은 법령은 가장 늦은 감지 날짜 하나만 · 2년(KEEP_DAYS) 넘은 감지는 뺌 · 최대 MAX건.
