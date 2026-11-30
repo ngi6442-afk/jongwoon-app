@@ -26798,7 +26798,7 @@ try {
     r590.ok && M590.every((v) => v === false), JSON.stringify({ r: r590.info, mut: M590 }));
 } catch (e) { console.log('  (v590 검사 생략 — ' + e.message + ')'); fails++; }
 
-// ── T285(v591 — 착공·준공 건설 공문 머리글·주소 = 과거 실물 13건·등록 양식 꼴 · 원장 T285): xgBuildEdits의 XG_CO 실행 검사
+// ── T285(v591 — 착공·준공 건설 공문 머리글·주소 = 과거 실물 14건·등록 양식 꼴 · 원장 T285): xgBuildEdits의 XG_CO 실행 검사
 try {
   const idx285 = readFileSync(join(ROOT, 'index.html'), 'utf8');
   const chk285 = (src) => {
@@ -26832,7 +26832,7 @@ try {
     const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
     const ftv = cut(d.ft, '\n### v591 (11/30)', '\n### '), tlv = cut(d.tl, '\n## v591 ', '\n## ');
     const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
-    const FT = ['`공문!A4`', '`기본정보 입력!B7`', '원장 T285', '13건'];
+    const FT = ['`공문!A4`', '`기본정보 입력!B7`', '원장 T285', '14건'];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const ok = /기준: v591 \(2026-11-30\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 5 && gate.length === 2 && scr.length === 3 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**T285(v591') > 0
