@@ -26783,9 +26783,9 @@ try {
     const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
     const FT = ["`rsPendX`", "원장 C307"];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
-    const ok = /기준: v590 \(2026-11-30\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 7 && gate.length === 2 && scr.length === 5 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 590 && ftv.length > 0 && mF.length === 0 && cb.length === 7 && gate.length === 2 && scr.length === 5 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**C331(v590') > 0
-      && /SHELL_CACHE = 'jw-shell-v590'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 590;
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
   };
   const r590 = chk590(D590);
@@ -26797,6 +26797,57 @@ try {
   T('v590 문서·판 번호(정확 검사): FEATURES 기준 v590 (2026-11-30)·v590 절(C331) · TESTLIST v590 칸 7(화면·운영 확인 5 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v590 · 결함 사본(기준 줄·sw·FEATURES 낱말·CLAUDE.md·게이트 칸) 모두 ✗',
     r590.ok && M590.every((v) => v === false), JSON.stringify({ r: r590.info, mut: M590 }));
 } catch (e) { console.log('  (v590 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── T285(v591 — 착공·준공 건설 공문 머리글·주소 = 과거 실물 13건·등록 양식 꼴 · 원장 T285): xgBuildEdits의 XG_CO 실행 검사
+try {
+  const idx285 = readFileSync(join(ROOT, 'index.html'), 'utf8');
+  const chk285 = (src) => {
+    const m = src.match(/var XG_CO=\{ env:\{[\s\S]*?\} \};/);
+    if (!m) return { ok: false, info: 'XG_CO 없음' };
+    const CO = new Function(m[0] + ' return XG_CO;')();
+    const HEAD = '☎ (054)291-1204,1202  FAX (054)291-1214';
+    const ok = CO.con.a4 === '우 37899   경상북도 포항시 남구 정몽주로 823-10(청림동)   ' + HEAD
+      && CO.con.addr === '경북 포항시 남구 정몽주로 823-10(청림동)'
+      && CO.con.no === '㈜종운건설' && CO.con.tel === '054-291-1202'
+      && CO.env.addr === '경북 포항시 남구 서원재로 1(호동)' && CO.env.tel === '054-291-1204'
+      && /var gmCo=\(coKey==="con"\) \? \[\["A2",co\.a2,"s"\],\["A4",co\.a4,"s"\],\["A29",co\.sign,"s"\]\] : \[\];/.test(src)
+      && /if\(coKey==="con"\)\{ ed\.push\(\["B7",co\.addr,"s"\],\["B8",co\.no,"s"\],\["B10",co\.tel,"s"\]\); \}/.test(src);
+    return { ok, info: { a4: CO.con.a4.length, addr: CO.con.addr.slice(0, 2) } };
+  };
+  const r285 = chk285(idx285);
+  const M285 = [
+    chk285(idx285.replace('291-1204,1202  FAX (054)291-1214",\n                     sign:"주 식 회 사  종 운 건 설', '291-1202",\n                     sign:"주 식 회 사  종 운 건 설')).ok,
+    chk285(idx285.replace('addr:"경북 포항시 남구 정몽주로 823-10(청림동)"', 'addr:"경상북도 포항시 남구 정몽주로 823-10(청림동)"')).ok,
+    chk285(idx285.replace('addr:"경북 포항시 남구 서원재로 1(호동)", tel:"054-291-1204"}', 'addr:"경북 포항시 남구 정몽주로 823-10(청림동)", tel:"054-291-1204"}')).ok,
+    chk285(idx285.replace('["A4",co.a4,"s"],', '')).ok];
+  T('T285 건설 공문 머리글·주소: XG_CO.con.a4 = 실물 꼴(전화 두 번호 + 팩스) · con.addr = 경북 … · con.tel·환경 값 그대로 · A4·B7 쓰기 줄 그대로 · 결함 사본(옛 머리글·옛 주소·환경 주소 바뀜·A4 쓰기 빠짐) 모두 ✗',
+    r285.ok && M285.every((v) => v === false), JSON.stringify({ r: r285.info, mut: M285 }));
+} catch (e) { console.log('  (T285 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v591(T285 착공·준공 건설 공문 머리글·주소 · 원장 T285): 실행 검사는 위 T285 블록 · 여기는 문서·판 번호 정확 검사
+try {
+  const rd591 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D591 = { ft: rd591('FEATURES.md'), tl: rd591('TESTLIST.md'), sw: rd591('sw.js'), cl: rd591('CLAUDE.md') };
+  const chk591 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v591 (11/30)', '\n### '), tlv = cut(d.tl, '\n## v591 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ['`공문!A4`', '`기본정보 입력!B7`', '원장 T285', '13건'];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const ok = /기준: v591 \(2026-11-30\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 5 && gate.length === 2 && scr.length === 3 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**T285(v591') > 0
+      && /SHELL_CACHE = 'jw-shell-v591'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
+  };
+  const r591 = chk591(D591);
+  const mu591 = (k, f) => chk591(Object.assign({}, D591, { [k]: f(D591[k]) })).ok;
+  const M591 = [mu591('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v590 (')), mu591('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v590'")),
+    mu591('ft', (s) => s.split('`공문!A4`').join('공문 A4')),
+    mu591('cl', (s) => s.replace('**T285(v591', 'T285(')),
+    mu591('tl', (s) => s.replace('\n- [x] (AI) `uismoke` T285 블록', '\n- (AI) `uismoke` T285 블록'))];
+  T('v591 문서·판 번호(정확 검사): FEATURES 기준 v591 (2026-11-30)·v591 절(T285) · TESTLIST v591 칸 5(화면·운영 확인 3 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v591 · 결함 사본 모두 ✗',
+    r591.ok && M591.every((v) => v === false), JSON.stringify({ r: r591.info, mut: M591 }));
+} catch (e) { console.log('  (v591 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);
