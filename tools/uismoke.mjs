@@ -26859,9 +26859,9 @@ try {
     const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
     const FT = ["`fromLawwatch`", "원장 C161"];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
-    const ok = /기준: v592 \(2026-11-30\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 592 && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**C161(v592') > 0
-      && /SHELL_CACHE = 'jw-shell-v592'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 592;
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
   };
   const r592 = chk592(D592);
@@ -26873,6 +26873,31 @@ try {
   T('v592 문서·판 번호(정확 검사): FEATURES 기준 v592 (2026-11-30)·v592 절(C161) · TESTLIST v592 칸 4(화면·운영 확인 2 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v592 · 결함 사본(기준 줄·sw·FEATURES 낱말·CLAUDE.md·게이트 칸) 모두 ✗',
     r592.ok && M592.every((v) => v === false), JSON.stringify({ r: r592.info, mut: M592 }));
 } catch (e) { console.log('  (v592 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v593(38-T321 — 집 PC 잠금해제 브리핑 재생기 · 체크 38 D2): 실행 검사는 아래 '체크 38 D2' 블록·servertest '체크 38 D2' · 여기는 문서·판 번호 정확 검사
+try {
+  const rd593 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D593 = { ft: rd593('FEATURES.md'), tl: rd593('TESTLIST.md'), sw: rd593('sw.js'), cl: rd593('CLAUDE.md') };
+  const chk593 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v593 (11/30)', '\n### '), tlv = cut(d.tl, '\n## v593 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ["`brief:devseen:<id>`", "원장 38-T321"];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const ok = /기준: v593 \(2026-11-30\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 6 && gate.length === 2 && scr.length === 4 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**38-T321(v593') > 0
+      && /SHELL_CACHE = 'jw-shell-v593'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
+  };
+  const r593 = chk593(D593);
+  const mu593 = (k, f) => chk593(Object.assign({}, D593, { [k]: f(D593[k]) })).ok;
+  const M593 = [mu593('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v592 (')), mu593('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v592'")),
+    mu593('ft', (s) => s.split('`brief:devseen:<id>`').join('brief:devseen')),
+    mu593('cl', (s) => s.replace('**38-T321(v593', '38-T321(')),
+    mu593('tl', (s) => s.replace('\n- [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 38D2_게이트_배포전_1130.txt', '\n- (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 38D2_게이트_배포전_1130.txt'))];
+  T('v593 문서·판 번호(정확 검사): FEATURES 기준 v593 (2026-11-30)·v593 절(38-T321) · TESTLIST v593 칸 6(운영 확인 4 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v593 · 결함 사본(기준 줄·sw·FEATURES 낱말·CLAUDE.md·게이트 칸) 모두 ✗',
+    r593.ok && M593.every((v) => v === false), JSON.stringify({ r: r593.info, mut: M593 }));
+} catch (e) { console.log('  (v593 검사 생략 — ' + e.message + ')'); fails++; }
 // 체크 38 D2 집 PC 재생기 — 관리자 카드 배선(짝 코드 등록·폐기 confirm·표식 지우기 confirm·서버 갈래) · w/brief.html 인라인 스크립트 파싱(vm.Script)·외부 출처 없음·부르는 action 4개만
 try {
   const vm38 = createRequire(import.meta.url)('vm');
