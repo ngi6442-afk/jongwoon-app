@@ -26834,9 +26834,9 @@ try {
     const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
     const FT = ['`공문!A4`', '`기본정보 입력!B7`', '원장 T285', '14건'];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
-    const ok = /기준: v591 \(2026-11-30\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 5 && gate.length === 2 && scr.length === 3 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 591 && ftv.length > 0 && mF.length === 0 && cb.length === 5 && gate.length === 2 && scr.length === 3 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**T285(v591') > 0
-      && /SHELL_CACHE = 'jw-shell-v591'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 591;
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
   };
   const r591 = chk591(D591);
@@ -26848,6 +26848,31 @@ try {
   T('v591 문서·판 번호(정확 검사): FEATURES 기준 v591 (2026-11-30)·v591 절(T285) · TESTLIST v591 칸 5(화면·운영 확인 3 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v591 · 결함 사본 모두 ✗',
     r591.ok && M591.every((v) => v === false), JSON.stringify({ r: r591.info, mut: M591 }));
 } catch (e) { console.log('  (v591 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v592(C161 — 광고 수집기 회차가 법령 감시 기록을 덮지 않음 · 원장 C161 ④): 실행 검사는 servertest '45-C161 ④' 블록 · 여기는 문서·판 번호 정확 검사
+try {
+  const rd592 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D592 = { ft: rd592('FEATURES.md'), tl: rd592('TESTLIST.md'), sw: rd592('sw.js'), man: rd592('MANUAL.html'), cl: rd592('CLAUDE.md') };
+  const chk592 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v592 (11/30)', '\n### '), tlv = cut(d.tl, '\n## v592 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ["`fromLawwatch`", "원장 C161"];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const ok = /기준: v592 \(2026-11-30\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**C161(v592') > 0
+      && /SHELL_CACHE = 'jw-shell-v592'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
+  };
+  const r592 = chk592(D592);
+  const mu592 = (k, f) => chk592(Object.assign({}, D592, { [k]: f(D592[k]) })).ok;
+  const M592 = [mu592('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v591 (')), mu592('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v591'")),
+    mu592('ft', (s) => s.split('`fromLawwatch`').join('fromLawwatch')),
+    mu592('cl', (s) => s.replace('**C161(v592', 'C161(')),
+    mu592('tl', (s) => s.replace('\n- [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 C161_게이트_배포전_1130.txt', '\n- (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 C161_게이트_배포전_1130.txt'))];
+  T('v592 문서·판 번호(정확 검사): FEATURES 기준 v592 (2026-11-30)·v592 절(C161) · TESTLIST v592 칸 4(화면·운영 확인 2 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v592 · 결함 사본(기준 줄·sw·FEATURES 낱말·CLAUDE.md·게이트 칸) 모두 ✗',
+    r592.ok && M592.every((v) => v === false), JSON.stringify({ r: r592.info, mut: M592 }));
+} catch (e) { console.log('  (v592 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);
