@@ -11934,11 +11934,13 @@ function J91a(x) { return JSON.stringify(x); }
     let r = await lw.handler(ev7({ source: 'lawwatch', date: TD7, alerts: ['[선임 의무] 가짜 선임 2'], bg_recheck: [] })); let L = mem.gw_data['lawwatch:last'];
     if (!(r.statusCode === 200 && L && Object.keys(L).sort().join() === 'alerts,bg_recheck,date,schema,ts' && L.alerts.length === 1 && L.date === TD7 && JSON.stringify(nd7()) === JSON.stringify(['가짜환경법 시행규칙@' + dAgo7(5)]))) got.push('주워 담기 ' + JSON.stringify([L, mem.gw_data[CK7]]));
     if (!(pushMock.calls.length === pc + 1 && pushMock.calls[pc].title === '법령 워치 — 선임 1건' && pushMock.calls[pc].body === '[선임 의무] 가짜 선임 2' && pushMock.calls[pc].tag === 'lawwatch')) got.push('푸시 ' + JSON.stringify(pushMock.calls[pc]));
-    // (가2) 감지 없는 회차(adwatch 꼴 — law_changed 없음·주워 담을 것 없음) = 별도 키 무변(쓰기 0)
+    // (가2) 감지 없는 회차(adwatch 꼴 — law_changed 없음·주워 담을 것 없음) = 별도 키 무변(쓰기 0) · 45-C161 ④ lawwatch:last도 앞 법령 회차 그대로(광고 글로 안 덮음)
     if (mem.gw_data[CK7]) mem.gw_data[CK7].ts = 1;   // 다시 쓰면 ts가 바뀜
     const k0 = JSON.stringify(mem.gw_data[CK7]);
     r = await lw.handler(ev7({ source: 'adwatch', title: '가짜 광고 주간', date: TD7, alerts: ['가짜 광고 경보'] }));
-    if (!(r.statusCode === 200 && JSON.stringify(mem.gw_data[CK7]) === k0 && mem.gw_data['lawwatch:last'].alerts[0] === '가짜 광고 경보')) got.push('감지 없음 무변');
+    if (!(r.statusCode === 200 && JSON.stringify(mem.gw_data[CK7]) === k0 && mem.gw_data['lawwatch:last'].alerts[0] === '[선임 의무] 가짜 선임 2')) got.push('감지 없음 무변');
+    r = await lw.handler(ev7({ source: 'lawwatch', date: TD7, alerts: ['[선임 의무] 가짜 선임 2b'], bg_recheck: [] }));   // 45-C161 ④ 감지 없는 법령 회차도 별도 키 쓰기 0(광고 회차는 이제 여기까지 안 옴)
+    if (!(r.statusCode === 200 && JSON.stringify(mem.gw_data[CK7]) === k0 && mem.gw_data['lawwatch:last'].alerts[0] === '[선임 의무] 가짜 선임 2b')) got.push('감지 없는 법령 회차 무변');
     // (나) 수집기 law_changed + 경보 글 → 합침(같은 법령 하나 · 늦은 날짜 순 · mst 보관)
     r = await lw.handler(ev7({ source: 'lawwatch', date: TD7, alerts: ['[법령 개정 감지] 가짜안전법: 1 → 2 — x'], bg_recheck: [], law_changed: [{ name: '가짜안전법', date: TD7, mst: 5, prev_mst: 4 }] }));
     if (JSON.stringify(nd7()) !== JSON.stringify(['가짜안전법@' + TD7 + '#5', '가짜환경법 시행규칙@' + dAgo7(5)])) got.push('합침 ' + JSON.stringify(nd7()));
@@ -11953,7 +11955,9 @@ function J91a(x) { return JSON.stringify(x); }
     blobsMock.hooks.failGet = (k) => k === CK7;
     r = await lw.handler(ev7({ source: 'lawwatch', date: TD7, alerts: ['[법령 개정 감지] 가짜새법: 1 → 2'] })); blobsMock.hooks.failGet = null;
     if (!(r.statusCode === 200 && JSON.stringify(mem.gw_data[CK7]) === k1 && mem.gw_data['lawwatch:last'].alerts[0].indexOf('가짜새법') > 0)) got.push('못 읽음 ' + JSON.stringify(nd7()));
-    r = await lw.handler(ev7({ source: 'adwatch', date: TD7, alerts: ['가짜 광고 경보 2'] }));
+    r = await lw.handler(ev7({ source: 'adwatch', date: TD7, alerts: ['가짜 광고 경보 2'] }));   // 45-C161 ④ 광고 회차 = 두 키 무변(주워 담기는 다음 법령 회차 몫)
+    if (!(r.statusCode === 200 && JSON.stringify(mem.gw_data[CK7]) === k1 && mem.gw_data['lawwatch:last'].alerts[0].indexOf('가짜새법') > 0)) got.push('광고 회차 무변 ' + JSON.stringify(nd7()));
+    r = await lw.handler(ev7({ source: 'lawwatch', date: TD7, alerts: ['[선임 의무] 가짜 선임 3'], bg_recheck: [] }));
     if (!(nd7().length === 4 && nd7().indexOf('가짜새법@' + TD7) >= 0 && nd7().indexOf('가짜안전법@' + TD7 + '#5') >= 0)) got.push('다음 회차 주워 담기 ' + JSON.stringify(nd7()));
     // (마) date 없는 본문 = 오늘(KST) · 꼴 틀린 law_changed 줄 무시
     delete mem.gw_data['lawwatch:last']; delete mem.gw_data[CK7];
@@ -12066,6 +12070,97 @@ function J91a(x) { return JSON.stringify(x); }
     T('P1 판7 ④ 결함 사본 ' + MUT7.length + '개(앞 판 안 읽음·앞 판 안 합침·보관 안 함·앞 판 못 읽으면 던짐 · 숨김 통과·못 읽음을 빈 목록·MST까지 내림·기기 통과 · 관리자 아닌 통째 저장 이월·좁은 저장 허용 칸 · 이름 정규화·미래 날짜·2년·같은 법령 늦은 날짜·최대·경보 글 안 뽑음·다른 경보도 뽑음·없는 날짜·날짜 못 정함) = 모두 ✗', kill7.length === 0, kill7.join(' | '));
   } catch (e) { T('P1 판7 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
   finally { reset7(); process.env.BIDS_INGEST_KEY = savedKey7; }
+}
+
+{ // ---- 45-C161 ④(11/30) gw-lawwatch 보낸 쪽 가리기 — 광고 주간 성과(appdata adwatch.py: {source:'adwatch', title, date, alerts}) 회차는 lawwatch:last·lawwatch:changed를 건드리지 않음 ----
+  //   ① 광고 회차(성과·수집 실패·푸시 실패) = 두 키 글자까지 무변 · 푸시(제목·본문·태그·받는 사람)·응답 = 종전 사본과 같음
+  //   ② 법령 감시 회차·애매한 회차(source 없음·글자 아님·title만 등) = 보관 · 종전 사본과 저장 꼴(ts 뺌)·푸시·응답 같음
+  //   ③ 결함 사본(가리기 없음 = 종전·애매를 남으로·표식 하나씩 뺌) = 모두 ✗
+  const fsC = require('fs'), ModC = require('module');
+  const FLWC = join(FN, 'gw-lawwatch.js'), SLWC = fsC.readFileSync(FLWC, 'utf8');
+  const loadC = (src) => { const m = new ModC(FLWC); m.filename = FLWC; m.paths = ModC._nodeModulePaths(dirname(FLWC)); m._compile(src, FLWC); return m.exports; };
+  const mutC = (from, to) => { if (SLWC.split(from).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + from.slice(0, 60)); return SLWC.replace(from, () => to); };
+  const GUARDC = '  if (fromLawwatch(d, alerts)) {   // 45-C161 ④';
+  const savedKeyC = process.env.BIDS_INGEST_KEY, savedSendC = pushMock.sendTo, savedTCC = pushMock.tierCtx, snapC = JSON.stringify(mem.gw_data);
+  const KC = ['lawwatch:last', 'lawwatch:changed'];
+  const rawC = () => KC.map((k) => JSON.stringify(mem.gw_data[k])).join(' | ');
+  const noTsC = () => KC.map((k) => (mem.gw_data[k] === undefined ? 'none' : JSON.stringify(Object.assign({}, mem.gw_data[k], { ts: 0 })))).join(' | ');
+  const evC = (body) => ({ httpMethod: 'POST', headers: { 'x-ingest-key': 'test-ingest-key' }, body: JSON.stringify(body) });
+  const TDC = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const LAW0 = { source: 'lawwatch', date: TDC, alerts: ['[법령 개정 감지] 가짜안전법: 1 → 2 — x', '[선임 의무] 가짜 선임'], bg_recheck: [{ id: 'c161', law: '가짜안전법', mst: 2 }], law_changed: [{ name: '가짜안전법', date: TDC, mst: 2, prev_mst: 1 }] };
+  const ADS = [
+    ['광고 성과', { source: 'adwatch', title: '파워링크 주간 성과', date: TDC, alerts: ['[파워링크 주간 2026-11-23~2026-11-29] 노출 10 · 클릭 1 · 총비용 1,000원', '[가짜 캠페인] 노출 10 · 클릭 1 · 비용 1,000원'] }],
+    ['광고 수집 실패', { source: 'adwatch', title: '파워링크 주간 성과', date: TDC, alerts: ['[파워링크] 수집 실패: 가짜 — API 키·권한 확인 필요'] }],
+    ['광고 4줄 이상', { source: 'adwatch', title: '파워링크 주간 성과', date: TDC, alerts: ['[파워링크 주간 x] a', '[가1] b', '[가2] c', '[가3] d', '[가4] e'] }]];
+  const LAWS = [   // 법령 감시 회차 + 애매한 회차(종전대로 법령 감시)
+    ['신형', LAW0],
+    ['옛 꼴(source 없음)', { date: TDC, alerts: ['[포털 변동 감지] 가짜 포털: x'] }],
+    ['source lawwatch·표식 없는 글', { source: 'lawwatch', date: TDC, alerts: ['가짜 법령 워치 조회 실패'] }],
+    ['source 대문자·빈칸', { source: ' LawWatch ', date: TDC, alerts: ['가짜 글 1'] }],
+    ['source 없음·title만', { title: '가짜 제목', date: TDC, alerts: ['가짜 글 2'] }],
+    ['source 글자 아님', { source: 7, date: TDC, alerts: ['가짜 글 3'] }],
+    ['source 빈 글자', { source: '', date: TDC, alerts: ['가짜 글 4'] }],
+    ['다른 source + 계약 배경 머리', { source: 'adwatch', date: TDC, alerts: ['[계약 배경 재확인] 개정 감지 1행'] }],
+    ['다른 source + 문턱 머리', { source: 'adwatch', date: TDC, alerts: ['가짜 앞줄', '[문턱 접근 예고] 가짜'] }],
+    ['다른 source + bg_recheck 칸', { source: 'other', date: TDC, alerts: ['가짜 글 5'], bg_recheck: [] }],
+    ['다른 source + law_changed 칸', { source: 'other', date: TDC, alerts: ['가짜 글 6'], law_changed: [{ name: '가짜령', date: TDC }] }]];
+  const resetC = () => { mem.gw_data = JSON.parse(snapC); KC.forEach((k) => { delete mem.gw_data[k]; }); blobsMock.hooks.failGet = null; process.env.BIDS_INGEST_KEY = 'test-ingest-key'; };
+  const stepC = async (lw, body) => { const calls = []; pushMock.sendTo = async (ids, p) => { calls.push({ ids: ids.slice().sort(), p }); return { sent: ids.length, removed: 0 }; };
+    const before = rawC(); const r = await lw.handler(evC(body)); pushMock.sendTo = savedSendC;
+    return { code: r.statusCode, body: r.body, calls: JSON.stringify(calls), before, after: rawC(), kept: noTsC() }; };
+  const chkC = async (lw) => { const got = []; resetC();
+    const s0 = await stepC(lw, LAW0); const adminIds = s0.calls;
+    if (!(s0.code === 200 && mem.gw_data['lawwatch:last'] && mem.gw_data['lawwatch:last'].bg_recheck[0].id === 'c161' && mem.gw_data['lawwatch:changed'])) got.push('법령 회차 보관 ' + s0.kept);
+    for (const [lb, b] of ADS) {
+      const s = await stepC(lw, b), c = JSON.parse(s.calls);
+      const wantBody = b.alerts.slice(0, 3).join('\n').slice(0, 280) + (b.alerts.length > 3 ? ' 외 ' + (b.alerts.length - 3) + '건' : '');
+      if (s.after !== s.before) got.push(lb + ' 덮음');
+      if (!(s.code === 200 && c.length === 1 && c[0].p.title === '파워링크 주간 성과' && c[0].p.body === wantBody && c[0].p.tag === 'lawwatch' && c[0].p.url === './' && JSON.stringify(c[0].ids) === JSON.stringify(JSON.parse(adminIds)[0].ids))) got.push(lb + ' 푸시 ' + s.calls);
+      if (s.body !== JSON.stringify({ status: 'OK', sent: c.length ? c[0].ids.length : -1 })) got.push(lb + ' 응답 ' + s.body);
+    }
+    pushMock.tierCtx = async () => { throw new Error('가짜 푸시 실패'); };   // 푸시가 죽은 광고 회차도 보관 0 · 200 + note
+    try { const sf = await stepC(lw, ADS[0][1]); if (!(sf.after === sf.before && sf.code === 200 && /PUSH_FAILED/.test(sf.body))) got.push('광고 푸시 실패 ' + sf.body); } finally { pushMock.tierCtx = savedTCC; }
+    for (const [lb, b] of LAWS) {
+      const s = await stepC(lw, b), L = mem.gw_data['lawwatch:last'];
+      if (!(s.code === 200 && L && JSON.stringify(L.alerts) === JSON.stringify(b.alerts) && L.date === b.date)) got.push(lb + ' 안 보관 ' + s.after);
+    }
+    return { ok: got.length === 0, info: got };
+  };
+  try {
+    process.env.BIDS_INGEST_KEY = 'test-ingest-key';
+    const NEW = require(FLWC), OLD = loadC(mutC(GUARDC, '  {   // 45-C161 ④'));   // OLD = 가리기 없는 종전 동작
+    const R1 = await chkC(NEW);
+    T('45-C161 ④ gw-lawwatch 광고 회차(adwatch 꼴 성과·수집 실패·4줄 이상·푸시 실패) = lawwatch:last·lawwatch:changed 글자까지 무변(계약 bg_recheck 보존) · 푸시 제목(title)·본문·태그·받는 사람(관리자)·응답 종전 · 법령 감시·애매한 회차(source 없음·글자 아님·빈 글자·title만·대소문자·표식 있는 다른 source) = 보관', R1.ok, JSON.stringify(R1.info));
+    // ② 종전 사본과 대조 — 법령·애매 회차는 같은 순서로 돌려 저장(ts 뺌)·푸시·응답이 같아야 · 광고 회차는 같은 출발 상태에서 푸시·응답만 같아야
+    const diffs = [];
+    const seqOf = async (lw) => { resetC(); const out = []; for (const [lb, b] of LAWS) out.push([lb, await stepC(lw, b)]); return out; };
+    const a = await seqOf(NEW), o = await seqOf(OLD);
+    a.forEach(([lb, s], i) => { const t = o[i][1]; if (s.code !== t.code || s.body !== t.body || s.calls !== t.calls || s.kept !== t.kept) diffs.push(lb + ' ' + JSON.stringify([s, t])); });
+    for (const [lb, b] of ADS) {
+      resetC(); await stepC(NEW, LAW0); const sn = await stepC(NEW, b);
+      resetC(); await stepC(OLD, LAW0); const so = await stepC(OLD, b);
+      if (sn.code !== so.code || sn.body !== so.body || sn.calls !== so.calls) diffs.push(lb + ' 푸시·응답 ' + JSON.stringify([sn, so]));
+      if (so.after === so.before) diffs.push(lb + ' 종전 사본이 안 덮음(대조 무의미)');
+    }
+    T('45-C161 ④ 종전 사본(가리기 없음) 대조: 법령·애매 회차 ' + LAWS.length + '장면 저장 꼴(ts 뺌)·푸시·응답 같음 · 광고 회차 ' + ADS.length + '장면 푸시·응답 같음(종전은 덮고 지금은 안 덮음)', diffs.length === 0, diffs.join(' | ').slice(0, 600));
+    const MUTC = [
+      [GUARDC, '  {   // 45-C161 ④'],
+      ['  return !src;\n', '  return false;\n'],
+      ["  if (src === 'lawwatch' || d.bg_recheck", '  if (d.bg_recheck'],
+      [' || d.bg_recheck !== undefined || ', ' || '],
+      [' || d.law_changed !== undefined) return true;', ') return true;'],
+      ['  if (alerts.some((a) => LAW_HEADS.some((h) => a.indexOf(h) === 0))) return true;\n', ''],
+      ['a.indexOf(h) === 0)', 'a.indexOf(h) === 0 && a === alerts[0])'],
+      ["'[문턱 접근 예고]', '[계약 배경'];", "'[문턱 접근 예고]'];"],
+      ['.trim().toLowerCase()', '']];
+    const killC = [];
+    for (const [from, to] of MUTC) {
+      let ok; try { ok = (await chkC(loadC(mutC(from, to)))).ok; } catch (e) { ok = 'err ' + e.message; }
+      if (ok !== false) killC.push(from.trim().slice(0, 60) + (ok === true ? ' 안 깨짐' : ' ' + ok));
+    }
+    T('45-C161 ④ 결함 사본 ' + MUTC.length + '개(가리기 없음 = 종전 · 애매를 남으로 · source lawwatch·bg_recheck·law_changed·경보 머리 표식 하나씩 뺌 · 첫 줄만 봄 · 계약 배경 머리 뺌 · 대소문자·빈칸 안 다듬음) = 모두 ✗', killC.length === 0, killC.join(' | '));
+  } catch (e) { T('45-C161 ④ 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
+  finally { mem.gw_data = JSON.parse(snapC); pushMock.sendTo = savedSendC; pushMock.tierCtx = savedTCC; blobsMock.hooks.failGet = null; process.env.BIDS_INGEST_KEY = savedKeyC; }
 }
 
 // ===== P1 판9(인사 잔손질) — ① 기간제법 제4조①4호(고령자) 정정 · ④ 계약직 2년 레이더(gw-duty-cron contractPlan — gw-todo-cron 08:00도 같은 함수)에서 시험 계정 빼기 =====
