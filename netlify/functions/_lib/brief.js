@@ -452,7 +452,36 @@ async function generate(st, opts) {
   return { ok: true, doc: doc };
 }
 
-module.exports = { SETTINGS_KEY, PROVIDERS, RATES, CAP_AZURE_CHARS, CAP_CLAUDE_TOKENS, ADMIN_RUNS_PER_DAY, MODEL, LEN_MIN, LEN_MAX,
+// ---------- D2 집 PC 재생기(체크 38 D2 — 브리핑 §3 D2 '창 인증 = 브리핑 전용 토큰') — 순수 함수(tools/brieftest.mjs 검증) ----------
+// 기기 등록 = 해시만: 창이 비밀 S(32바이트 난수 base64url 43자)를 자기 localStorage에만 두고 서버에는 sha256(S) hex(h)만 간다.
+// 짝 맞추기: 창 brief_pair_start {h}(인증 없음) → 6자리 코드(10분) → 관리자 카드 brief_pair_confirm {code} → brief:devices(최대 5대).
+// 기기 길(brief_dev_*)은 body.secret → sha256 → devices의 h와 같을 때만, 오늘 브리핑 읽기·재생 보고만(그 밖의 앱 데이터 0).
+const PAIR_TTL_MS = 10 * 60000;
+const PAIR_MAX = 3;
+const DEV_MAX = 5;
+const PLAYLOG_KEEP = 60;
+const PLAY_KINDS = ['sound', 'text', 'fail'];
+function hOk(h) { return typeof h === 'string' && /^[0-9a-f]{64}$/.test(h); }
+function secretOk(s) { return typeof s === 'string' && /^[A-Za-z0-9_-]{43}$/.test(s); }
+function secretHash(s) { return secretOk(s) ? require('crypto').createHash('sha256').update(s, 'utf8').digest('hex') : ''; }
+function playCodeOk(c) { return typeof c === 'string' && /^[A-Z0-9_]{0,32}$/.test(c); }
+function pairLive(items, now) { return (Array.isArray(items) ? items : []).filter(function (p) { return p && typeof p.code === 'string' && hOk(p.h) && Number(p.exp) > now; }); }
+// randInt(lo, hi) — crypto.randomInt 꼴. 대기끼리 겹치지 않는 6자리(앞 0 포함).
+function pairNewCode(live, randInt) {
+  const used = {}; (live || []).forEach(function (p) { used[p.code] = 1; });
+  for (let i = 0; i < 50; i++) { const c = String(randInt(0, 1000000)).padStart(6, '0'); if (!used[c]) return c; }
+  return '';
+}
+function quietAt(ts) { const hr = new Date(Number(ts) + 9 * 3600000).getUTCHours(); return hr >= 22 || hr < 6; }   // KST 22~06시
+function devPublic(d) { return { id: d.id, name: d.name || '', created: d.created || 0, by: d.by || '', last_seen: d.last_seen || 0, last_played: d.last_played || 0 }; }   // h는 빼고
+function hEq(a, b) {
+  if (!hOk(a) || !hOk(b)) return false;
+  return require('crypto').timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
+}
+function playlogPush(items, entry) { const a = (Array.isArray(items) ? items : []).concat([entry]); return a.length > PLAYLOG_KEEP ? a.slice(-PLAYLOG_KEEP) : a; }
+
+module.exports = { PAIR_TTL_MS, PAIR_MAX, DEV_MAX, PLAYLOG_KEEP, PLAY_KINDS, hOk, secretOk, secretHash, playCodeOk, pairLive, pairNewCode, quietAt, devPublic, hEq, playlogPush,
+  SETTINGS_KEY, PROVIDERS, RATES, CAP_AZURE_CHARS, CAP_CLAUDE_TOKENS, ADMIN_RUNS_PER_DAY, MODEL, LEN_MIN, LEN_MAX,
   kstToday, kstDate, hhmm, dayDiff, shiftDay, prevWeekday, koDate, fmtWon, computeFacts, fillsOf, templateText, claudeBody, retryBody, bareRange, fillChars, LEN_AIM, verifyModelText, fillText, verifyFilled, xmlEsc, ssmlOf,
   settingsDefaults, settingsValid, settingsNormalize, settingsRead, settingsPublic, azureEnv, azureVoices, azureTts, elevenTts, ensureVoices,
   usageRead, usageAdd, capState, logAppend, logRead, generate };

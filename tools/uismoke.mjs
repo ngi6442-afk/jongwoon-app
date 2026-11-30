@@ -13869,7 +13869,7 @@ try {
     JSON.stringify({ b1, b2: b2.choice, b3: [b3.choice, b3.def_is_rec], b4: [b4.def_is_rec, b4.args] }));
   // ④ 기존 카드 그대로(함수 해시 — 판29 착수 전 v460 387b98e와 같음) + renderPermMgmt 카드 호출 그대로
   const HASH29 = { renderPermMgmt: '9634640c8096104c', renderAssignCard: '0224820afb855ba0', assignSet: 'c4dd84fd50465303', renderNotifyCard: '732f47e42cc4be01', renderDoneifRow: '2b5840e3d2b0ce80', doneifSet: '154d942b3f411d9f', notifySet: '2bef31b5c054b599',
-    renderBriefCard: '593629d27006f18d', briefSet: 'e495abde62818c48', renderAutoRulesCard: '04087b92b4014d47' /* C276(11/26): 카드 글 '매일 08:10' → '평일 08:10'(봇은 평일만) — 종전 485ac6738f31e203 */, autoRulesSet: '9d58c46d488f5df1', renderConLearnCard: '41d94b8e8b5223b5' /* P1 판16: 한글 양식 칸 비교(hwpx_tok) 상태 글·안내 한 문장만 바뀜(v460 '3c2765291ce8e16f') */, renderConProcCard: 'ac42b6918802dc2e', conProcBgSet: '68f6350fea39a64a' };
+    renderBriefCard: 'f0c7137052ac1332' /* 체크 38 D2(11/30): 집 PC 재생기 줄(짝 코드·기기·표식·재생 기록)·끝 안내 글만 더함 — 종전 593629d27006f18d(배선은 'D2 집 PC 재생기 카드' 시험) */, briefSet: 'e495abde62818c48', renderAutoRulesCard: '04087b92b4014d47' /* C276(11/26): 카드 글 '매일 08:10' → '평일 08:10'(봇은 평일만) — 종전 485ac6738f31e203 */, autoRulesSet: '9d58c46d488f5df1', renderConLearnCard: '41d94b8e8b5223b5' /* P1 판16: 한글 양식 칸 비교(hwpx_tok) 상태 글·안내 한 문장만 바뀜(v460 '3c2765291ce8e16f') */, renderConProcCard: 'ac42b6918802dc2e', conProcBgSet: '68f6350fea39a64a' };
   // C275(11/24): renderConProcCard·conProcBgSet 해시 갱신 — [배경 승격] 버튼이 본 판 지문(data-conproc-bgsha)을 보내고 막음(bgGuardBlock)이면 disabled · 승격 요청에 bg_sha 만 더함(실행 시험 'C275 근거 표 승격 줄 방어(앱)')
   // C185 판3 검토 반영 3(11/20): autoRulesSet 해시 갱신 — 되돌리기 거절(400 ASSIGN_NEEDED)이면 켜기와 같은 글로 알리는 갈래 하나만 더함(실행 시험 'C185 판3 검토 반영 ③')
   // C275 좁은 확인 반영(11/24): conProcBgSet 해시 갱신 — 409 거절이면 안내 뒤 카드를 다시 불러오는 갈래 하나만 더함
@@ -26873,6 +26873,31 @@ try {
   T('v592 문서·판 번호(정확 검사): FEATURES 기준 v592 (2026-11-30)·v592 절(C161) · TESTLIST v592 칸 4(화면·운영 확인 2 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v592 · 결함 사본(기준 줄·sw·FEATURES 낱말·CLAUDE.md·게이트 칸) 모두 ✗',
     r592.ok && M592.every((v) => v === false), JSON.stringify({ r: r592.info, mut: M592 }));
 } catch (e) { console.log('  (v592 검사 생략 — ' + e.message + ')'); fails++; }
+// 체크 38 D2 집 PC 재생기 — 관리자 카드 배선(짝 코드 등록·폐기 confirm·표식 지우기 confirm·서버 갈래) · w/brief.html 인라인 스크립트 파싱(vm.Script)·외부 출처 없음·부르는 action 4개만
+try {
+  const vm38 = createRequire(import.meta.url)('vm');
+  const fn38 = (src, name) => { const i = src.indexOf('function ' + name + '('); if (i < 0) return ''; let d = 0, st = false; for (let j = i; j < src.length; j++) { const ch = src[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return src.slice(i, j + 1); } } return ''; };
+  const card = fn38(html, 'renderBriefCard'), pr = fn38(html, 'briefPair'), rv = fn38(html, 'briefDevRevoke'), rs = fn38(html, 'briefPlayReset');
+  const wire = ['id="briefPairCode"', 'id="briefPairBtn"', 'data-brief-revoke="', 'id="briefPlayResetBtn"', 'b.devices', 'b.played_ts', 'b.playlog'].every((s) => card.indexOf(s) >= 0)
+    && /getElementById\("briefPairBtn"\)[^\n]*addEventListener\("click", briefPair\)/.test(card) && /querySelectorAll\("\[data-brief-revoke\]"\)[\s\S]{0,200}briefDevRevoke\(/.test(card)
+    && /getElementById\("briefPlayResetBtn"\)[^\n]*addEventListener\("click", briefPlayReset\)/.test(card)
+    && /action: "brief_pair_confirm"/.test(pr) && /\^\\d\{6\}\$/.test(pr) && /confirm\(/.test(rv) && /action: "brief_dev_revoke"/.test(rv) && /confirm\(/.test(rs) && /action: "brief_play_reset"/.test(rs)
+    && card.indexOf('다음 날짜에') < 0 && !/[^a-z_]h:|\.h\b/.test(card);
+  const srv = [['brief_pair_start', 'handleBriefPairStart'], ['brief_pair_confirm', 'handleBriefPairConfirm'], ['brief_dev_revoke', 'handleBriefDevRevoke'], ['brief_play_reset', 'handleBriefPlayReset'],
+    ['brief_dev_today', 'handleBriefDevToday'], ['brief_dev_mp3', 'handleBriefDevMp3'], ['brief_dev_played', 'handleBriefDevPlayed']].every(([a, f]) => gwd.indexOf("d.action === '" + a + "') return await " + f + '(event, d, R)') >= 0 && gwd.indexOf('async function ' + f + '(') >= 0);
+  const P38 = join(ROOT, 'w', 'brief.html'), bh = existsSync(P38) ? readFileSync(P38, 'utf8') : '';
+  const scripts = [...bh.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  let parsed = scripts.length > 0, perr = '';
+  scripts.forEach((m) => { if (/\bsrc\s*=/.test(m[1])) { parsed = false; perr = 'src'; return; } try { new vm38.Script(m[2], { filename: 'brief.html' }); } catch (e) { parsed = false; perr = String(e.message).slice(0, 120); } });
+  const noExt = bh.length > 0 && !/https?:\/\//i.test(bh) && !/<link\b/i.test(bh) && !/@import/i.test(bh) && !/<(?:iframe|img|object|embed)\b/i.test(bh) && !/\/\/[a-z0-9.-]+\.[a-z]{2,}/i.test(bh.replace(/<!--[\s\S]*?-->/g, ''));
+  const acts = [...bh.matchAll(/action: "(\w+)"/g)].map((m) => m[1]).filter((v, i, a) => a.indexOf(v) === i).sort().join(',');
+  const fetches = [...bh.matchAll(/fetch\(([^,)]+)/g)].map((m) => m[1].trim());
+  const page = acts === 'brief_dev_mp3,brief_dev_played,brief_dev_today,brief_pair_start' && fetches.length === 1 && fetches[0] === 'API' && /var API = "\/\.netlify\/functions\/gw-data";/.test(bh) && /method: "POST"/.test(bh)
+    && ['btnStop', 'btnReplay', 'btnClose', 'btnPlay'].every((id) => bh.indexOf('id="' + id + '"') >= 0) && /window\.close\(\)/.test(bh) && /"AUTOPLAY_BLOCKED"/.test(bh) && /addEventListener\("playing"/.test(bh)
+    && !/Authorization|sessionStorage|gwToken/.test(bh) && /getRandomValues/.test(bh) && /crypto\.subtle\.digest\("SHA-256"/.test(bh);
+  T('체크 38 D2 집 PC 재생기: 관리자 카드 배선(짝 코드 6자리 → brief_pair_confirm · 폐기·표식 지우기 confirm → brief_dev_revoke·brief_play_reset · 기기·표식·기록 표시 · 옛 \'다음 날짜에\' 문구 없음) · 서버 갈래 7개 · w/brief.html 인라인 스크립트 파싱 · 외부 출처 0 · 부르는 action 4개(같은 출처 gw-data POST)만 · 앱 로그인 토큰 안 씀',
+    wire && srv && parsed && noExt && page, JSON.stringify({ wire, srv, parsed, perr, noExt, acts, fetches, page }));
+} catch (e) { console.log('  ✗ 체크 38 D2 검사 실행 — ' + e.message); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);

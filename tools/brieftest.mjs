@@ -1,6 +1,7 @@
 // 아침 음성 브리핑 순수 함수 검증(v416, 체크 38 D1) — 실호출 없음(Claude·Azure·ElevenLabs 금지, 키 없이 돈다).
 // 커버: 날짜 보조 / 집계(결재 PM·대표 큐, 금액, 지시, 입찰 창, 차량 30일·경과·매각 제외, 인허가, 운반일지 그저께) / 템플릿 길이·숫자 /
 //       모델 요청 본문에 금액·제목 0(scrubPayload) / 자기검증 6종(DIGIT·KO_NUM·UNKNOWN·REPEAT·STOP·LENGTH) / 채우기 / SSML 엔티티 / 설정 검증 / 상한.
+//       D2(체크 38): 짝·기기 순수 함수(secretHash·hOk·hEq·pairLive·pairNewCode·quietAt·devPublic·playCodeOk·playlogPush).
 // 실행: node tools/brieftest.mjs
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
@@ -80,6 +81,23 @@ T('설정 정규화: 불량 값은 기본값·정상 값 유지', nz.provider ==
 const cs = B.capState({ azure_chars: 400000, claude_tokens: 500000 });
 T('월 상한: Azure 40만 자 도달 over · Claude 50% · 비율', cs.azure_over === true && cs.claude_over === false && cs.azure_pct === 100 && cs.claude_pct === 50);
 T('azureEnv: 키·지역 없으면 ok false(값 노출 없음)', (() => { const k = process.env.AZURE_SPEECH_KEY, r = process.env.AZURE_SPEECH_REGION; delete process.env.AZURE_SPEECH_KEY; delete process.env.AZURE_SPEECH_REGION; const e = B.azureEnv(); if (k) process.env.AZURE_SPEECH_KEY = k; if (r) process.env.AZURE_SPEECH_REGION = r; return e.ok === false && !('key' in e && e.key); })());
+
+// 7) D2 집 PC 재생기(체크 38 D2) — 짝·기기 순수 함수
+{
+  const S = 'A'.repeat(42) + 'b', h = B.secretHash(S);
+  T('D2 secretHash: 43자 base64url만 → 64 hex(sha256) · 형식 틀림(42자·+·/·글자 아님) = 빈 값', /^[0-9a-f]{64}$/.test(h) && h !== S && B.secretHash('A'.repeat(42)) === '' && B.secretHash('A'.repeat(42) + '+') === '' && B.secretHash(123) === '' && B.secretHash(null) === '');
+  T('D2 hOk·hEq: 64 hex 소문자만 · 같은 값만 참(형식 틀리면 거짓)', B.hOk(h) && !B.hOk(h.toUpperCase()) && !B.hOk(h.slice(1)) && !B.hOk(['x']) && B.hEq(h, h) && !B.hEq(h, '0'.repeat(64)) && !B.hEq('zz', 'zz'));
+  const now = 1000000, live = B.pairLive([{ code: '000001', h, exp: now + 1 }, { code: '000002', h, exp: now }, { code: '000003', h: 'bad', exp: now + 9 }, null], now);
+  T('D2 pairLive: 안 지난 것·형식 맞는 것만(exp = now는 지남)', live.length === 1 && live[0].code === '000001');
+  let seq = [1, 1, 42]; const rnd = () => seq.shift();
+  T('D2 pairNewCode: 6자리 앞 0 채움 · 대기와 겹치면 다시 뽑음 · 끝내 못 뽑으면 빈 값', B.pairNewCode(live, rnd) === '000042' && B.pairNewCode([], () => 7) === '000007' && B.pairNewCode([{ code: '000005' }], () => 5) === '');
+  const kst = (hh) => Date.UTC(2026, 10, 30, hh - 9, 0, 0);
+  T('D2 quietAt: KST 22시·05시 = 밤 · 06시·21시 = 아님', B.quietAt(kst(22)) && B.quietAt(kst(5)) && !B.quietAt(kst(6)) && !B.quietAt(kst(21)));
+  T('D2 devPublic: h 빠짐', !('h' in B.devPublic({ id: 'abcd1234', h, name: '집 PC', created: 1 })) && B.devPublic({ id: 'abcd1234', h }).name === '');
+  T('D2 playCodeOk: 대문자·숫자·_ 0~32자만', B.playCodeOk('') && B.playCodeOk('MP3_HTTP_404') && !B.playCodeOk('mp3') && !B.playCodeOk('A'.repeat(33)) && !B.playCodeOk(5));
+  let pl = []; for (let i = 0; i < 65; i++) pl = B.playlogPush(pl, { i });
+  T('D2 playlogPush: 최근 60개', pl.length === 60 && pl[0].i === 5 && pl[59].i === 64 && B.PLAYLOG_KEEP === 60 && B.DEV_MAX === 5 && B.PAIR_MAX === 3 && B.PAIR_TTL_MS === 600000);
+}
 
 console.log(fail ? '\n실패 ' + fail + ' / 통과 ' + pass : '\n브리핑 순수 함수 전 항목 통과 (' + pass + ')');
 process.exit(fail ? 1 : 0);

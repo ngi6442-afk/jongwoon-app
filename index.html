@@ -35045,7 +35045,15 @@ function dutyStage(nx){
         + (b.voices ? ' · 목소리 확인 ' + briefFmtTs(b.voices.ts) + ': 한국어 ' + (b.voices.ko_count || 0) + '종, 선히 ' + (b.voices.sunhi ? '있음' : '없음') : '') + '</div>';
       var lg = b.log || [];
       if (lg.length) html += '<div style="font-size:12px;margin-top:6px;">' + lg.map(function(x){ return esc(briefFmtTs(x.ts)) + ' · ' + esc(x.by) + ' · ' + (x.mode === "claude" ? "Claude" : "템플릿" + (x.reason ? "(" + esc(x.reason) + ")" : "")) + ' · ' + (x.len || 0) + '자 · ' + (x.mp3 ? 'mp3' : 'mp3 없음(' + esc(x.mp3_reason || '') + ')') + ' · ' + (x.ms || 0) + 'ms'; }).join('<br>') + '</div>';
-      html += '<div class="empty-line" style="margin-top:6px;">D1 = 서버 생성·보관·이 카드까지. 집 PC 잠금해제 재생(D2)·"브리핑 그만"(D3)은 다음 날짜에. 금액·제목은 Anthropic에 가지 않고(자리표시) 키 값은 서버 환경변수에만 있습니다.'
+      // D2 집 PC 재생기(체크 38 D2): 짝 코드 등록 · 등록 기기(폐기) · 오늘 '소리 냄' 표식(지우기 — 시험용) · 재생 기록 최근 7개. 기기 비밀은 창에만(서버 = 해시, 이 응답엔 해시도 없음)
+      var devs = b.devices || [], plog = b.playlog || [];
+      html += '<div style="padding:8px 2px;border-bottom:1px solid var(--line);"><div style="font-size:13px;font-weight:600;">집 PC 재생기</div>'
+        + '<div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span class="empty-line">창에 뜬 짝 코드</span><input id="briefPairCode" inputmode="numeric" maxlength="6" style="width:90px;font-size:13px;" placeholder="6자리"> <button type="button" class="link-btn" id="briefPairBtn">등록</button></div>'
+        + (devs.length ? devs.map(function(x){ return '<div style="font-size:12px;margin-top:4px;">' + esc(x.name || '') + ' · 등록 ' + briefFmtTs(x.created) + ' · 마지막 접속 ' + briefFmtTs(x.last_seen) + ' · 마지막 소리 ' + briefFmtTs(x.last_played) + ' <button type="button" class="link-btn" data-brief-revoke="' + esc(x.id) + '">폐기</button></div>'; }).join('') : '<div class="empty-line">등록 기기 없음</div>')
+        + '<div class="empty-line" style="margin-top:4px;">오늘 소리 표식: ' + (b.played_ts ? '있음(' + briefFmtTs(b.played_ts) + ') — 오늘 다시 풀면 글만 <button type="button" class="link-btn" id="briefPlayResetBtn">오늘 표식 지우기</button>' : '없음 — 다음 잠금해제 때 소리') + '</div>'
+        + (plog.length ? '<div style="font-size:12px;margin-top:4px;">' + plog.map(function(x){ return esc(briefFmtTs(x.ts)) + ' · ' + (x.kind === "sound" ? "소리 냄" : x.kind === "text" ? "글만" : "실패") + (x.code ? '(' + esc(x.code) + ')' : '') + ' · ' + esc(x.dev || ''); }).join('<br>') + '</div>' : '<div class="empty-line">재생 기록 없음</div>')
+        + '</div>';
+      html += '<div class="empty-line" style="margin-top:6px;">D1 = 서버 생성·보관·이 카드. D2 = 집 PC 잠금해제 때 크롬 창(w/brief.html)이 오늘 글과 mp3를 하루 한 번 소리로, 22~06시와 같은 날 두 번째부터는 글만. "브리핑 그만"(D3)은 다음 판. 금액·제목은 Anthropic에 가지 않고(자리표시) 키 값은 서버 환경변수에만 있습니다.'
         + (b.prev ? ' · 직전 설정 보존 <button type="button" class="link-btn" id="briefRevertBtn">되돌리기</button>' : '') + '</div>';
       host.innerHTML = html;
       Array.prototype.forEach.call(host.querySelectorAll("[data-brief-set]"), function(btn){ btn.addEventListener("click", function(){ var p = btn.getAttribute("data-brief-set").split(":"); briefSet({ field: p[0], value: p[0] === "on" ? (p[1] === "1") : p[1] }); }); });
@@ -35056,6 +35064,9 @@ function dutyStage(nx){
       var runb = document.getElementById("briefRunBtn"); if (runb) runb.addEventListener("click", briefRun);
       var pb = document.getElementById("briefPlayBtn"); if (pb) pb.addEventListener("click", briefPlay);
       var sb = document.getElementById("briefStopBtn"); if (sb) sb.addEventListener("click", briefStop);
+      var pairb = document.getElementById("briefPairBtn"); if (pairb) pairb.addEventListener("click", briefPair);
+      Array.prototype.forEach.call(host.querySelectorAll("[data-brief-revoke]"), function(btn){ btn.addEventListener("click", function(){ briefDevRevoke(btn.getAttribute("data-brief-revoke")); }); });
+      var prb = document.getElementById("briefPlayResetBtn"); if (prb) prb.addEventListener("click", briefPlayReset);
     }).catch(function(){ host.innerHTML = '<div class="empty-line">브리핑 설정을 불러오지 못했습니다(네트워크).</div>'; });
   }
   function briefSet(p){
@@ -35099,6 +35110,34 @@ function dutyStage(nx){
     }).catch(function(){ alert("mp3 불러오기 실패(네트워크)"); });
   }
   function briefStop(){ if (briefAudio){ try { briefAudio.pause(); } catch(e){} briefAudio = null; } var sb = document.getElementById("briefStopBtn"); if (sb) sb.style.display = "none"; }
+  // D2 집 PC 재생기 — 짝 코드 등록·기기 폐기·오늘 표식 지우기(관리자만 — 서버 brief_pair_confirm·brief_dev_revoke·brief_play_reset, 감사로그)
+  function briefPair(){
+    var el = document.getElementById("briefPairCode"); var code = el ? (el.value || "").replace(/\s+/g, "") : "";
+    if (!/^\d{6}$/.test(code)){ alert("창에 뜬 6자리 짝 코드를 넣어주세요."); return; }
+    gwCall("gw-data", { action: "brief_pair_confirm", code: code }).then(function(res){
+      if (res.status === 404){ alert("짝 코드가 없거나 10분이 지났습니다 — 창에 뜬 새 코드를 넣어주세요."); return; }
+      if (res.status === 400 && res.body && res.body.error_code === "DEV_FULL"){ alert("등록 기기가 " + (res.body.max || 5) + "대로 가득 찼습니다 — 쓰지 않는 기기를 먼저 폐기해주세요."); return; }
+      if (res.status !== 200){ alert("기기 등록 실패 (" + ((res.body && res.body.error_code) || res.status) + ")"); return; }
+      apprToastShow("집 PC 재생기 등록됨 — 창이 몇 초 안에 이어서 읽습니다");
+      renderBriefCard();
+    }).catch(function(){ alert("기기 등록 실패(네트워크)"); });
+  }
+  function briefDevRevoke(id){
+    if (!confirm("이 재생기를 폐기합니다. 그 창은 다시 짝 코드를 받아야 합니다. 계속할까요?")) return;
+    gwCall("gw-data", { action: "brief_dev_revoke", id: id }).then(function(res){
+      if (res.status !== 200){ alert("폐기 실패 (" + ((res.body && res.body.error_code) || res.status) + ")"); renderBriefCard(); return; }
+      apprToastShow("재생기를 폐기했습니다");
+      renderBriefCard();
+    }).catch(function(){ alert("폐기 실패(네트워크)"); });
+  }
+  function briefPlayReset(){
+    if (!confirm("오늘 '소리 냄' 표식을 지웁니다(시험용). 다음 잠금해제 때 다시 소리로 읽습니다. 계속할까요?")) return;
+    gwCall("gw-data", { action: "brief_play_reset" }).then(function(res){
+      if (res.status !== 200){ alert("표식 지우기 실패 (" + ((res.body && res.body.error_code) || res.status) + ")"); return; }
+      apprToastShow("오늘 표식을 지웠습니다");
+      renderBriefCard();
+    }).catch(function(){ alert("표식 지우기 실패(네트워크)"); });
+  }
 
   // ---- 자동 지시 규칙 스위치(v417, 카드 10 공통 바탕 ②③ — 09_조사_문서/착수브리핑_카드10_자동지시_20261102.md). 규칙 3건 × dry★/live/off 칩 + 마지막 dry 결과(수·id만, 차량은 번호·만료일).
   //      기본 dry = 발행 0(1회차 dry-run). live 전환은 결정 4(R1 D-3)·발행 게이트(담당 구독·정리·수용) 뒤. 관리자만(서버 강제)·감사로그·낙관락·되돌리기 1클릭.

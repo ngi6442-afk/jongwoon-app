@@ -3324,7 +3324,12 @@ async function handleBriefGet(event, d, R) {
   try { const r = await blobGet(st, 'brief:voices'); if (r.ok && r.data) voices = r.data; } catch (e) {}
   const usage = await BRIEF.usageRead(st, today);
   const env = BRIEF.azureEnv();
-  return jr(200, Object.assign({ status: 'OK', request_id: R, today: today, doc: briefDocPublic(doc), job: job, voices: voices,
+  // D2 집 PC 재생기 — 등록 기기(h 빼고)·오늘 '소리 냄' 표식·재생 기록 최근 7개
+  let devices = [], playedTs = 0, playlog = [];
+  try { const r = await blobGet(st, 'brief:devices'); if (r.ok && r.data && Array.isArray(r.data.items)) devices = r.data.items.filter(function (x) { return x && x.id; }).map(BRIEF.devPublic); } catch (e) {}
+  try { const r = await blobGet(st, 'brief:play:' + today); if (r.ok && r.data) playedTs = Number(r.data.ts) || 1; } catch (e) {}
+  try { const r = await blobGet(st, 'brief:playlog'); if (r.ok && r.data && Array.isArray(r.data.items)) playlog = r.data.items.slice(-7).reverse(); } catch (e) {}
+  return jr(200, Object.assign({ status: 'OK', request_id: R, today: today, doc: briefDocPublic(doc), job: job, voices: voices, devices: devices, played_ts: playedTs, playlog: playlog, dev_max: BRIEF.DEV_MAX,
     usage: Object.assign(usage, BRIEF.capState(usage), { cap_azure: BRIEF.CAP_AZURE_CHARS, cap_claude: BRIEF.CAP_CLAUDE_TOKENS }),
     env: { azure: env.ok, azure_region: env.region, elevenlabs: !!String(process.env.ELEVENLABS_API_KEY || '').trim(), claude: !!String(process.env.GW_ANTHROPIC_KEY || '').trim() },
     log: await BRIEF.logRead(st, 7), admin_runs_per_day: BRIEF.ADMIN_RUNS_PER_DAY, model: BRIEF.MODEL }, BRIEF.settingsPublic(s)));
@@ -3397,6 +3402,127 @@ async function handleBriefMp3(event, d, R) {
   let r = null; try { r = await blobGet(st, 'brief:mp3:' + date); } catch (e) { r = null; }
   if (!r || !r.ok || !r.data || !r.data.b64) return jr(404, { status: 'NOT_FOUND', error_code: 'NO_MP3', date: date, request_id: R });
   return jr(200, { status: 'OK', request_id: R, date: date, fmt: r.data.fmt || 'audio/mpeg', bytes: r.data.bytes || 0, b64: r.data.b64 });
+}
+// ---- 아침 음성 브리핑 D2 집 PC 재생기(체크 38 D2 — 브리핑 §3 D2) ----
+// 짝 맞추기(brief_pair_start 인증 없음 · brief_pair_confirm 관리자) · 기기 폐기 · 오늘 '소리 냄' 표식 지우기(관리자, 끝 조건 '회마다 표식을 지운 뒤') · 기기 길(brief_dev_* — body.secret 해시가 등록 기기와 같을 때만).
+// 보관: brief:pair {items:[{code,h,exp}]} · brief:devices {items:[{id,h,name,created,by,last_seen,last_played}]} · brief:play:<KST 날짜> {ts,dev} · brief:playlog {items:[{ts,date,dev,kind,code}] 최근 60}.
+// 비밀 S 원문은 어디에도 두지 않는다(해시만) · h는 brief_get 응답에 싣지 않는다(devPublic) · 기기 길은 위 brief:* 와 brief:day·brief:mp3 오늘분만 읽는다.
+async function briefRead(st, key) {   // 없음 = {ok:true,data:null}(실 blobs는 data null, mock은 NOT_FOUND) · 읽기 실패 = ok false(덮어쓰지 않게)
+  let r; try { r = await blobGet(st, key); } catch (e) { return { ok: false }; }
+  if (r && r.ok) return { ok: true, data: r.data || null };
+  if (r && r.code === 'NOT_FOUND') return { ok: true, data: null };
+  return { ok: false, code: (r && r.code) || 'STORAGE_READ_FAILED' };
+}
+function briefItems(doc) { return (doc && Array.isArray(doc.items)) ? doc.items.filter(function (x) { return x && typeof x === 'object'; }) : []; }
+async function handleBriefPairStart(event, d, R) {
+  if (!BRIEF.hOk(d.h)) return jr(400, { status: 'REJECTED', error_code: 'BAD_H', request_id: R });
+  const st = store(DATA); const now = Date.now();
+  const pr = await briefRead(st, 'brief:pair');
+  if (!pr.ok) return jr(500, { status: 'ERROR', error_code: 'BRIEF_READ_FAILED', request_id: R });
+  const live = BRIEF.pairLive(briefItems(pr.data), now);
+  const same = live.filter(function (p) { return p.h === d.h; })[0];
+  if (same) return jr(200, { status: 'OK', code: same.code, exp: same.exp, request_id: R });
+  if (live.length >= BRIEF.PAIR_MAX) return jr(429, { status: 'REJECTED', error_code: 'PAIR_BUSY', request_id: R });
+  const code = BRIEF.pairNewCode(live, crypto.randomInt);
+  if (!code) return jr(500, { status: 'ERROR', error_code: 'PAIR_CODE_FAILED', request_id: R });
+  const exp = now + BRIEF.PAIR_TTL_MS;
+  const w = await blobSet(st, 'brief:pair', { schema: 1, items: live.concat([{ code: code, h: d.h, exp: exp }]), ts: now });
+  if (!w.ok) return jr(500, { status: 'ERROR', error_code: w.code, request_id: R });
+  return jr(200, { status: 'OK', code: code, exp: exp, request_id: R });
+}
+async function handleBriefPairConfirm(event, d, R) {
+  const a = await briefAdmin(event, R); if (a.res) return a.res; const c = a.c;
+  const code = String(d.code == null ? '' : d.code).trim();
+  const st = store(DATA); const now = Date.now();
+  const pr = await briefRead(st, 'brief:pair'), dr = await briefRead(st, 'brief:devices');
+  if (!pr.ok || !dr.ok) return jr(500, { status: 'ERROR', error_code: 'BRIEF_READ_FAILED', request_id: R });
+  const live = BRIEF.pairLive(briefItems(pr.data), now);
+  const hit = /^\d{6}$/.test(code) ? live.filter(function (p) { return p.code === code; })[0] : null;
+  if (!hit) return jr(404, { status: 'NOT_FOUND', error_code: 'PAIR_NOT_FOUND', request_id: R });
+  const devs = briefItems(dr.data);
+  if (devs.length >= BRIEF.DEV_MAX) return jr(400, { status: 'REJECTED', error_code: 'DEV_FULL', max: BRIEF.DEV_MAX, request_id: R });
+  const dev = { id: crypto.randomBytes(4).toString('hex'), h: hit.h, name: '집 PC', created: now, by: c.member.id, last_seen: 0, last_played: 0 };
+  const w = await blobSet(st, 'brief:devices', { schema: 1, items: devs.concat([dev]), ts: now });
+  if (!w.ok) return jr(500, { status: 'ERROR', error_code: w.code, request_id: R });
+  await blobSet(st, 'brief:pair', { schema: 1, items: live.filter(function (p) { return p.code !== code; }), ts: now });
+  try { await appendAudit({ ts: now, by: c.member.name, bid: c.member.id, col: 'tasks', ev: [{ op: '브리핑기기등록', id: dev.id, t: dev.name }] }); } catch (e) {}
+  return jr(200, { status: 'OK', device: BRIEF.devPublic(dev), request_id: R });
+}
+async function handleBriefDevRevoke(event, d, R) {
+  const a = await briefAdmin(event, R); if (a.res) return a.res; const c = a.c;
+  const id = String(d.id == null ? '' : d.id);
+  if (!/^[0-9a-f]{8}$/.test(id)) return jr(400, { status: 'REJECTED', error_code: 'BAD_ID', request_id: R });
+  const st = store(DATA);
+  const dr = await briefRead(st, 'brief:devices');
+  if (!dr.ok) return jr(500, { status: 'ERROR', error_code: 'BRIEF_READ_FAILED', request_id: R });
+  const devs = briefItems(dr.data), gone = devs.filter(function (x) { return x.id === id; })[0];
+  if (!gone) return jr(404, { status: 'NOT_FOUND', error_code: 'DEV_NOT_FOUND', request_id: R });
+  const w = await blobSet(st, 'brief:devices', { schema: 1, items: devs.filter(function (x) { return x.id !== id; }), ts: Date.now() });
+  if (!w.ok) return jr(500, { status: 'ERROR', error_code: w.code, request_id: R });
+  try { await appendAudit({ ts: Date.now(), by: c.member.name, bid: c.member.id, col: 'tasks', ev: [{ op: '브리핑기기폐기', id: id, t: String(gone.name || '') }] }); } catch (e) {}
+  return jr(200, { status: 'OK', id: id, request_id: R });
+}
+async function handleBriefPlayReset(event, d, R) {
+  const a = await briefAdmin(event, R); if (a.res) return a.res; const c = a.c;
+  const st = store(DATA); const today = BRIEF.kstToday();
+  const w = await blobDelete(st, 'brief:play:' + today);
+  if (!w.ok) return jr(500, { status: 'ERROR', error_code: w.code, request_id: R });
+  try { await appendAudit({ ts: Date.now(), by: c.member.name, bid: c.member.id, col: 'tasks', ev: [{ op: '브리핑표식지움', id: today, t: '오늘 소리 냄 표식 지움(시험)' }] }); } catch (e) {}
+  return jr(200, { status: 'OK', today: today, request_id: R });
+}
+// 기기 길 인증 — 형식 틀림 400 BAD_SECRET · 등록 기기 없음 401 UNPAIRED. 반환 {st, devs, dev} 또는 {res}
+async function briefDevAuth(d, R) {
+  const h = BRIEF.secretHash(d.secret);
+  if (!h) return { res: jr(400, { status: 'REJECTED', error_code: 'BAD_SECRET', request_id: R }) };
+  const st = store(DATA);
+  const dr = await briefRead(st, 'brief:devices');
+  if (!dr.ok) return { res: jr(500, { status: 'ERROR', error_code: 'BRIEF_READ_FAILED', request_id: R }) };
+  const devs = briefItems(dr.data), dev = devs.filter(function (x) { return BRIEF.hEq(x.h, h); })[0];
+  if (!dev) return { res: jr(401, { status: 'UNAUTHORIZED', error_code: 'UNPAIRED', request_id: R }) };
+  return { st: st, devs: devs, dev: dev };
+}
+async function briefDevTouch(st, devs, id, field, ts) {
+  const next = devs.map(function (x) { if (x.id !== id) return x; const y = Object.assign({}, x); y[field] = ts; return y; });
+  try { await blobSet(st, 'brief:devices', { schema: 1, items: next, ts: ts }); } catch (e) {}
+}
+async function handleBriefDevToday(event, d, R) {
+  const a = await briefDevAuth(d, R); if (a.res) return a.res;
+  const st = a.st, today = BRIEF.kstToday(), now = Date.now();
+  const dr = await briefRead(st, 'brief:day:' + today), pr = await briefRead(st, 'brief:play:' + today);
+  const doc = (dr.ok && dr.data && dr.data.text) ? dr.data : null;
+  await briefDevTouch(st, a.devs, a.dev.id, 'last_seen', now);
+  return jr(200, { status: 'OK', request_id: R, today: today, doc: doc ? { text: String(doc.text), ts: doc.ts || 0, mode: doc.mode || '' } : null,
+    has_mp3: !!(doc && doc.mp3 && doc.mp3.ok), played: !!(pr.ok && pr.data), quiet: BRIEF.quietAt(now) });
+}
+async function handleBriefDevMp3(event, d, R) {
+  const a = await briefDevAuth(d, R); if (a.res) return a.res;
+  const today = BRIEF.kstToday();
+  const r = await briefRead(a.st, 'brief:mp3:' + today);
+  if (!r.ok || !r.data || !r.data.b64) return jr(404, { status: 'NOT_FOUND', error_code: 'NO_MP3', date: today, request_id: R });
+  return jr(200, { status: 'OK', request_id: R, date: today, fmt: r.data.fmt || 'audio/mpeg', bytes: r.data.bytes || 0, b64: r.data.b64 });
+}
+async function handleBriefDevPlayed(event, d, R) {
+  const a = await briefDevAuth(d, R); if (a.res) return a.res;
+  const kind = String(d.kind == null ? '' : d.kind), code = d.code == null ? '' : d.code;
+  if (BRIEF.PLAY_KINDS.indexOf(kind) < 0) return jr(400, { status: 'REJECTED', error_code: 'BAD_KIND', request_id: R });
+  if (!BRIEF.playCodeOk(code)) return jr(400, { status: 'REJECTED', error_code: 'BAD_CODE', request_id: R });
+  const st = a.st, today = BRIEF.kstToday(), now = Date.now();
+  // day = 창이 그 일을 겪은 KST 날짜(대기열로 다음 날 온 보고) — 오늘이 아니면 오늘 표식은 쓰지 않고 기록 날짜만 그날로(어제 소리가 오늘 표식이 되지 않게)
+  const day = (d.day === undefined || d.day === null) ? today : String(d.day);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return jr(400, { status: 'REJECTED', error_code: 'BAD_DAY', request_id: R });
+  const lr = await briefRead(st, 'brief:playlog');
+  if (!lr.ok) return jr(500, { status: 'ERROR', error_code: 'BRIEF_READ_FAILED', request_id: R });
+  let mark = false;
+  if (kind === 'sound' && day === today) {
+    const w = await blobSet(st, 'brief:play:' + today, { ts: now, dev: a.dev.id });
+    if (!w.ok) return jr(500, { status: 'ERROR', error_code: w.code, request_id: R });
+    mark = true;
+    await briefDevTouch(st, a.devs, a.dev.id, 'last_played', now);
+  }
+  const items = BRIEF.playlogPush(briefItems(lr.data), { ts: now, date: day, dev: a.dev.id, kind: kind, code: code });
+  const w2 = await blobSet(st, 'brief:playlog', { schema: 1, items: items, ts: now });
+  if (!w2.ok) return jr(500, { status: 'ERROR', error_code: w2.code, request_id: R });
+  return jr(200, { status: 'OK', mark: mark, request_id: R });
 }
 // ---- 자동 지시 서버 규칙 3건(카드 10, v417 — 착수브리핑_카드10_자동지시_20261102.md §3 공통 바탕 ①~④) ----
 // 등록표는 appdata data/appr/autotask_rules.json(규칙 추가 = 행 1개, R3 브리핑). 여기는 ② 규칙별 스위치 settings:autotask(dry·live·off, prev 1판·되돌리기·감사·낙관락),
@@ -7133,6 +7259,13 @@ async function handlerInner(event) {
     if (d && d.action === 'brief_run') return await handleBriefRun(event, d, R);
     if (d && d.action === 'brief_voices') return await handleBriefVoices(event, d, R);
     if (d && d.action === 'brief_mp3') return await handleBriefMp3(event, d, R);
+    if (d && d.action === 'brief_pair_start') return await handleBriefPairStart(event, d, R);   // 체크 38 D2 집 PC 재생기 — 짝 시작(인증 없음, h만)
+    if (d && d.action === 'brief_pair_confirm') return await handleBriefPairConfirm(event, d, R);   // 관리자
+    if (d && d.action === 'brief_dev_revoke') return await handleBriefDevRevoke(event, d, R);   // 관리자
+    if (d && d.action === 'brief_play_reset') return await handleBriefPlayReset(event, d, R);   // 관리자(시험용)
+    if (d && d.action === 'brief_dev_today') return await handleBriefDevToday(event, d, R);   // 기기 길(body.secret 해시)
+    if (d && d.action === 'brief_dev_mp3') return await handleBriefDevMp3(event, d, R);
+    if (d && d.action === 'brief_dev_played') return await handleBriefDevPlayed(event, d, R);
     if (d && d.action === 'autotask_facts') return await handleAutotaskFacts(event, d, R);   // v417 카드 10(봇 키)
     if (d && d.action === 'autotask_dry_put') return await handleAutotaskDryPut(event, d, R);
     if (d && d.action === 'autotask_get') return await handleAutotaskGet(event, d, R);

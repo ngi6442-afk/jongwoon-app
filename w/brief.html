@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>아침 브리핑</title>
+<!-- 체크 38 D2 집 PC 재생기(25_사용자인식AI/D1_착수브리핑_20261102.md §3 D2). 정적 · 외부 스크립트·폰트 없음 · 같은 출처 /.netlify/functions/gw-data POST만.
+     인증 = 창이 스스로 만든 비밀 S(32바이트 난수 base64url, 이 프로필 localStorage에만) — 서버에는 sha256(S) hex만(짝 코드 1회 등록). 앱 로그인과 무관. -->
+<style>
+  :root { --bg:#0f1a14; --card:#15241c; --line:#24392e; --text:#e8f0ea; --muted:#9fb3a7; --accent:#2fbf7f; --warn:#f2c14e; --coral:#ff7a6b; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font-family:"Malgun Gothic","Noto Sans KR",sans-serif; }
+  .wrap { max-width:520px; margin:0 auto; padding:14px 14px 10px; box-sizing:border-box; }
+  .top { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .logo { width:28px; height:28px; border-radius:50%; background:var(--accent); display:grid; place-items:center; color:#06130c; font-weight:800; }
+  .top h1 { font-size:15px; margin:0; font-weight:700; }
+  .top .who { margin-left:auto; font-size:12px; color:var(--muted); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .head { display:flex; align-items:center; gap:10px; }
+  .pulse { width:10px; height:10px; border-radius:50%; background:var(--muted); }
+  .pulse.on { background:var(--accent); box-shadow:0 0 0 6px rgba(47,191,127,.15); }
+  .head b { font-size:15px; }
+  .head .t { margin-left:auto; font-size:12px; color:var(--muted); }
+  .audio { margin:12px 0; display:flex; align-items:center; gap:10px; background:#0f1d16; border-radius:10px; padding:10px 12px; }
+  .bar { flex:1; height:6px; background:#243a2f; border-radius:3px; position:relative; overflow:hidden; }
+  .bar i { position:absolute; left:0; top:0; bottom:0; width:0; background:var(--accent); }
+  .audio small { color:var(--muted); font-size:12px; white-space:nowrap; }
+  .script { font-size:14px; line-height:1.65; border-left:3px solid var(--accent); padding-left:12px; margin:8px 0 12px; white-space:pre-wrap; max-height:330px; overflow:auto; }
+  .pair { font-size:14px; line-height:1.7; padding:10px 12px; border:1px dashed var(--warn); border-radius:10px; margin:10px 0; }
+  .pair .code { font-size:28px; font-weight:800; letter-spacing:4px; color:var(--warn); }
+  .foot { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; }
+  .btn { font:inherit; font-size:13px; padding:7px 12px; border-radius:8px; border:1px solid var(--line); background:#0f1d16; color:var(--text); cursor:pointer; }
+  .btn.p { background:var(--accent); color:#06130c; border-color:transparent; font-weight:700; }
+  [hidden] { display:none !important; }
+  .note { margin-top:10px; font-size:12px; color:var(--muted); line-height:1.6; min-height:1.6em; }
+  .note .bad { color:var(--coral); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div class="logo">J</div><h1>종운 그룹웨어 · 아침 브리핑</h1><div class="who" id="clock"></div></div>
+  <div class="card">
+    <div class="head"><span class="pulse" id="pulse"></span><b>오늘 브리핑</b><span class="t" id="meta">불러오는 중…</span></div>
+    <div class="pair" id="pairBox" hidden></div>
+    <div class="audio" id="audioBox" hidden><div class="bar"><i id="barFill"></i></div><small id="audioTime">0:00 / 0:00</small></div>
+    <div class="script" id="script" hidden></div>
+    <div class="foot">
+      <button type="button" class="btn p" id="btnPlay" hidden>재생</button>
+      <button type="button" class="btn" id="btnStop">정지</button>
+      <button type="button" class="btn" id="btnReplay">다시 듣기</button>
+      <button type="button" class="btn" id="btnClose">닫기</button>
+    </div>
+    <div class="note" id="status"></div>
+    <div class="note" id="errLine"></div>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var API = "/.netlify/functions/gw-data";
+  var LS_S = "jwBriefS", LS_Q = "jwBriefQ", Q_MAX = 20;
+  var RETRY_MS = 20000, PAIR_POLL_MS = 5000;
+  var S = "", st = { today: "", hasMp3: false, audio: null, url: "", reported: {}, soundSent: false };
+  var $ = function (id) { return document.getElementById(id); };
+
+  function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { window.localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function kstDay() { return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10); }
+  function fmtTs(ts) { if (!ts) return ""; var d = new Date(Number(ts) + 9 * 3600000).toISOString(); return d.slice(5, 10).replace("-", "/") + " " + d.slice(11, 16); }
+  function mmss(s) { s = Math.max(0, Math.floor(Number(s) || 0)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
+  function setStatus(t) { $("status").textContent = t || ""; }
+  function setErr(t) { var e = $("errLine"); e.innerHTML = ""; if (t) { var sp = document.createElement("span"); sp.className = "bad"; sp.textContent = t; e.appendChild(sp); } }
+
+  function b64url(bytes) { var s = ""; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+  function ensureS() {
+    var cur = lsGet(LS_S);
+    if (cur && /^[A-Za-z0-9_-]{43}$/.test(cur)) return cur;
+    var b = new Uint8Array(32); window.crypto.getRandomValues(b);
+    var s = b64url(b);
+    if (!lsSet(LS_S, s)) return "";
+    return s;
+  }
+  function sha256hex(s) {
+    return window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)).then(function (buf) {
+      var a = new Uint8Array(buf), h = ""; for (var i = 0; i < a.length; i++) h += ("0" + a[i].toString(16)).slice(-2); return h;
+    });
+  }
+  // 네트워크 실패는 throw(호출부가 다시 시도·대기열), HTTP 응답은 {status, body}
+  function api(body) {
+    return fetch(API, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), cache: "no-store", credentials: "omit" })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { status: r.status, body: j || {} }; }); });
+  }
+
+  // ---- 보고(brief_dev_played) — 네트워크로 실패하면 대기열(최대 20)에 두고 다음 실행 때 먼저 보냄 ----
+  function qRead() { try { var a = JSON.parse(lsGet(LS_Q) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
+  function qWrite(a) { lsSet(LS_Q, JSON.stringify(a.slice(-Q_MAX))); }
+  function qShow() { var n = qRead().length; if (n) setErr("보고 " + n + "건 대기 중(네트워크) — 다음 실행 때 보냅니다"); }
+  function enqueue(item) { var a = qRead(); a.push(item); qWrite(a); qShow(); }
+  function sendItem(item) { return api({ action: "brief_dev_played", secret: S, kind: item.kind, code: item.code, day: item.day }); }
+  function report(kind, code) {
+    var key = kind + ":" + code;
+    if (kind !== "sound" && st.reported[key]) return Promise.resolve();
+    st.reported[key] = 1;
+    var item = { kind: kind, code: code || "", day: kstDay(), ts: Date.now() };
+    return sendItem(item).then(function (r) {
+      if (r.status !== 200) setErr("보고 실패(" + ((r.body && r.body.error_code) || r.status) + ")");
+    }).catch(function () { enqueue(item); });
+  }
+  function flushQueue() {
+    var a = qRead(); if (!a.length) return Promise.resolve();
+    var rest = a.slice();
+    var step = function () {
+      if (!rest.length) { qWrite([]); setErr(""); return Promise.resolve(); }
+      return sendItem(rest[0]).then(function (r) {
+        if (r.status === 401) { qWrite(rest); return; }          // 아직 짝 없음 — 그대로 두고 짝 뒤에 다시
+        rest.shift();                                             // 200 또는 형식 거절(400)은 대기열에서 뺌
+        return step();
+      }).catch(function () { qWrite(rest); qShow(); });
+    };
+    return step();
+  }
+
+  // ---- 오늘 글 ----
+  function todayRetry() {
+    var t0 = Date.now();
+    var go = function () {
+      return api({ action: "brief_dev_today", secret: S }).catch(function () {
+        if (Date.now() - t0 >= RETRY_MS) return null;
+        setStatus("서버에 연결 중… (" + Math.round((Date.now() - t0) / 1000) + "초)");
+        return sleep(2000).then(go);
+      });
+    };
+    return go();
+  }
+  function pairLoop() {
+    var pair = null, h = "";
+    return sha256hex(S).then(function (hx) {
+      h = hx;
+      var tick = function () {
+        var start = (!pair || Date.now() > pair.exp)
+          ? api({ action: "brief_pair_start", h: h }).then(function (r) {
+              if (r.status === 200 && r.body && r.body.code) { pair = { code: String(r.body.code), exp: Number(r.body.exp) || (Date.now() + 600000) }; showPair(pair.code); }
+              else if (r.status === 429) { pair = null; showPairMsg("짝 대기가 많습니다 — 잠시 뒤 다시 받습니다"); }
+              else { pair = null; showPairMsg("짝 코드를 받지 못했습니다(" + ((r.body && r.body.error_code) || r.status) + ")"); }
+            }).catch(function () { pair = null; showPairMsg("짝 코드를 받지 못했습니다(네트워크) — 다시 시도합니다"); })
+          : Promise.resolve();
+        return start.then(function () { return sleep(PAIR_POLL_MS); }).then(function () {
+          return api({ action: "brief_dev_today", secret: S }).catch(function () { return null; });
+        }).then(function (t) {
+          if (t && t.status === 200) { $("pairBox").hidden = true; return t; }
+          return tick();
+        });
+      };
+      return tick();
+    });
+  }
+  function showPair(code) {
+    var b = $("pairBox"); b.hidden = false; b.innerHTML = "";
+    var c = document.createElement("div"); c.className = "code"; c.textContent = "짝 코드 " + code;
+    var m = document.createElement("div"); m.textContent = "그룹웨어 관리자 화면 › 아침 음성 브리핑 카드에 넣어주세요";
+    b.appendChild(c); b.appendChild(m);
+    $("meta").textContent = "등록 대기"; setStatus("등록되면 저절로 이어집니다(10분 지나면 새 코드).");
+  }
+  function showPairMsg(t) { var b = $("pairBox"); b.hidden = false; b.textContent = t; }
+
+  // ---- 재생 ----
+  function b64ToUrl(b64, fmt) {
+    var bin = atob(b64), n = bin.length, u = new Uint8Array(n);
+    for (var i = 0; i < n; i++) u[i] = bin.charCodeAt(i);
+    return URL.createObjectURL(new Blob([u], { type: fmt || "audio/mpeg" }));
+  }
+  function loadAudio() {
+    if (st.audio) return Promise.resolve(st.audio);
+    return api({ action: "brief_dev_mp3", secret: S }).then(function (r) {
+      if (r.status !== 200 || !r.body || !r.body.b64) { report("fail", "MP3_HTTP_" + r.status); setErr("음성 파일을 받지 못했습니다(" + r.status + ") — 글만 보여드립니다"); return null; }
+      var a = new Audio();
+      try { st.url = b64ToUrl(r.body.b64, r.body.fmt); } catch (e) { report("fail", "MP3_DECODE"); setErr("음성 파일을 풀지 못했습니다 — 글만 보여드립니다"); return null; }
+      a.src = st.url; a.preload = "auto";
+      a.addEventListener("playing", function () {
+        $("pulse").className = "pulse on"; $("btnPlay").hidden = true; setStatus("읽는 중");
+        if (!st.soundSent) { st.soundSent = true; report("sound", ""); }
+      });
+      a.addEventListener("pause", function () { $("pulse").className = "pulse"; });
+      a.addEventListener("ended", function () { $("pulse").className = "pulse"; setStatus("다 읽었습니다 — 화면에 글로 남겼습니다"); });
+      a.addEventListener("timeupdate", function () {
+        var d = a.duration || 0; $("barFill").style.width = (d ? Math.min(100, 100 * a.currentTime / d) : 0) + "%";
+        $("audioTime").textContent = mmss(a.currentTime) + " / " + mmss(d);
+      });
+      a.addEventListener("error", function () { report("fail", "AUDIO_ERR"); setErr("음성 재생 오류 — 글만 보여드립니다"); });
+      $("audioBox").hidden = false;
+      st.audio = a; return a;
+    }).catch(function () { enqueue({ kind: "fail", code: "MP3_NET", day: kstDay(), ts: Date.now() }); setErr("음성 파일을 받지 못했습니다(네트워크) — 글만 보여드립니다"); return null; });
+  }
+  function playNow() {
+    return loadAudio().then(function (a) {
+      if (!a) return;
+      var p = a.play();
+      if (p && p.catch) p.catch(function (e) {
+        var nm = (e && e.name) || "";
+        if (nm === "AbortError") return;
+        if (nm === "NotAllowedError") { report("fail", "AUTOPLAY_BLOCKED"); $("btnPlay").hidden = false; setStatus("자동 재생이 막혔습니다 — [재생]을 눌러주세요"); }
+        else { report("fail", "PLAY_ERR"); setErr("재생하지 못했습니다"); $("btnPlay").hidden = false; }
+      });
+    });
+  }
+
+  function showDoc(b) {
+    st.today = b.today || ""; st.hasMp3 = !!b.has_mp3;
+    var d = b.doc;
+    if (!d || !d.text) { $("meta").textContent = st.today; setStatus("오늘 브리핑이 아직 없습니다"); return report("fail", "NO_BRIEF"); }
+    var sc = $("script"); sc.hidden = false; sc.textContent = d.text;
+    $("meta").textContent = "생성 " + fmtTs(d.ts) + " · " + (d.mode === "claude" ? "Claude 문장" : "템플릿");
+    if (b.played) { setStatus("오늘은 이미 소리로 읽었습니다 — 글만 보여드립니다"); return report("text", "PLAYED"); }
+    if (b.quiet) { setStatus("밤 시간(22~06시)이라 글만 보여드립니다"); return report("text", "QUIET"); }
+    if (!b.has_mp3) { setStatus("오늘은 음성 파일이 없어 글만 보여드립니다"); return report("text", "NO_MP3"); }
+    setStatus("음성 불러오는 중…");
+    return playNow();
+  }
+
+  function main() {
+    S = ensureS();
+    if (!S) { $("meta").textContent = "오류"; setErr("이 창의 저장소를 쓸 수 없어 등록할 수 없습니다(localStorage)"); return; }
+    flushQueue().then(todayRetry).then(function (t) {
+      if (!t) { $("meta").textContent = "서버 실패"; setStatus("서버 실패 — 오늘 브리핑을 받지 못했습니다"); enqueue({ kind: "fail", code: "SERVER_FAIL", day: kstDay(), ts: Date.now() }); return null; }
+      if (t.status === 401) return pairLoop().then(function (t2) { return flushQueue().then(function () { return t2; }); });
+      if (t.status !== 200) { $("meta").textContent = "서버 실패"; setStatus("서버 실패(" + ((t.body && t.body.error_code) || t.status) + ")"); return null; }
+      return t;
+    }).then(function (t) { if (t) return showDoc(t.body); }).catch(function () { setErr("화면 처리 중 오류가 났습니다"); });
+  }
+
+  $("btnPlay").addEventListener("click", function () { $("btnPlay").hidden = true; playNow(); });
+  $("btnStop").addEventListener("click", function () { if (st.audio) { st.audio.pause(); setStatus("정지했습니다"); } });
+  $("btnReplay").addEventListener("click", function () {
+    if (!st.hasMp3) { setStatus("오늘은 음성 파일이 없습니다"); return; }
+    st.soundSent = false;
+    if (st.audio) { try { st.audio.currentTime = 0; } catch (e) {} }
+    playNow();
+  });
+  $("btnClose").addEventListener("click", function () { if (st.audio) { try { st.audio.pause(); } catch (e) {} } window.close(); });
+  var clk = function () { var d = new Date(Date.now() + 9 * 3600000).toISOString(); $("clock").textContent = d.slice(5, 10).replace("-", "/") + " " + d.slice(11, 16); };
+  clk(); setInterval(clk, 30000);
+  main();
+})();
+</script>
+</body>
+</html>

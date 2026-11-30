@@ -19446,4 +19446,118 @@ function J91a(x) { return JSON.stringify(x); }
   } catch (e) { T('C331 오류 기록 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
 }
 
+// 체크 38 D2 집 PC 재생기 — 짝 시작(형식·같은 h 같은 코드·대기 3 상한·만료) · 확인(관리자만·틀린 코드·5대 상한) · 기기 길(틀린 비밀 401·폐기 뒤 401·today/mp3/played·표식·playlog 60·다른 자료 안 건드림) ·
+//   비밀 S 원문은 응답·blob 어디에도 없고 h도 brief_get 응답에 없음
+{
+  try {
+    const hadU38 = mem.gw_users['member:uadmin'], hadD38 = mem.gw_users['device:dev1']; mem.gw_users['member:uadmin'] = ADMIN; mem.gw_users['device:dev1'] = { status: 'approved' };
+    Object.keys(mem.gw_data).forEach((k) => { if (/^brief:/.test(k)) delete mem.gw_data[k]; });
+    const c38 = require('crypto');
+    const mkS = () => c38.randomBytes(32).toString('base64url'), hOf = (s) => c38.createHash('sha256').update(s, 'utf8').digest('hex');
+    const S1 = mkS(), H1 = hOf(S1), S4 = mkS();
+    const today38 = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10), yday38 = new Date(Date.now() + 9 * 3600000 - 86400000).toISOString().slice(0, 10);
+    const seen38 = [];   // 모든 응답 본문(비밀 원문 검사)
+    const cl38 = async (b, tok, dev) => { const r = await call(b, tok, dev); seen38.push(JSON.stringify(r.body)); return r; };
+    const W38 = { id: 'ub38w', name: '브리핑직원', admin: false, perms: { tasks: 'do' } }; mem.gw_users['member:ub38w'] = W38; const tokW38 = issueSession(W38).token;   // 앞 절들이 바꾼 직원 계정과 따로
+    const auI = auditMock.logs.length;
+    const ops38 = () => auditMock.logs.slice(auI).map((e) => e.ev && e.ev[0]);
+    // ① 짝 시작 — 형식(64 hex 소문자만, 쓰기 없음)
+    const p0 = await cl38({ action: 'brief_pair_start', h: 'xyz' }), p0b = await cl38({ action: 'brief_pair_start', h: H1.toUpperCase() }), p0c = await cl38({ action: 'brief_pair_start', h: [H1] });
+    const fmt = p0.code === 400 && p0.body.error_code === 'BAD_H' && p0b.code === 400 && p0c.code === 400 && !('brief:pair' in mem.gw_data);
+    // ② 같은 h = 같은 코드
+    const p1 = await cl38({ action: 'brief_pair_start', h: H1 }), p1b = await cl38({ action: 'brief_pair_start', h: H1 });
+    const same = p1.code === 200 && /^\d{6}$/.test(p1.body.code) && p1b.body.code === p1.body.code && p1.body.exp > Date.now() && p1.body.exp <= Date.now() + 600000 && mem.gw_data['brief:pair'].items.length === 1;
+    // ③ 대기 3개면 429 PAIR_BUSY(쓰기 없이) · 대기끼리 코드 겹침 없음
+    const p2 = await cl38({ action: 'brief_pair_start', h: hOf(mkS()) }), p3 = await cl38({ action: 'brief_pair_start', h: hOf(mkS()) });
+    const snap = JSON.stringify(mem.gw_data['brief:pair']);
+    const p4 = await cl38({ action: 'brief_pair_start', h: hOf(S4) });
+    const busy = p2.code === 200 && p3.code === 200 && p4.code === 429 && p4.body.error_code === 'PAIR_BUSY' && JSON.stringify(mem.gw_data['brief:pair']) === snap && new Set([p1, p2, p3].map((x) => x.body.code)).size === 3;
+    // ④ 10분 지난 것은 걷힘 → 새 코드
+    mem.gw_data['brief:pair'].items.forEach((p) => { if (p.h !== H1) p.exp = Date.now() - 1; });
+    const p5 = await cl38({ action: 'brief_pair_start', h: hOf(S4) });
+    const it5 = mem.gw_data['brief:pair'].items;
+    const expd = p5.code === 200 && it5.length === 2 && it5.every((p) => p.h === H1 || p.h === hOf(S4)) && p5.body.code !== p1.body.code;
+    // ⑤ 확인 — 관리자만 · 틀린 코드 404 · 지난 코드 404
+    const c0 = await cl38({ action: 'brief_pair_confirm', code: p1.body.code }, tokW38, 'dev1'), c0n = await cl38({ action: 'brief_pair_confirm', code: p1.body.code }, null);
+    let wrong = '000000'; while ([p1.body.code, p5.body.code].indexOf(wrong) >= 0) wrong = String(Number(wrong) + 1).padStart(6, '0');
+    const c1 = await cl38({ action: 'brief_pair_confirm', code: wrong }, tokA);
+    const c1b = (p2.body.code !== p5.body.code) ? await cl38({ action: 'brief_pair_confirm', code: p2.body.code }, tokA) : { code: 404, body: { error_code: 'PAIR_NOT_FOUND' } };
+    const c1c = await cl38({ action: 'brief_pair_confirm', code: 'abc' }, tokA);
+    const conf0 = c0.code === 403 && c0n.code === 401 && c1.code === 404 && c1.body.error_code === 'PAIR_NOT_FOUND' && c1b.code === 404 && c1c.code === 404 && !('brief:devices' in mem.gw_data);
+    // ⑥ 확인 성공 — 등록 전 기기 길은 401 · 등록 = {id 8 hex, 집 PC}, 대기 지움, 감사(id·이름만)
+    const u0 = await cl38({ action: 'brief_dev_today', secret: S1 });
+    const c2 = await cl38({ action: 'brief_pair_confirm', code: p1.body.code }, tokA);
+    const dev1 = (c2.body && c2.body.device) || {};
+    const dv = (mem.gw_data['brief:devices'] || { items: [] }).items;
+    const a2 = ops38().filter((e) => e && e.op === '브리핑기기등록');
+    const conf1 = u0.code === 401 && u0.body.error_code === 'UNPAIRED' && c2.code === 200 && /^[0-9a-f]{8}$/.test(dev1.id) && dev1.name === '집 PC' && !('h' in dev1)
+      && dv.length === 1 && dv[0].h === H1 && dv[0].by === 'uadmin' && mem.gw_data['brief:pair'].items.every((p) => p.code !== p1.body.code)
+      && a2.length === 1 && a2[0].id === dev1.id && a2[0].t === '집 PC' && JSON.stringify(a2).indexOf(H1) < 0;
+    const c2b = await cl38({ action: 'brief_pair_confirm', code: p1.body.code }, tokA);
+    // ⑦ 5대 상한 — 400 DEV_FULL(쓰기 없음)
+    for (let i = 0; i < 4; i++) dv.push({ id: 'f000000' + i, h: hOf(mkS()), name: '시험', created: 1 });
+    const c3 = await cl38({ action: 'brief_pair_confirm', code: p5.body.code }, tokA);
+    const full = c2b.code === 404 && c3.code === 400 && c3.body.error_code === 'DEV_FULL' && mem.gw_data['brief:devices'].items.length === 5 && mem.gw_data['brief:pair'].items.some((p) => p.code === p5.body.code);
+    mem.gw_data['brief:devices'].items = mem.gw_data['brief:devices'].items.filter((x) => x.id === dev1.id);
+    // ⑧ 기기 길 인증 — 형식 틀림 400 · 글자 아님 400 · 등록 안 된 비밀 401 · 로그인 토큰만으로는 401(비밀 없음 = 400)
+    const othersBefore = JSON.stringify([Object.keys(mem.gw_data).filter((k) => !/^brief:/.test(k)).sort().map((k) => [k, mem.gw_data[k]]), mem.gw_users, mem.gw_files || {}]);
+    const b0 = await cl38({ action: 'brief_dev_today', secret: 'short' }), b1 = await cl38({ action: 'brief_dev_today', secret: 123 }), b2 = await cl38({ action: 'brief_dev_today', secret: mkS() }), b3 = await cl38({ action: 'brief_dev_today' }, tokA);
+    const auth = b0.code === 400 && b0.body.error_code === 'BAD_SECRET' && b1.code === 400 && b2.code === 401 && b2.body.error_code === 'UNPAIRED' && b3.code === 400;
+    // ⑨ today — 글 없음 · 밤 여부 · last_seen
+    const hr38 = new Date(Date.now() + 9 * 3600000).getUTCHours(), quietWant = hr38 >= 22 || hr38 < 6;
+    const t0 = await cl38({ action: 'brief_dev_today', secret: S1 });
+    const tA = t0.code === 200 && t0.body.today === today38 && t0.body.doc === null && t0.body.has_mp3 === false && t0.body.played === false && t0.body.quiet === quietWant && mem.gw_data['brief:devices'].items[0].last_seen > 0;
+    mem.gw_data['brief:day:' + today38] = { date: today38, ts: 5, mode: 'template', text: '좋은 아침입니다. 시험 글입니다.', mp3: { ok: true }, facts: { appr_amt: 12345 }, log: ['[문장] 내부'], claude: { tokens: 9 } };
+    const t1 = await cl38({ action: 'brief_dev_today', secret: S1 });
+    const tB = t1.code === 200 && JSON.stringify(Object.keys(t1.body.doc).sort()) === '["mode","text","ts"]' && t1.body.doc.text === '좋은 아침입니다. 시험 글입니다.' && t1.body.has_mp3 === true && !/facts|12345|내부/.test(JSON.stringify(t1.body));
+    // ⑩ mp3 — 오늘 것만(어제 것은 안 줌)
+    mem.gw_data['brief:mp3:' + yday38] = { b64: 'WVlZ', bytes: 3, fmt: 'audio/mpeg' };
+    const m0 = await cl38({ action: 'brief_dev_mp3', secret: S1, date: yday38 });
+    mem.gw_data['brief:mp3:' + today38] = { b64: 'QUJD', bytes: 3, fmt: 'audio/mpeg' };
+    const m1 = await cl38({ action: 'brief_dev_mp3', secret: S1, date: yday38 }), m2 = await cl38({ action: 'brief_dev_mp3', secret: mkS() });
+    const mp = m0.code === 404 && m0.body.error_code === 'NO_MP3' && m1.code === 200 && m1.body.b64 === 'QUJD' && m1.body.date === today38 && m2.code === 401;
+    // ⑪ played — 형식 · 글만은 표식 없음 · 어제 날짜 소리 = 표식 없음(기록 날짜만 어제) · 오늘 소리 = 표식 {ts, dev}·last_played
+    const q0 = await cl38({ action: 'brief_dev_played', secret: S1, kind: 'loud', code: '' }), q0b = await cl38({ action: 'brief_dev_played', secret: S1, kind: 'fail', code: 'mp3_http' }),
+      q0c = await cl38({ action: 'brief_dev_played', secret: S1, kind: 'fail', code: 'A'.repeat(33) }), q0d = await cl38({ action: 'brief_dev_played', secret: S1, kind: 'sound', code: '', day: '어제' });
+    const fmtQ = q0.code === 400 && q0.body.error_code === 'BAD_KIND' && q0b.code === 400 && q0b.body.error_code === 'BAD_CODE' && q0c.code === 400 && q0d.code === 400 && !mem.gw_data['brief:playlog'];
+    const q1 = await cl38({ action: 'brief_dev_played', secret: S1, kind: 'text', code: 'PLAYED' });
+    const q2 = await cl38({ action: 'brief_dev_played', secret: S1, kind: 'sound', code: '', day: yday38 });
+    const noMark = q1.code === 200 && q1.body.mark === false && q2.code === 200 && q2.body.mark === false && !(('brief:play:' + today38) in mem.gw_data) && !(('brief:play:' + yday38) in mem.gw_data) && mem.gw_data['brief:playlog'].items[1].date === yday38;
+    const q3 = await cl38({ action: 'brief_dev_played', secret: S1, kind: 'sound', code: '' });
+    const mk = mem.gw_data['brief:play:' + today38] || {};
+    const t2 = await cl38({ action: 'brief_dev_today', secret: S1 });
+    const marked = q3.code === 200 && q3.body.mark === true && mk.dev === dev1.id && mk.ts > 0 && mem.gw_data['brief:devices'].items[0].last_played > 0 && t2.body.played === true
+      && mem.gw_data['brief:playlog'].items.length === 3 && mem.gw_data['brief:playlog'].items.every((x) => x.dev === dev1.id && typeof x.ts === 'number') && mem.gw_data['brief:playlog'].items[2].kind === 'sound';
+    // ⑫ playlog 최근 60
+    for (let i = 0; i < 62; i++) await call({ action: 'brief_dev_played', secret: S1, kind: 'fail', code: 'F' + i });
+    const lg = mem.gw_data['brief:playlog'].items;
+    const log60 = lg.length === 60 && lg[59].code === 'F61' && lg[0].code === 'F2';   // 앞 3개 + 62개 = 65 → 앞 5개(3개·F0·F1) 빠짐
+    // ⑬ 기기 길이 다른 자료를 건드리지 않음(brief:* 밖 gw_data·gw_users·gw_files 그대로)
+    const othersAfter = JSON.stringify([Object.keys(mem.gw_data).filter((k) => !/^brief:/.test(k)).sort().map((k) => [k, mem.gw_data[k]]), mem.gw_users, mem.gw_files || {}]);
+    const untouched = othersBefore === othersAfter;
+    // ⑭ brief_get — 기기(h 없음)·표식·재생 기록 7 · 응답에 h 0
+    const g = await cl38({ action: 'brief_get' }, tokA);
+    const gs = JSON.stringify(g.body);
+    const getOk = g.code === 200 && Array.isArray(g.body.devices) && g.body.devices.length === 1 && g.body.devices[0].id === dev1.id && !('h' in g.body.devices[0]) && g.body.devices[0].last_played > 0
+      && g.body.played_ts === mk.ts && Array.isArray(g.body.playlog) && g.body.playlog.length === 7 && g.body.playlog[0].code === 'F61' && gs.indexOf(H1) < 0;
+    // ⑮ 표식 지우기 — 관리자만·감사 · 지운 뒤 today played false
+    const r0 = await cl38({ action: 'brief_play_reset' }, tokW38, 'dev1'), r1 = await cl38({ action: 'brief_play_reset' }, tokA), t3 = await cl38({ action: 'brief_dev_today', secret: S1 });
+    const reset = r0.code === 403 && r1.code === 200 && !(('brief:play:' + today38) in mem.gw_data) && t3.body.played === false && ops38().some((e) => e && e.op === '브리핑표식지움');
+    // ⑯ 폐기 — 관리자만·형식·없는 id · 폐기 뒤 401 · 감사
+    const v0 = await cl38({ action: 'brief_dev_revoke', id: dev1.id }, tokW38, 'dev1'), v1 = await cl38({ action: 'brief_dev_revoke', id: 'zz' }, tokA), v2 = await cl38({ action: 'brief_dev_revoke', id: '0badc0de' }, tokA);
+    const v3 = await cl38({ action: 'brief_dev_revoke', id: dev1.id }, tokA), t4 = await cl38({ action: 'brief_dev_today', secret: S1 }), q4 = await cl38({ action: 'brief_dev_played', secret: S1, kind: 'sound', code: '' });
+    const revoke = v0.code === 403 && v1.code === 400 && v1.body.error_code === 'BAD_ID' && v2.code === 404 && v3.code === 200 && mem.gw_data['brief:devices'].items.length === 0 && t4.code === 401 && q4.code === 401
+      && !(('brief:play:' + today38) in mem.gw_data) && ops38().some((e) => e && e.op === '브리핑기기폐기' && e.id === dev1.id);
+    // ⑰ 비밀 원문 0 — 모든 응답·모든 저장소·감사 기록 어디에도 S1·S4 없음
+    const allMem = JSON.stringify(mem) + JSON.stringify(auditMock.logs.slice(auI));
+    const noS = seen38.every((s) => s.indexOf(S1) < 0 && s.indexOf(S4) < 0) && allMem.indexOf(S1) < 0 && allMem.indexOf(S4) < 0;
+    Object.keys(mem.gw_data).forEach((k) => { if (/^brief:/.test(k)) delete mem.gw_data[k]; });
+    delete mem.gw_users['member:ub38w'];
+    if (hadU38) mem.gw_users['member:uadmin'] = hadU38; else delete mem.gw_users['member:uadmin']; if (hadD38) mem.gw_users['device:dev1'] = hadD38; else delete mem.gw_users['device:dev1'];
+    T('체크 38 D2 집 PC 재생기: 짝 시작 형식 400·같은 h 같은 코드·대기 3 상한 429(쓰기 0)·만료 걷힘 · 확인 관리자만·틀린/지난 코드 404·등록(h 보관·감사 id·이름)·5대 상한 DEV_FULL · 기기 길 형식 400·미등록 401·today(글 3칸·mp3·밤·last_seen)·mp3 오늘만·played 형식/글만 표식 0/어제 날짜 표식 0/오늘 소리 표식·last_played·playlog 60 · 다른 자료 그대로 · brief_get 기기(h 0)·표식·기록 7 · 표식 지우기 관리자·감사 · 폐기 뒤 401 · 비밀 원문 0',
+      fmt && same && busy && expd && conf0 && conf1 && full && auth && tA && tB && mp && fmtQ && noMark && marked && log60 && untouched && getOk && reset && revoke && noS,
+      JSON.stringify({ fmt, same, busy, expd, conf0, conf1, full, auth, tA, tB, mp, fmtQ, noMark, marked, log60, untouched, getOk, reset, revoke, noS }));
+  } catch (e) { T('체크 38 D2 집 PC 재생기 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
+}
+
 console.log(fail ? '\n실패 ' + fail + ' / 통과 ' + pass : '\n서버 테스트 전 항목 통과 (' + pass + ')');process.exit(fail ? 1 : 0);
