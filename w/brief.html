@@ -104,6 +104,7 @@
     st.reported[key] = 1;
     var item = { kind: kind, code: code || "", day: kstDay(), ts: Date.now() };
     return sendItem(item).then(function (r) {
+      if (r.status === 401 || r.status >= 500) { enqueue(item); setErr("보고 실패(" + ((r.body && r.body.error_code) || r.status) + ") — 다음 실행 때 다시 보냅니다"); return; }   // 확인 반영 ③ — 서버 오류는 버리지 않음
       if (r.status !== 200) setErr("보고 실패(" + ((r.body && r.body.error_code) || r.status) + ")");
     }).catch(function () { enqueue(item); });
   }
@@ -113,8 +114,8 @@
     var step = function () {
       if (!rest.length) { qWrite([]); setErr(""); return Promise.resolve(); }
       return sendItem(rest[0]).then(function (r) {
-        if (r.status === 401) { qWrite(rest); return; }          // 아직 짝 없음 — 그대로 두고 짝 뒤에 다시
-        rest.shift();                                             // 200 또는 형식 거절(400)은 대기열에서 뺌
+        if (r.status === 401 || r.status >= 500 || !r.status) { qWrite(rest); qShow(); return; }   // 짝 없음·서버 오류 — 그대로 두고 다음에 다시(확인 반영 ③)
+        rest.shift();                                             // 200 또는 형식 거절(400)만 대기열에서 뺌
         return step();
       }).catch(function () { qWrite(rest); qShow(); });
     };

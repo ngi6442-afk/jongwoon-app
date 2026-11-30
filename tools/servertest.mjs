@@ -19467,11 +19467,14 @@ function J91a(x) { return JSON.stringify(x); }
     // ② 같은 h = 같은 코드
     const p1 = await cl38({ action: 'brief_pair_start', h: H1 }), p1b = await cl38({ action: 'brief_pair_start', h: H1 });
     const same = p1.code === 200 && /^\d{6}$/.test(p1.body.code) && p1b.body.code === p1.body.code && p1.body.exp > Date.now() && p1.body.exp <= Date.now() + 600000 && mem.gw_data['brief:pair'].items.length === 1;
-    // ③ 대기 3개면 429 PAIR_BUSY(쓰기 없이) · 대기끼리 코드 겹침 없음
-    const p2 = await cl38({ action: 'brief_pair_start', h: hOf(mkS()) }), p3 = await cl38({ action: 'brief_pair_start', h: hOf(mkS()) });
-    const snap = JSON.stringify(mem.gw_data['brief:pair']);
+    // ③ 대기 3개면 가장 오래된 대기를 밀어내고 새 코드(확인 반영 ⑤ — 아무 h로 짝 맞추기를 막지 못함) · 대기끼리 코드 겹침 없음
+    const H2 = hOf(mkS()), H3 = hOf(mkS());
+    const p2 = await cl38({ action: 'brief_pair_start', h: H2 }), p3 = await cl38({ action: 'brief_pair_start', h: H3 });
+    mem.gw_data['brief:pair'].items.forEach((p) => { if (p.h === H1) p.exp = Date.now() + 900000; });   // H1을 가장 늦게 지나게 → 밀려나는 것은 p2
     const p4 = await cl38({ action: 'brief_pair_start', h: hOf(S4) });
-    const busy = p2.code === 200 && p3.code === 200 && p4.code === 429 && p4.body.error_code === 'PAIR_BUSY' && JSON.stringify(mem.gw_data['brief:pair']) === snap && new Set([p1, p2, p3].map((x) => x.body.code)).size === 3;
+    const it4 = mem.gw_data['brief:pair'].items;
+    const busy = p2.code === 200 && p3.code === 200 && p4.code === 200 && /^\d{6}$/.test(p4.body.code) && it4.length === 3 && it4.some((p) => p.h === H1) && it4.some((p) => p.h === H3) && it4.some((p) => p.h === hOf(S4)) && !it4.some((p) => p.h === H2)
+      && new Set([p1, p2, p3].map((x) => x.body.code)).size === 3 && new Set(it4.map((p) => p.code)).size === 3;
     // ④ 10분 지난 것은 걷힘 → 새 코드
     mem.gw_data['brief:pair'].items.forEach((p) => { if (p.h !== H1) p.exp = Date.now() - 1; });
     const p5 = await cl38({ action: 'brief_pair_start', h: hOf(S4) });
@@ -19494,6 +19497,9 @@ function J91a(x) { return JSON.stringify(x); }
       && dv.length === 1 && dv[0].h === H1 && dv[0].by === 'uadmin' && mem.gw_data['brief:pair'].items.every((p) => p.code !== p1.body.code)
       && a2.length === 1 && a2[0].id === dev1.id && a2[0].t === '집 PC' && JSON.stringify(a2).indexOf(H1) < 0;
     const c2b = await cl38({ action: 'brief_pair_confirm', code: p1.body.code }, tokA);
+    // 확인 반영 ⑥: 이미 등록된 창(같은 h)이 다시 짝 코드를 받아 확인하면 새 줄 없이 already
+    const pTw = await cl38({ action: 'brief_pair_start', h: H1 }), cTw = await cl38({ action: 'brief_pair_confirm', code: pTw.body.code }, tokA);
+    const twin = pTw.code === 200 && cTw.code === 200 && cTw.body.already === true && cTw.body.device.id === dev1.id && mem.gw_data['brief:devices'].items.length === 1 && mem.gw_data['brief:pair'].items.every((p) => p.code !== pTw.body.code);
     // ⑦ 5대 상한 — 400 DEV_FULL(쓰기 없음)
     for (let i = 0; i < 4; i++) dv.push({ id: 'f000000' + i, h: hOf(mkS()), name: '시험', created: 1 });
     const c3 = await cl38({ action: 'brief_pair_confirm', code: p5.body.code }, tokA);
@@ -19505,8 +19511,11 @@ function J91a(x) { return JSON.stringify(x); }
     const auth = b0.code === 400 && b0.body.error_code === 'BAD_SECRET' && b1.code === 400 && b2.code === 401 && b2.body.error_code === 'UNPAIRED' && b3.code === 400;
     // ⑨ today — 글 없음 · 밤 여부 · last_seen
     const hr38 = new Date(Date.now() + 9 * 3600000).getUTCHours(), quietWant = hr38 >= 22 || hr38 < 6;
+    const devSnap = JSON.stringify(mem.gw_data['brief:devices']);
     const t0 = await cl38({ action: 'brief_dev_today', secret: S1 });
-    const tA = t0.code === 200 && t0.body.today === today38 && t0.body.doc === null && t0.body.has_mp3 === false && t0.body.played === false && t0.body.quiet === quietWant && mem.gw_data['brief:devices'].items[0].last_seen > 0;
+    // 확인 반영 ①: 기기 길은 brief:devices를 다시 쓰지 않음(폐기·등록과 겹쳐도 되살림·사라짐 없음) — 시각은 brief:devseen:<id>
+    const tA = t0.code === 200 && t0.body.today === today38 && t0.body.doc === null && t0.body.has_mp3 === false && t0.body.played === false && t0.body.quiet === quietWant
+      && (mem.gw_data['brief:devseen:' + dev1.id] || {}).last_seen > 0 && JSON.stringify(mem.gw_data['brief:devices']) === devSnap;
     mem.gw_data['brief:day:' + today38] = { date: today38, ts: 5, mode: 'template', text: '좋은 아침입니다. 시험 글입니다.', mp3: { ok: true }, facts: { appr_amt: 12345 }, log: ['[문장] 내부'], claude: { tokens: 9 } };
     const t1 = await cl38({ action: 'brief_dev_today', secret: S1 });
     const tB = t1.code === 200 && JSON.stringify(Object.keys(t1.body.doc).sort()) === '["mode","text","ts"]' && t1.body.doc.text === '좋은 아침입니다. 시험 글입니다.' && t1.body.has_mp3 === true && !/facts|12345|내부/.test(JSON.stringify(t1.body));
@@ -19526,7 +19535,7 @@ function J91a(x) { return JSON.stringify(x); }
     const q3 = await cl38({ action: 'brief_dev_played', secret: S1, kind: 'sound', code: '' });
     const mk = mem.gw_data['brief:play:' + today38] || {};
     const t2 = await cl38({ action: 'brief_dev_today', secret: S1 });
-    const marked = q3.code === 200 && q3.body.mark === true && mk.dev === dev1.id && mk.ts > 0 && mem.gw_data['brief:devices'].items[0].last_played > 0 && t2.body.played === true
+    const marked = q3.code === 200 && q3.body.mark === true && mk.dev === dev1.id && mk.ts > 0 && (mem.gw_data['brief:devseen:' + dev1.id] || {}).last_played > 0 && JSON.stringify(mem.gw_data['brief:devices']) === devSnap && t2.body.played === true
       && mem.gw_data['brief:playlog'].items.length === 3 && mem.gw_data['brief:playlog'].items.every((x) => x.dev === dev1.id && typeof x.ts === 'number') && mem.gw_data['brief:playlog'].items[2].kind === 'sound';
     // ⑫ playlog 최근 60
     for (let i = 0; i < 62; i++) await call({ action: 'brief_dev_played', secret: S1, kind: 'fail', code: 'F' + i });
@@ -19543,6 +19552,11 @@ function J91a(x) { return JSON.stringify(x); }
     // ⑮ 표식 지우기 — 관리자만·감사 · 지운 뒤 today played false
     const r0 = await cl38({ action: 'brief_play_reset' }, tokW38, 'dev1'), r1 = await cl38({ action: 'brief_play_reset' }, tokA), t3 = await cl38({ action: 'brief_dev_today', secret: S1 });
     const reset = r0.code === 403 && r1.code === 200 && !(('brief:play:' + today38) in mem.gw_data) && t3.body.played === false && ops38().some((e) => e && e.op === '브리핑표식지움');
+    // 확인 반영 ④: 오늘 표식 읽기 실패 = 이미 소리 낸 것으로(글만) — 같은 날 두 번째 소리 막음
+    blobsMock.hooks.failGet = (k) => k === 'brief:play:' + today38;
+    const tF = await cl38({ action: 'brief_dev_today', secret: S1 });
+    blobsMock.hooks.failGet = null;
+    const readFail = tF.code === 200 && tF.body.played === true;
     // ⑯ 폐기 — 관리자만·형식·없는 id · 폐기 뒤 401 · 감사
     const v0 = await cl38({ action: 'brief_dev_revoke', id: dev1.id }, tokW38, 'dev1'), v1 = await cl38({ action: 'brief_dev_revoke', id: 'zz' }, tokA), v2 = await cl38({ action: 'brief_dev_revoke', id: '0badc0de' }, tokA);
     const v3 = await cl38({ action: 'brief_dev_revoke', id: dev1.id }, tokA), t4 = await cl38({ action: 'brief_dev_today', secret: S1 }), q4 = await cl38({ action: 'brief_dev_played', secret: S1, kind: 'sound', code: '' });
@@ -19554,9 +19568,9 @@ function J91a(x) { return JSON.stringify(x); }
     Object.keys(mem.gw_data).forEach((k) => { if (/^brief:/.test(k)) delete mem.gw_data[k]; });
     delete mem.gw_users['member:ub38w'];
     if (hadU38) mem.gw_users['member:uadmin'] = hadU38; else delete mem.gw_users['member:uadmin']; if (hadD38) mem.gw_users['device:dev1'] = hadD38; else delete mem.gw_users['device:dev1'];
-    T('체크 38 D2 집 PC 재생기: 짝 시작 형식 400·같은 h 같은 코드·대기 3 상한 429(쓰기 0)·만료 걷힘 · 확인 관리자만·틀린/지난 코드 404·등록(h 보관·감사 id·이름)·5대 상한 DEV_FULL · 기기 길 형식 400·미등록 401·today(글 3칸·mp3·밤·last_seen)·mp3 오늘만·played 형식/글만 표식 0/어제 날짜 표식 0/오늘 소리 표식·last_played·playlog 60 · 다른 자료 그대로 · brief_get 기기(h 0)·표식·기록 7 · 표식 지우기 관리자·감사 · 폐기 뒤 401 · 비밀 원문 0',
-      fmt && same && busy && expd && conf0 && conf1 && full && auth && tA && tB && mp && fmtQ && noMark && marked && log60 && untouched && getOk && reset && revoke && noS,
-      JSON.stringify({ fmt, same, busy, expd, conf0, conf1, full, auth, tA, tB, mp, fmtQ, noMark, marked, log60, untouched, getOk, reset, revoke, noS }));
+    T('체크 38 D2 집 PC 재생기: 짝 시작 형식 400·같은 h 같은 코드·대기 3 상한(가장 오래된 것 밀어냄)·만료 걷힘 · 확인 관리자만·틀린/지난 코드 404·등록(h 보관·감사 id·이름)·같은 창 재확인 already·5대 상한 DEV_FULL · 기기 길은 brief:devices 안 씀(시각 = devseen)·표식 읽기 실패 = 글만 · 기기 길 형식 400·미등록 401·today(글 3칸·mp3·밤·last_seen)·mp3 오늘만·played 형식/글만 표식 0/어제 날짜 표식 0/오늘 소리 표식·last_played·playlog 60 · 다른 자료 그대로 · brief_get 기기(h 0)·표식·기록 7 · 표식 지우기 관리자·감사 · 폐기 뒤 401 · 비밀 원문 0',
+      fmt && same && busy && expd && conf0 && conf1 && twin && full && auth && tA && tB && mp && fmtQ && noMark && marked && log60 && untouched && getOk && reset && revoke && noS && readFail,
+      JSON.stringify({ fmt, same, busy, expd, conf0, conf1, twin, full, auth, tA, tB, mp, fmtQ, noMark, marked, log60, untouched, getOk, reset, revoke, noS, readFail }));
   } catch (e) { T('체크 38 D2 집 PC 재생기 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
 }
 

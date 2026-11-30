@@ -3327,6 +3327,8 @@ async function handleBriefGet(event, d, R) {
   // D2 집 PC 재생기 — 등록 기기(h 빼고)·오늘 '소리 냄' 표식·재생 기록 최근 7개
   let devices = [], playedTs = 0, playlog = [];
   try { const r = await blobGet(st, 'brief:devices'); if (r.ok && r.data && Array.isArray(r.data.items)) devices = r.data.items.filter(function (x) { return x && x.id; }).map(BRIEF.devPublic); } catch (e) {}
+  // 접속·소리 시각은 기기별 키 brief:devseen:<id>(기기 길이 brief:devices를 다시 쓰지 않게 — 확인 반영 ①)
+  for (const dv of devices) { try { const r = await blobGet(st, 'brief:devseen:' + dv.id); if (r.ok && r.data) { dv.last_seen = Number(r.data.last_seen) || 0; dv.last_played = Number(r.data.last_played) || 0; } } catch (e) {} }
   try { const r = await blobGet(st, 'brief:play:' + today); if (r.ok && r.data) playedTs = Number(r.data.ts) || 1; } catch (e) {}
   try { const r = await blobGet(st, 'brief:playlog'); if (r.ok && r.data && Array.isArray(r.data.items)) playlog = r.data.items.slice(-7).reverse(); } catch (e) {}
   return jr(200, Object.assign({ status: 'OK', request_id: R, today: today, doc: briefDocPublic(doc), job: job, voices: voices, devices: devices, played_ts: playedTs, playlog: playlog, dev_max: BRIEF.DEV_MAX,
@@ -3422,11 +3424,12 @@ async function handleBriefPairStart(event, d, R) {
   const live = BRIEF.pairLive(briefItems(pr.data), now);
   const same = live.filter(function (p) { return p.h === d.h; })[0];
   if (same) return jr(200, { status: 'OK', code: same.code, exp: same.exp, request_id: R });
-  if (live.length >= BRIEF.PAIR_MAX) return jr(429, { status: 'REJECTED', error_code: 'PAIR_BUSY', request_id: R });
-  const code = BRIEF.pairNewCode(live, crypto.randomInt);
+  // 대기가 가득 차면 가장 오래된 대기를 밀어낸다(확인 반영 ⑤ — 아무 h 3개로 진짜 창의 짝 맞추기를 막지 못하게, 관리자는 창에 뜬 코드만 넣음)
+  const keep = live.length >= BRIEF.PAIR_MAX ? live.slice().sort(function (x, y) { return x.exp - y.exp; }).slice(live.length - BRIEF.PAIR_MAX + 1) : live;
+  const code = BRIEF.pairNewCode(keep, crypto.randomInt);
   if (!code) return jr(500, { status: 'ERROR', error_code: 'PAIR_CODE_FAILED', request_id: R });
   const exp = now + BRIEF.PAIR_TTL_MS;
-  const w = await blobSet(st, 'brief:pair', { schema: 1, items: live.concat([{ code: code, h: d.h, exp: exp }]), ts: now });
+  const w = await blobSet(st, 'brief:pair', { schema: 1, items: keep.concat([{ code: code, h: d.h, exp: exp }]), ts: now });
   if (!w.ok) return jr(500, { status: 'ERROR', error_code: w.code, request_id: R });
   return jr(200, { status: 'OK', code: code, exp: exp, request_id: R });
 }
@@ -3440,6 +3443,11 @@ async function handleBriefPairConfirm(event, d, R) {
   const hit = /^\d{6}$/.test(code) ? live.filter(function (p) { return p.code === code; })[0] : null;
   if (!hit) return jr(404, { status: 'NOT_FOUND', error_code: 'PAIR_NOT_FOUND', request_id: R });
   const devs = briefItems(dr.data);
+  const twin = devs.filter(function (x) { return BRIEF.hEq(x.h, hit.h); })[0];   // 같은 창이 이미 등록됨(확인 반영 ⑥) — 새 줄 없이 대기만 걷음
+  if (twin) {
+    await blobSet(st, 'brief:pair', { schema: 1, items: live.filter(function (p) { return p.code !== code; }), ts: now });
+    return jr(200, { status: 'OK', already: true, device: BRIEF.devPublic(twin), request_id: R });
+  }
   if (devs.length >= BRIEF.DEV_MAX) return jr(400, { status: 'REJECTED', error_code: 'DEV_FULL', max: BRIEF.DEV_MAX, request_id: R });
   const dev = { id: crypto.randomBytes(4).toString('hex'), h: hit.h, name: '집 PC', created: now, by: c.member.id, last_seen: 0, last_played: 0 };
   const w = await blobSet(st, 'brief:devices', { schema: 1, items: devs.concat([dev]), ts: now });
@@ -3481,9 +3489,14 @@ async function briefDevAuth(d, R) {
   if (!dev) return { res: jr(401, { status: 'UNAUTHORIZED', error_code: 'UNPAIRED', request_id: R }) };
   return { st: st, devs: devs, dev: dev };
 }
+// 기기 길은 brief:devices를 쓰지 않는다(확인 반영 ① — 인증 때 읽은 사본으로 통째 쓰면 폐기·등록과 겹칠 때 폐기 기기가 되살아나거나 새 기기가 사라짐).
+// 접속·소리 시각은 기기별 키 brief:devseen:<id>에만 — 폐기 뒤 남은 키는 인증을 주지 않는다(인증은 brief:devices만 봄).
 async function briefDevTouch(st, devs, id, field, ts) {
-  const next = devs.map(function (x) { if (x.id !== id) return x; const y = Object.assign({}, x); y[field] = ts; return y; });
-  try { await blobSet(st, 'brief:devices', { schema: 1, items: next, ts: ts }); } catch (e) {}
+  const key = 'brief:devseen:' + id;
+  const r = await briefRead(st, key);
+  const cur = (r.ok && r.data && typeof r.data === 'object') ? r.data : {};
+  const next = { last_seen: Number(cur.last_seen) || 0, last_played: Number(cur.last_played) || 0 }; next[field] = ts;
+  try { await blobSet(st, key, next); } catch (e) {}
 }
 async function handleBriefDevToday(event, d, R) {
   const a = await briefDevAuth(d, R); if (a.res) return a.res;
@@ -3492,7 +3505,7 @@ async function handleBriefDevToday(event, d, R) {
   const doc = (dr.ok && dr.data && dr.data.text) ? dr.data : null;
   await briefDevTouch(st, a.devs, a.dev.id, 'last_seen', now);
   return jr(200, { status: 'OK', request_id: R, today: today, doc: doc ? { text: String(doc.text), ts: doc.ts || 0, mode: doc.mode || '' } : null,
-    has_mp3: !!(doc && doc.mp3 && doc.mp3.ok), played: !!(pr.ok && pr.data), quiet: BRIEF.quietAt(now) });
+    has_mp3: !!(doc && doc.mp3 && doc.mp3.ok), played: !pr.ok || !!pr.data, quiet: BRIEF.quietAt(now) });
 }
 async function handleBriefDevMp3(event, d, R) {
   const a = await briefDevAuth(d, R); if (a.res) return a.res;
