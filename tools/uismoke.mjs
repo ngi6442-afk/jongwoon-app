@@ -14759,7 +14759,10 @@ try {
     const calls = [];
     const gw = (fn, body) => { calls.push(body.action + (body.endpoint ? ':' + body.endpoint : '') + (body.sub ? ':' + body.sub.endpoint : '')); const r = (o.res || {})[body.action]; return Promise.resolve(typeof r === 'function' ? r(body) : (r || { status: 500, body: {} })); };
     const sub = o.sub === null ? null : { endpoint: o.sub || 'EP1', toJSON() { return { endpoint: o.sub || 'EP1', keys: {} }; } };
-    const f = new Function('gwCall', 'navigator', 'Notification', 'pushSupported', 'getToken', 'curMember', 'var pushResyncKey = "";\n' + src + '\nreturn pushResync;')(gw, { serviceWorker: { ready: Promise.resolve({ pushManager: { getSubscription: () => Promise.resolve(sub) } }) } }, { permission: o.perm || 'granted' }, () => true, () => (o.tok === false ? '' : 'T'), () => (o.me === null ? null : { id: o.me || 'u1' }));
+    // v595 C340: pushResync가 부르는 표식 도우미·pushRevive는 index.html 실제 원문을 같이 넣는다(빈 localStorage = 표식 없음 → 다시 켜기 0 · 종전 기대값 그대로)
+    const ls = new Map(), fakeLS = { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => { ls.set(k, String(v)); }, removeItem: (k) => { ls.delete(k); } };
+    const helpers = ['pushMarkGet', 'pushMarkSet', 'pushMarkClear', 'pushRevive'].map((n) => fn22(html, n)).join('\n');
+    const f = new Function('gwCall', 'navigator', 'Notification', 'pushSupported', 'getToken', 'curMember', 'localStorage', 'var pushResyncKey = ""; var pushReviveKey = ""; var PUSH_MARK_KEY = "jw_push_on";\n' + helpers + '\n' + src + '\nreturn pushResync;')(gw, { serviceWorker: { ready: Promise.resolve({ pushManager: { getSubscription: () => Promise.resolve(sub) } }) } }, { permission: o.perm || 'granted' }, () => true, () => (o.tok === false ? '' : 'T'), () => (o.me === null ? null : { id: o.me || 'u1' }), fakeLS);
     const flush = () => new Promise((r) => setTimeout(r, 5));
     f(); await flush(); await flush();
     const n1 = calls.length;
@@ -14789,6 +14792,98 @@ try {
   for (const [a, b] of MU22b) { if (PR22.split(a).length !== 2) { kill22b.push('err 자리 ' + a); continue; } const r = { has: await runPR(PR22.replace(a, () => b), { res: { push_sub_mine: ok200(true) }, again: [{}] }), fail: await runPR(PR22.replace(a, () => b), { res: { push_sub_mine: { status: 500, body: {} } }, again: [{}] }), denied: await runPR(PR22.replace(a, () => b), { perm: 'denied', res: { push_sub_mine: ok200(true) } }) };
     kill22b.push(!(prOk(r.has.calls) === '["push_sub_mine:EP1"]' && prOk(r.fail.calls) === '["push_sub_mine:EP1","push_sub_mine:EP1"]' && r.denied.calls.length === 0)); }
   T('P1 판22 ⑤ 결함 사본 ' + MU22b.length + '개(있음에도 등록·같은 화면 되풀이·실패 뒤 다시 확인 안 함·권한 확인 걷음) = 모두 ✗', kill22b.every((v) => v === true), JSON.stringify(kill22b));
+  // ⑥ v595 C340(PM 12/1 승인 "직접 끈 기기는 건드리지 않고, 켜 두었던 기기만 앱이 저절로 다시 켜게 한다") — 실제 원문 9개 함수를 가짜 gwCall·navigator·Notification·localStorage·document로 실행
+  //   기기(dev) = 화면이 바뀌어도 남는 것(localStorage·브라우저 구독·권한) · 화면(screen) = 새 new Function(모듈 변수 pushResyncKey·pushReviveKey 새로)
+  const PK595 = (html.match(/\n  var PUSH_MARK_KEY = "([^"]+)";\n/) || [])[1];
+  const N595 = ['urlB64ToU8', 'pushRefreshBtn', 'pushPrimarySetLabel', 'pushMarkGet', 'pushMarkSet', 'pushMarkClear', 'pushRevive', 'pushResync', 'pushToggle'];
+  const SRC595 = N595.map((n) => fn22(html, n)).join('\n');
+  const mkSub595 = (dev, ep) => ({ endpoint: ep, toJSON() { return { endpoint: ep, keys: {} }; }, unsubscribe() { if (dev.unsubReject) return Promise.reject(new Error('unsub')); dev.sub = null; return Promise.resolve(true); } });
+  const mkDev595 = (o) => { const dev = { ls: new Map(), perm: o.perm || 'granted', lsThrow: !!o.lsThrow, subReject: !!o.subReject, unsubReject: !!o.unsubReject, calls: [], subOpts: [], errs: [] }; if (o.mark) dev.ls.set(PK595, o.mark); dev.sub = o.sub ? mkSub595(dev, o.sub) : null; return dev; };
+  const SRV595 = (o) => Object.assign({ push_pubkey: { status: 200, body: { publicKey: 'BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U' } }, push_sub: { status: 200, body: {} }, push_sub_mine: { status: 200, body: { status: 'OK', has: true } }, push_unsub: { status: 200, body: {} }, push_send: { status: 200, body: {} }, push_primary: { status: 200, body: { primary: null } } }, o || {});
+  const screen595 = (src, dev, srv, me) => {
+    const gw = (fn, body) => { dev.calls.push(body.action); const r = srv[body.action]; if (r instanceof Error) return Promise.reject(r); return Promise.resolve(r || { status: 500, body: {} }); };
+    const el = () => ({ style: {}, dataset: {}, textContent: '', disabled: false });
+    const els = { pushBtn: el(), pushPrimaryBtn: el(), pushTestBtn: el() };
+    const pm = { getSubscription: () => Promise.resolve(dev.sub), subscribe: (opt) => { dev.calls.push('subscribe'); dev.subOpts.push(opt); if (dev.subReject) return Promise.reject(new Error('NotAllowedError')); dev.sub = mkSub595(dev, 'EP-new'); return Promise.resolve(dev.sub); } };
+    const thrower = () => { throw new Error('SecurityError: storage blocked'); };
+    const ls = dev.lsThrow ? { getItem: thrower, setItem: thrower, removeItem: thrower } : { getItem: (k) => (dev.ls.has(k) ? dev.ls.get(k) : null), setItem: (k, v) => { dev.ls.set(k, String(v)); }, removeItem: (k) => { dev.ls.delete(k); } };
+    const Noti = { get permission() { return dev.perm; }, requestPermission() { dev.calls.push('requestPermission'); return Promise.resolve(dev.perm); } };
+    const fns = new Function('gwCall', 'navigator', 'Notification', 'localStorage', 'document', 'alert', 'pushSupported', 'getToken', 'curMember', 'atob',
+      'var pushResyncKey = ""; var pushReviveKey = ""; var PUSH_MARK_KEY = ' + JSON.stringify(PK595) + ';\n' + src + '\nreturn { pushResync: pushResync, pushToggle: pushToggle, pushRefreshBtn: pushRefreshBtn, pushRevive: pushRevive };')(
+      gw, { serviceWorker: { ready: Promise.resolve({ pushManager: pm }) } }, Noti, ls, { getElementById: (id) => els[id] || null }, () => { dev.calls.push('alert'); }, () => true, () => 'T', () => ({ id: me || 'u1' }), atob);
+    return Object.assign(fns, { els });
+  };
+  const fl595 = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 3)); };
+  const mark595 = (dev) => (dev.ls.has(PK595) ? dev.ls.get(PK595) : null);
+  const cnt595 = (dev, a) => dev.calls.filter((c) => c === a).length;
+  const quiet595 = (dev) => cnt595(dev, 'alert') === 0 && cnt595(dev, 'push_send') === 0 && cnt595(dev, 'requestPermission') === 0;
+  const login595 = async (src, dev, srv, me, again) => { const sc = screen595(src, dev, srv, me); try { sc.pushResync(); } catch (e) { dev.errs.push(e.message); } await fl595(); for (let i = 0; i < (again || 0); i++) { try { sc.pushResync(); } catch (e) { dev.errs.push(e.message); } await fl595(); } return sc; };
+  const W595 = (dev) => dev.calls.filter((c) => c !== 'push_primary').join(',');   // push_primary = 실제 pushRefreshBtn의 우선기기 단추 읽기(쓰기 아님) — 따로 셈
+  const judge595 = async (src) => {
+    const o = {};
+    { const d = mkDev595({ mark: 'u1' }); const sc = await login595(src, d, SRV595(), 'u1', 1);   // 1 표식 있음·구독 없음·granted → 조용히 다시 켬, 같은 화면 다시 = 다시 켜기 없음(구독이 생겼으니 읽기 확인만)
+      const op = d.subOpts[0] || {}; o.revive = { w: W595(d), quiet: quiet595(d), opt: op.userVisibleOnly === true && op.applicationServerKey instanceof Uint8Array && op.applicationServerKey.length === 65, btn: sc.els.pushBtn.textContent, mark: mark595(d), errs: d.errs.length }; }
+    for (const [k, oo] of [['noMark', {}], ['other', { mark: 'u2' }], ['permDefault', { mark: 'u1', perm: 'default' }], ['permDenied', { mark: 'u1', perm: 'denied' }]]) { const d = mkDev595(oo); await login595(src, d, SRV595(), 'u1', 1); o[k] = W595(d) + '|' + mark595(d); }
+    for (const [k, srvO, devO] of [['pkFail', { push_pubkey: { status: 500, body: {} } }, {}], ['pkNet', { push_pubkey: new Error('net') }, {}], ['subRej', {}, { subReject: true }], ['subFail', { push_sub: { status: 500, body: {} } }, {}]]) {
+      const d = mkDev595(Object.assign({ mark: 'u1' }, devO)); await login595(src, d, SRV595(srvO), 'u1', k === 'subFail' ? 0 : 1); const first = W595(d), m1 = mark595(d), q1 = quiet595(d);
+      d.calls.length = 0; await login595(src, d, SRV595(k === 'subFail' ? { push_sub_mine: { status: 200, body: { has: false } } } : {}), 'u1'); o[k] = { first, m1, q1, next: W595(d), m2: mark595(d), errs: d.errs.length }; }
+    for (const pv of ['default', 'denied']) { const d = mkDev595({ mark: 'u1', perm: pv }); const sc = screen595(src, d, SRV595(), 'u1'); sc.pushRevive({ id: 'u1' }); await fl595(); o['direct_' + pv] = W595(d); }   // pushRevive 자체 권한 확인(부르는 곳이 늘어도 지켜지게)
+    { const d = mkDev595({}); const sc = screen595(src, d, SRV595(), 'u1'); sc.pushToggle(); await fl595(); o.onOk = { w: W595(d), mark: mark595(d), btn: sc.els.pushBtn.textContent }; }
+    { const d = mkDev595({}); const sc = screen595(src, d, SRV595({ push_sub: { status: 500, body: {} } }), 'u1'); sc.pushToggle(); await fl595(); o.onFail = { w: W595(d), mark: mark595(d) }; }
+    for (const [k, devO, srvO] of [['off', {}, {}], ['offUnsubRej', { unsubReject: true }, {}], ['offSrvFail', {}, { push_unsub: { status: 500, body: {} } }]]) {
+      const d = mkDev595(Object.assign({ mark: 'u1', sub: 'EP1' }, devO)); const sc = screen595(src, d, SRV595(srvO), 'u1'); sc.pushRefreshBtn(); await fl595(); sc.pushToggle(); await fl595(); const mOff = mark595(d);
+      d.sub = null; d.calls.length = 0; await login595(src, d, SRV595(), 'u1'); o[k] = { mOff, next: W595(d) }; }   // 그 뒤 브라우저 구독이 (지워져) 없는 기기로 로그인 → 다시 켜지 않음
+    { const d = mkDev595({ sub: 'EP1' }); await login595(src, d, SRV595({ push_sub_mine: { status: 200, body: { status: 'OK', has: true } } }), 'u1', 1); o.hasMark = { w: W595(d), mark: mark595(d) }; }
+    { const d = mkDev595({ sub: 'EP1' }); await login595(src, d, SRV595({ push_sub_mine: { status: 200, body: { status: 'OK', has: false } } }), 'u1'); o.reReg = { w: W595(d), mark: mark595(d) }; }
+    { const d = mkDev595({ sub: 'EP1' }); await login595(src, d, SRV595({ push_sub_mine: { status: 200, body: { has: false } }, push_sub: { status: 500, body: {} } }), 'u1'); o.reRegFail = { w: W595(d), mark: mark595(d) }; }
+    { const d = mkDev595({ sub: 'EP1' }); await login595(src, d, SRV595({ push_sub_mine: { status: 500, body: {} } }), 'u1'); o.readFail = { w: W595(d), mark: mark595(d) }; }
+    { const d = mkDev595({ lsThrow: true }); await login595(src, d, SRV595(), 'u1', 1); o.lsNoSub = { w: W595(d), errs: d.errs.length }; }
+    { const d = mkDev595({ lsThrow: true, sub: 'EP1' }); await login595(src, d, SRV595(), 'u1', 1); o.lsHas = { w: W595(d), errs: d.errs.length }; }
+    { const d = mkDev595({ lsThrow: true }); const sc = screen595(src, d, SRV595(), 'u1'); sc.pushToggle(); await fl595(); o.lsOn = { w: W595(d) }; }
+    const ON = '🔔 알림 켜짐 — 이 기기 알림 끄기';
+    const ok = o.revive.w === 'push_pubkey,subscribe,push_sub,push_sub_mine' && o.revive.quiet && o.revive.opt && o.revive.btn === ON && o.revive.mark === 'u1' && o.revive.errs === 0
+      && o.noMark === '|null' && o.other === '|u2' && o.permDefault === '|u1' && o.permDenied === '|u1' && o.direct_default === '' && o.direct_denied === ''
+      && ['pkFail', 'pkNet'].every((k) => o[k].first === 'push_pubkey' && o[k].m1 === 'u1' && o[k].q1 && o[k].next === 'push_pubkey,subscribe,push_sub' && o[k].m2 === 'u1' && o[k].errs === 0)
+      && o.subRej.first === 'push_pubkey,subscribe' && o.subRej.m1 === 'u1' && o.subRej.q1 && o.subRej.next === 'push_pubkey,subscribe' && o.subRej.m2 === 'u1'
+      && o.subFail.first === 'push_pubkey,subscribe,push_sub' && o.subFail.m1 === 'u1' && o.subFail.q1 && o.subFail.next === 'push_sub_mine,push_sub' && o.subFail.m2 === 'u1'
+      && o.onOk.w === 'requestPermission,push_pubkey,subscribe,push_sub,push_send' && o.onOk.mark === 'u1' && o.onOk.btn === ON
+      && o.onFail.w === 'requestPermission,push_pubkey,subscribe,push_sub,alert' && o.onFail.mark === null
+      && o.off.mOff === null && o.off.next === '' && o.offUnsubRej.mOff === null && o.offUnsubRej.next === '' && o.offSrvFail.mOff === null && o.offSrvFail.next === ''
+      && o.hasMark.w === 'push_sub_mine' && o.hasMark.mark === 'u1' && o.reReg.w === 'push_sub_mine,push_sub' && o.reReg.mark === 'u1'
+      && o.reRegFail.w === 'push_sub_mine,push_sub' && o.reRegFail.mark === null && o.readFail.w === 'push_sub_mine' && o.readFail.mark === null
+      && o.lsNoSub.w === '' && o.lsNoSub.errs === 0 && o.lsHas.w === 'push_sub_mine' && o.lsHas.errs === 0 && o.lsOn.w === 'requestPermission,push_pubkey,subscribe,push_sub,push_send';
+    return { ok, o };
+  };
+  try {
+    const r595 = await judge595(SRC595);
+    const PRV = fn22(html, 'pushRevive'), PTG = fn22(html, 'pushToggle');
+    const okWire595 = PK595 === 'jw_push_on' && html.split('PUSH_MARK_KEY').length === 5 && html.split('pushRevive(').length === 3 && html.split('pushMarkClear(').length === 3 && html.split('pushMarkSet(').length === 5
+      && !/alert|push_send|push_unsub|requestPermission|localStorage|push_primary/.test(PRV) && PTG.indexOf('if(b.dataset.on){   // 끄기\n      pushMarkClear();') > 0
+      && html.split('jw_push_on').length === 2 && fn22(html, 'pushResync').indexOf('if(!s) return pushRevive(cm);') > 0;
+    T('v595 C340 ① 켜 둔 기기만 저절로 다시 켜기(실행 — 실제 pushResync·pushRevive·pushToggle·pushRefreshBtn·표식 도우미): 표식 = 회원 id·구독 없음·granted → pubkey·subscribe·push_sub 각 1(안내 창·시험 알림·권한 묻기 0, 단추 "켜짐") · 표식 없음·다른 회원·권한 default·denied = 0(pushRevive를 직접 불러도 권한 default·denied = 0) · 같은 화면 다시 = 다시 켜기 0 · pubkey 실패·네트워크·subscribe 거절·push_sub 실패 = 표식 그대로·새 화면 로그인에서 다시 · 켜기 성공 = 표식, 켜기 실패 = 표식 없음 · 끄기(해제 성공·브라우저 해제 실패·서버 해제 실패) = 표식 지움 → 다음 로그인 0 · 구독 있음 + 서버 있음 = 표식·쓰기 0 · 서버 없음 = 다시 등록 뒤 표식(실패·읽기 실패 = 표식 없음) · localStorage 막힘 = 오류 없이 종전 동작 · 부르는 곳·키 1개',
+      r595.ok && okWire595, JSON.stringify({ o: r595.o, okWire595 }));
+    const MU595 = [
+      ['pushMarkClear();   // v595', '/* */   // v595'],   // 끄기에서 표식 안 지움
+      ['var cmOn = curMember(); if(cmOn) pushMarkSet(cmOn.id);', ''],   // 켜기 성공에 표식 안 세움
+      ['if(!s) return pushRevive(cm);', 'if(!s) return;'],   // 다시 켜기 부름 되돌림
+      ['if(res.body.has === true) pushMarkSet(cm.id);', ''],   // 이미 켜 둔 기기에 표식 안 입힘
+      ['else pushMarkSet(cm.id);', ''],   // 다시 등록 뒤 표식 안 입힘
+      ['if(r2.status!==200) pushResyncKey = ""; else pushMarkSet(cm.id);', 'pushMarkSet(cm.id); if(r2.status!==200) pushResyncKey = "";'],   // 다시 등록 실패에도 표식
+      ['if(pushMarkGet() !== String(cm.id)) return;', 'if(!pushMarkGet()) return;'],   // 다른 회원 표식에도 켬
+      ['if(pushMarkGet() !== String(cm.id)) return;', ''],   // 표식 없어도 켬
+      ['if(!cm || !cm.id || Notification.permission !== "granted") return;', 'if(!cm || !cm.id) return;'],   // 권한 확인 걷음
+      ['if(pushReviveKey === String(cm.id)) return;', ''],   // 같은 화면 되풀이
+      ['pushReviveKey = String(cm.id);\n    return gwCall', 'return gwCall'],   // 같은 화면 되풀이(열쇠 안 세움)
+      ['if(r2.status===200) pushRefreshBtn();', 'if(r2.status===200){ pushRefreshBtn(); gwCall("gw-data",{action:"push_send", self:true, title:"알림 켜짐", body:""}).catch(function(){}); }'],   // 시험 알림 더함
+      ['if(res.status!==200 || !res.body || !res.body.publicKey) return;', 'if(res.status!==200 || !res.body || !res.body.publicKey){ alert("알림 다시 켜기 실패"); return; }'],   // 실패 안내 창
+      ['}).catch(function(){});\n  }\nfunction pushResync(', '}).catch(function(){ pushMarkClear(); });\n  }\nfunction pushResync('],   // 실패에 표식 지움(SRC595는 함수 원문을 줄바꿈으로 이은 것)
+      ['function pushMarkSet(id){ try{ if(id) localStorage.setItem(PUSH_MARK_KEY, String(id)); }catch(e){} }', 'function pushMarkSet(id){ if(id) localStorage.setItem(PUSH_MARK_KEY, String(id)); }'],   // 막힌 저장소 예외가 샘
+      ['if(res.status!==200) throw "구독 저장 실패";\n        var cmOn = curMember(); if(cmOn) pushMarkSet(cmOn.id);', 'var cmOn = curMember(); if(cmOn) pushMarkSet(cmOn.id);\n        if(res.status!==200) throw "구독 저장 실패";'],   // 저장 성공 확인 전에 표식(켜기 실패에도 표식)
+    ];
+    const kill595 = [];
+    for (const [a, b] of MU595) { if (SRC595.split(a).length !== 2) { kill595.push('err 자리 ' + a.slice(0, 40)); continue; } try { kill595.push((await judge595(SRC595.replace(a, () => b))).ok === false); } catch (e) { kill595.push('err ' + e.message); } }
+    T('v595 C340 ② 결함 사본 ' + MU595.length + '개(끄기 표식 남김·켜기 표식 없음·다시 켜기 안 부름·있음/다시 등록 표식 없음·등록 실패에도 표식·다른 회원/표식 없음/권한 없음에도 켬·같은 화면 되풀이 2·시험 알림·실패 안내 창·실패에 표식 지움·저장소 예외 샘·저장 확인 전 표식) = 모두 ✗', kill595.every((v) => v === true), JSON.stringify(kill595));
+  } catch (e) { console.log('  ✗ v595 C340 검사 실행 — ' + e.message); fails++; }
 } catch (e) { console.log('  ✗ P1 판22 검사 실행 — ' + e.message); fails++; }
 
 // ── v468(Phase 1 판22 기기·계정 자동 처리 — PM 11/14 13:26 "45. 판22 ㄱ" · 원장 C142·T476): 문서·판 번호 정확 검사(동작 검사는 'P1 판22' · servertest 'P1 판22') — 다음 판은 기준 줄·sw를 '468 이상'으로 풀 것

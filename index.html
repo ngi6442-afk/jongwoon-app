@@ -34057,6 +34057,7 @@ function dutyStage(nx){
     var b=document.getElementById("pushBtn");
     if(!pushSupported()){ alert("이 브라우저는 웹 알림을 지원하지 않습니다."); return; }
     if(b.dataset.on){   // 끄기
+      pushMarkClear();   // v595 C340: 사람이 직접 끈 기기 — 누른 때 표식을 지운다(해제 성공·실패와 무관) → 로그인 뒤 저절로 다시 켜지 않음
       navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(s){
         if(!s) return null;
         var ep=s.endpoint;
@@ -34075,10 +34076,36 @@ function dutyStage(nx){
         return gwCall("gw-data",{action:"push_sub", sub:sub.toJSON()});
       }).then(function(res){
         if(res.status!==200) throw "구독 저장 실패";
+        var cmOn = curMember(); if(cmOn) pushMarkSet(cmOn.id);   // v595 C340: 서버 저장까지 끝난 뒤에만 '켜 둔 기기' 표식(값 = 이 회원 id)
         pushRefreshBtn();
         gwCall("gw-data",{action:"push_send", self:true, title:"알림 켜짐", body:"이 기기로 지시·개찰결과 알림을 받습니다."}).catch(function(){});
       }).catch(function(e){ alert("알림 켜기 실패: "+e); });
     });
+  }
+  // v595 C340(PM 12/1 승인 "직접 끈 기기는 건드리지 않고, 켜 두었던 기기만 앱이 저절로 다시 켜게 한다"):
+  //   '이 기기는 켜 둔 기기' 표식 = localStorage 한 키(값 = 회원 id). 세움 = 켜기 push_sub 200 · 로그인 뒤 확인 '있음'/다시 등록 200, 지움 = 사람이 [끄기]를 누른 때만(로그아웃은 그대로)
+  //   localStorage가 막힌 브라우저 = 읽기 "" → 다시 켜기 없음(종전 동작)
+  var PUSH_MARK_KEY = "jw_push_on";
+  function pushMarkGet(){ try{ return localStorage.getItem(PUSH_MARK_KEY) || ""; }catch(e){ return ""; } }
+  function pushMarkSet(id){ try{ if(id) localStorage.setItem(PUSH_MARK_KEY, String(id)); }catch(e){} }
+  function pushMarkClear(){ try{ localStorage.removeItem(PUSH_MARK_KEY); }catch(e){} }
+  // 로그인 뒤 브라우저 구독이 사라진 기기 — 권한 granted · 표식 = 지금 회원 id 일 때만 push_pubkey → subscribe → push_sub(조용히: 안내 창·시험 알림·권한 묻기 없음)
+  //   같은 화면·같은 회원 한 번만(실패해도 이 화면에서는 다시 안 함 — 표식은 그대로라 다음 로그인 때 다시) · 성공 = 단추 글만 갱신
+  var pushReviveKey = "";
+  function pushRevive(cm){
+    if(!cm || !cm.id || Notification.permission !== "granted") return;
+    if(pushMarkGet() !== String(cm.id)) return;
+    if(pushReviveKey === String(cm.id)) return;
+    pushReviveKey = String(cm.id);
+    return gwCall("gw-data",{action:"push_pubkey"}).then(function(res){
+      if(res.status!==200 || !res.body || !res.body.publicKey) return;
+      return navigator.serviceWorker.ready.then(function(reg){
+        return reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:urlB64ToU8(res.body.publicKey) });
+      }).then(function(sub){
+        if(!sub) return;
+        return gwCall("gw-data",{action:"push_sub", sub:sub.toJSON()}).then(function(r2){ if(r2.status===200) pushRefreshBtn(); });
+      });
+    }).catch(function(){});
   }
   // P1 판22 검토 11/14 ④: 서버 구독이 지워졌는데(퇴사 회수 뒤 재입사·퇴사일 정정·되살림 · 구독 저장 실패) 브라우저에는 구독·허용이 남아 단추가 '켜짐'인 경우 —
   //   로그인 뒤 읽기만 하는 확인(push_sub_mine, 본인 것만)을 거쳐 '없음'일 때만 push_sub로 다시 등록(로그인마다 구독 문서를 쓰지 않음). 못 읽음·실패 = 다시 등록하지 않고 다음 로그인 때 다시 확인
@@ -34089,14 +34116,15 @@ function dutyStage(nx){
       if(!pushSupported() || !getToken() || Notification.permission !== "granted") return;
       var cm = curMember(); if(!cm) return;
       navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(s){
-        if(!s) return;
+        if(!s) return pushRevive(cm);   // v595 C340: 브라우저 구독이 없으면 '켜 둔 기기' 표식이 이 회원일 때만 조용히 다시 켬
         var key = cm.id + "|" + s.endpoint;
         if(pushResyncKey === key) return;
         pushResyncKey = key;
         return gwCall("gw-data",{action:"push_sub_mine", endpoint:s.endpoint}).then(function(res){
           if(res.status!==200 || !res.body){ pushResyncKey = ""; return; }
+          if(res.body.has === true) pushMarkSet(cm.id);   // v595 C340: 이미 켜 둔 기기(서버 '있음')에 표식만 입힘 — 서버 쓰기 없음
           if(res.body.has !== false) return;
-          return gwCall("gw-data",{action:"push_sub", sub:s.toJSON()}).then(function(r2){ if(r2.status!==200) pushResyncKey = ""; });
+          return gwCall("gw-data",{action:"push_sub", sub:s.toJSON()}).then(function(r2){ if(r2.status!==200) pushResyncKey = ""; else pushMarkSet(cm.id); });
         });
       }).catch(function(){ pushResyncKey = ""; });
     }catch(e){}
