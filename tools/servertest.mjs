@@ -18468,10 +18468,17 @@ function J91a(x) { return JSON.stringify(x); }
     o.mchkUnk = j3.st === 'unknown' && j3.n.nodev === null && /알림함을 읽지 못해/.test(j3.lines[0]) && j4.st === 'unknown' && /회원 명부를 읽지 못해/.test(j4.lines[0]);
     o.mchkNames = j5.st === 'bad' && j5.n.nodev === 5 && (j5.lines[0].split(' — ')[1] || '').split(', ').length === 3;
     o.mchkRule = /알림 기기 1대 이상/.test(j1.rule) && /C253/.test(j1.basis);
+    // C290(v594) 시험 계정(test_acct === true)은 '알림 기기 없는 사람'에서 뺀다 — 사람 수·알림 수·이름 모두 · 시험 계정만 기기 없으면 맞음 · 표식이 true가 아닌 값이면 그대로 셈
+    const TA = (v) => (m) => { m.members.push({ id: 'tA', name: '더미', admin: false, perms: {}, test_acct: v }); for (let i = 0; i < 7; i++) m.pushLog.push({ ts: NOWc - (i + 1) * Dc, title: 't', tag: 't' + i, to: i % 2 ? ['tA'] : ['tA', 'cB'] }); };
+    const j6 = Jc(TA(true)), j7 = Jc((m) => { m.subs.cB = [{}]; m.subs.cF = [{}]; TA(true)(m); }), j8 = Jc(TA(undefined)), j9 = Jc(TA('1'));
+    o.mchkTest = j6.st === 'bad' && j6.n.nodev === 2 && j6.n.nodev_msgs === 23 + 4 && j6.lines.length === 1 && / — 가대표, 나직원$/.test(j6.lines[0]) && !/더미/.test(j6.lines.join('|'))
+      && j7.st === 'ok' && j7.n.nodev === 0 && j7.n.nodev_msgs === 0 && !/더미/.test(j7.lines.join('|'))
+      && j8.st === 'bad' && j8.n.nodev === 3 && j8.n.nodev_msgs === 23 + 4 + 7 && /더미/.test(j8.lines[0])
+      && j9.n.nodev === 3 && /시험 계정 제외/.test(j1.rule);
     return o;
   };
   const all53 = (o, ks) => ks.every((k) => o[k] === true);
-  const K1 = ['one0', 'mix', 'afterExpire', 'primary', 'logOnly', 'empty', 'subsBad'], K3off = ['off', 'off2'], K3on = ['on1', 'sameDay', 'notMiss', 'nextDay', 'expired', 'markFail', 'noLoop', 'fallback'], K2 = ['mchkBad', 'mchkOk', 'mchkUnk', 'mchkNames', 'mchkRule'];
+  const K1 = ['one0', 'mix', 'afterExpire', 'primary', 'logOnly', 'empty', 'subsBad'], K3off = ['off', 'off2'], K3on = ['on1', 'sameDay', 'notMiss', 'nextDay', 'expired', 'markFail', 'noLoop', 'fallback'], K2 = ['mchkBad', 'mchkOk', 'mchkUnk', 'mchkNames', 'mchkRule', 'mchkTest'];
   try {
     require.cache[rpW53] = { id: rpW53, filename: rpW53, loaded: true, exports: wp53 };
     const o53 = await chk53(load53(FP53, SP53), load53(FM53, SM53));
@@ -18480,7 +18487,7 @@ function J91a(x) { return JSON.stringify(x); }
     T('C253 ③ 끔(설정 문서 없음 · push_miss off): 표식(push:miss)·알림 줄·추가 발송 없음 — 줄 수·발송 수 = 보낸 그대로', all53(o53, K3off), JSON.stringify(K3off.filter((k) => o53[k] !== true)));
     T('C253 ③ 켬(push_miss dev_daily): 한 사람 앞 알림이 기기 0대로 끝나면 그날 첫 번에 개발자 우선기기 1발 "받을 기기 없음 — 미도달 n건"(알림함 1줄 · by 알림 점검 · 꼬리표 push-miss-날짜 · 본문에 이름) · 같은 날은 수만 쌓음 · 다음 날 쌓인 수를 실어 1발 · 만료로 다 걷힌 한 사람도 셈 · 여러 사람·기기 있음·알림함만·푸시 오류·구독 못 읽음은 안 셈 · 표식 못 쓰면 안 보냄 · 개발자 0대여도 되풀이 없음 · 개발자 없으면 관리자 전원',
       all53(o53, K3on), JSON.stringify(K3on.filter((k) => o53[k] !== true)));
-    T('C253 ② 월 점검 구독 항목: 앞 30일 알림함에서 받는 사람으로 찍힌 재직 회원 중 지금 알림 기기 0대 = 어긋남(사람 수·이들 앞 알림 수 · 이름 3명까지) — 알림함만 줄·30일 밖·점검 시각 뒤·퇴사자·기기 있는 사람·꼴 다른 줄은 안 셈 · 둘 다 켜면 맞음 · 알림함·명부 못 읽으면 확인 못 함 · 규칙·근거 글',
+    T('C253 ② 월 점검 구독 항목: 앞 30일 알림함에서 받는 사람으로 찍힌 재직 회원 중 지금 알림 기기 0대 = 어긋남(사람 수·이들 앞 알림 수 · 이름 3명까지) — 알림함만 줄·30일 밖·점검 시각 뒤·퇴사자·기기 있는 사람·꼴 다른 줄은 안 셈 · 시험 계정(test_acct true)은 사람 수·알림 수·이름에서 뺌(C290 v594 — 표식 없음·true 아닌 값은 그대로 셈) · 둘 다 켜면 맞음 · 알림함·명부 못 읽으면 확인 못 함 · 규칙·근거 글',
       all53(o53, K2), JSON.stringify(K2.filter((k) => o53[k] !== true)));
     // 결함 사본 — 고친 줄 하나를 되돌린 사본은 위 검사 가운데 하나 이상이 깨져야 한다
     const MUT53 = [
@@ -18500,6 +18507,9 @@ function J91a(x) { return JSON.stringify(x); }
       ['M', "|| num(x.ts) < since || num(x.ts) > nowMs) return;", "|| num(x.ts) > nowMs) return;"],
       ['M', "|| seen[id] || gone(id) || cnt(id) > 0) return;", "|| seen[id] || cnt(id) > 0) return;"],
       ['M', "|| seen[id] || gone(id) || cnt(id) > 0) return;", "|| seen[id] || gone(id)) return;"],
+      ['M', " if (byId[id].test_acct === true) return;", ""],
+      ['M', "byId[id].test_acct === true", "byId[id].test_acct"],
+      ['M', "재직 회원(시험 계정 제외)은", "재직 회원은"],
       ['M', "(goneS && goneS.length) || (noDev && noDev.people)) ? 'bad' : ((goneS && noDev) ? 'ok' : 'unknown')", "(goneS && goneS.length)) ? 'bad' : ((goneS && noDev) ? 'ok' : 'unknown')"],
       ['M', "? 'bad' : ((goneS && noDev) ? 'ok' : 'unknown');", "? 'bad' : (goneS ? 'ok' : 'unknown');"]];
     const alive53 = [];
@@ -18507,7 +18517,7 @@ function J91a(x) { return JSON.stringify(x); }
       let k; try { const om = await chk53(load53(FP53, w === 'P' ? mut53(SP53, from, to) : SP53), load53(FM53, w === 'M' ? mut53(SM53, from, to) : SM53)); k = !all53(om, K1.concat(K3off, K3on, K2)); } catch (e) { k = 'err ' + String(e && e.message || e).slice(0, 80); }
       if (k !== true) alive53.push(w + ':' + from.trim().slice(0, 50) + (k === false ? ' 안 깨짐' : ' ' + k));
     }
-    T('C253 결함 사본 ' + MUT53.length + '개(수 칸 빼기 · 못 읽음을 기기 없음으로 · 알림함만 표시 빼기 · 우선기기 무시 · 여러 사람도 셈 · 못 읽음도 셈 · 구독 남아도 셈 · 끈 상태에서도 보냄 · 같은 날 거듭 보냄 · 표식 실패에도 보냄 · 자기 알림 되풀이 · 관리자 폴백 빼기 · 월 점검 4곳)가 모두 위 검사에 걸림', alive53.length === 0, alive53.join(' | '));
+    T('C253 결함 사본 ' + MUT53.length + '개(수 칸 빼기 · 못 읽음을 기기 없음으로 · 알림함만 표시 빼기 · 우선기기 무시 · 여러 사람도 셈 · 못 읽음도 셈 · 구독 남아도 셈 · 끈 상태에서도 보냄 · 같은 날 거듭 보냄 · 표식 실패에도 보냄 · 자기 알림 되풀이 · 관리자 폴백 빼기 · 월 점검 4곳 · C290 시험 계정 3곳)가 모두 위 검사에 걸림', alive53.length === 0, alive53.join(' | '));
   } catch (e) { T('C253 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
   finally { Date.now = svNow53; blobsMock.hooks.failGet = null; blobsMock.hooks.failSet = null; if (svW53) require.cache[rpW53] = svW53; else delete require.cache[rpW53]; mem.gw_users = svU53; mem.gw_data = svD53; }
   // 설정 열쇠·알림함 읽기 — 실 gw-data handler(관리자 uadmin)
