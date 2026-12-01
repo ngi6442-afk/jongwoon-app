@@ -27072,9 +27072,9 @@ try {
     const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
     const FT = ["`test_acct`", "원장 C290"];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
-    const ok = /기준: v594 \(2026-12-01\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 2 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 594 && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 2 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**C290(v594') > 0
-      && /SHELL_CACHE = 'jw-shell-v594'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 594;
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
   };
   const r594 = chk594(D594);
@@ -27086,6 +27086,31 @@ try {
   T('v594 문서·판 번호(정확 검사): FEATURES 기준 v594 (2026-12-01)·v594 절(C290) · TESTLIST v594 칸 3(화면·운영 확인 1 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v594 · 결함 사본(기준 줄·sw·FEATURES 낱말·CLAUDE.md·게이트 칸) 모두 ✗',
     r594.ok && M594.every((v) => v === false), JSON.stringify({ r: r594.info, mut: M594 }));
 } catch (e) { console.log('  (v594 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v595(C340 — 켜 두었던 기기는 알림 구독이 사라져도 로그인 뒤 저절로 다시 켬 · 원장 C340): 실행 검사는 위 'v595 C340' 블록 · 여기는 문서·판 번호 정확 검사
+try {
+  const rd595 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D595 = { ft: rd595('FEATURES.md'), tl: rd595('TESTLIST.md'), sw: rd595('sw.js'), man: rd595('MANUAL.html'), cl: rd595('CLAUDE.md') };
+  const chk595 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v595 (12/1)', '\n### '), tlv = cut(d.tl, '\n## v595 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ["`pushRevive`", "`jw_push_on`", "원장 C340"];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const ok = /기준: v595 \(2026-12-01\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**C340(v595') > 0
+      && /SHELL_CACHE = 'jw-shell-v595'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
+  };
+  const r595 = chk595(D595);
+  const mu595 = (k, f) => chk595(Object.assign({}, D595, { [k]: f(D595[k]) })).ok;
+  const M595 = [mu595('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v594 (')), mu595('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v594'")),
+    mu595('ft', (s) => s.split('`pushRevive`').join('pushRevive')),
+    mu595('cl', (s) => s.replace('**C340(v595', 'C340(')),
+    mu595('tl', (s) => s.replace('\n- [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 C340_게이트_배포전_1201.txt', '\n- (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 C340_게이트_배포전_1201.txt'))];
+  T('v595 문서·판 번호(정확 검사): FEATURES 기준 v595 (2026-12-01)·v595 절(C340) · TESTLIST v595 칸 4(화면·운영 확인 2 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v595 · 결함 사본(기준 줄·sw·FEATURES 낱말·CLAUDE.md·게이트 칸) 모두 ✗',
+    r595.ok && M595.every((v) => v === false), JSON.stringify({ r: r595.info, mut: M595 }));
+} catch (e) { console.log('  (v595 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);
