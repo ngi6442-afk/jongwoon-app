@@ -18475,6 +18475,12 @@ function J91a(x) { return JSON.stringify(x); }
       && j7.st === 'ok' && j7.n.nodev === 0 && j7.n.nodev_msgs === 0 && !/더미/.test(j7.lines.join('|'))
       && j8.st === 'bad' && j8.n.nodev === 3 && j8.n.nodev_msgs === 23 + 4 + 7 && /더미/.test(j8.lines[0])
       && j9.n.nodev === 3 && /시험 계정 제외/.test(j1.rule);
+    // 독립 확인 12/1 반영: 명부에 없는 id가 알림함에 섞여도 오류 없이 셈(고친 줄이 gone 검사 뒤에 있어야 함) · true만 시험 계정(1·'true'는 그대로 셈) · 다른 줄(상한 넘은 회원)은 시험 계정을 그대로 셈
+    const jA = Jc((m) => { TA(true)(m); m.pushLog.push({ ts: NOWc - Dc, title: 'z', tag: 'z', to: ['zz', 'cF'] }); });
+    const jO = Jc((m) => { TA(true)(m); m.subs.cB = [{}]; m.subs.cF = [{}]; m.subs.tA = [{}, {}, {}, {}, {}, {}]; });
+    o.mchkTest = o.mchkTest && jA.st === 'bad' && jA.n.nodev === 2 && jA.n.nodev_msgs === 23 + 4 + 1 && jA.lines.length === 1
+      && [1, 'true'].every((v) => Jc(TA(v)).n.nodev === 3)
+      && jO.st === 'bad' && jO.n.over === 1 && jO.n.nodev === 0;
     return o;
   };
   const all53 = (o, ks) => ks.every((k) => o[k] === true);
@@ -18510,6 +18516,9 @@ function J91a(x) { return JSON.stringify(x); }
       ['M', " if (byId[id].test_acct === true) return;", ""],
       ['M', "byId[id].test_acct === true", "byId[id].test_acct"],
       ['M', "재직 회원(시험 계정 제외)은", "재직 회원은"],
+      ['M', "|| seen[id] || gone(id) || cnt(id) > 0) return; if (byId[id].test_acct === true) return;", "|| seen[id]) return; if (byId[id].test_acct === true) return; if (gone(id) || cnt(id) > 0) return;"],
+      ['M', "byId[id].test_acct === true", "(byId[id].test_acct === true || byId[id].test_acct === 1)"],
+      ['M', "const over = ids.filter(function (id) { return cnt(id) > SUBS_PER_MEMBER; });", "const over = ids.filter(function (id) { return cnt(id) > SUBS_PER_MEMBER && !(byId[id] && byId[id].test_acct === true); });"],
       ['M', "(goneS && goneS.length) || (noDev && noDev.people)) ? 'bad' : ((goneS && noDev) ? 'ok' : 'unknown')", "(goneS && goneS.length)) ? 'bad' : ((goneS && noDev) ? 'ok' : 'unknown')"],
       ['M', "? 'bad' : ((goneS && noDev) ? 'ok' : 'unknown');", "? 'bad' : (goneS ? 'ok' : 'unknown');"]];
     const alive53 = [];
@@ -18517,7 +18526,7 @@ function J91a(x) { return JSON.stringify(x); }
       let k; try { const om = await chk53(load53(FP53, w === 'P' ? mut53(SP53, from, to) : SP53), load53(FM53, w === 'M' ? mut53(SM53, from, to) : SM53)); k = !all53(om, K1.concat(K3off, K3on, K2)); } catch (e) { k = 'err ' + String(e && e.message || e).slice(0, 80); }
       if (k !== true) alive53.push(w + ':' + from.trim().slice(0, 50) + (k === false ? ' 안 깨짐' : ' ' + k));
     }
-    T('C253 결함 사본 ' + MUT53.length + '개(수 칸 빼기 · 못 읽음을 기기 없음으로 · 알림함만 표시 빼기 · 우선기기 무시 · 여러 사람도 셈 · 못 읽음도 셈 · 구독 남아도 셈 · 끈 상태에서도 보냄 · 같은 날 거듭 보냄 · 표식 실패에도 보냄 · 자기 알림 되풀이 · 관리자 폴백 빼기 · 월 점검 4곳 · C290 시험 계정 3곳)가 모두 위 검사에 걸림', alive53.length === 0, alive53.join(' | '));
+    T('C253 결함 사본 ' + MUT53.length + '개(수 칸 빼기 · 못 읽음을 기기 없음으로 · 알림함만 표시 빼기 · 우선기기 무시 · 여러 사람도 셈 · 못 읽음도 셈 · 구독 남아도 셈 · 끈 상태에서도 보냄 · 같은 날 거듭 보냄 · 표식 실패에도 보냄 · 자기 알림 되풀이 · 관리자 폴백 빼기 · 월 점검 4곳 · C290 시험 계정 6곳)가 모두 위 검사에 걸림', alive53.length === 0, alive53.join(' | '));
   } catch (e) { T('C253 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
   finally { Date.now = svNow53; blobsMock.hooks.failGet = null; blobsMock.hooks.failSet = null; if (svW53) require.cache[rpW53] = svW53; else delete require.cache[rpW53]; mem.gw_users = svU53; mem.gw_data = svD53; }
   // 설정 열쇠·알림함 읽기 — 실 gw-data handler(관리자 uadmin)
