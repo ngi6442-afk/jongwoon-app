@@ -34057,7 +34057,7 @@ function dutyStage(nx){
     var b=document.getElementById("pushBtn");
     if(!pushSupported()){ alert("이 브라우저는 웹 알림을 지원하지 않습니다."); return; }
     if(b.dataset.on){   // 끄기
-      pushMarkClear();   // v595 C340: 사람이 직접 끈 기기 — 누른 때 표식을 지운다(해제 성공·실패와 무관) → 로그인 뒤 저절로 다시 켜지 않음
+      pushMarkOff();   // v595 C340: 사람이 직접 끈 기기 — 누른 때 표식을 '꺼짐'으로(해제 성공·실패와 무관) → 로그인 뒤 확인도 덮지 못하고 저절로 다시 켜지 않음
       navigator.serviceWorker.ready.then(function(reg){ return reg.pushManager.getSubscription(); }).then(function(s){
         if(!s) return null;
         var ep=s.endpoint;
@@ -34083,12 +34083,15 @@ function dutyStage(nx){
     });
   }
   // v595 C340(PM 12/1 승인 "직접 끈 기기는 건드리지 않고, 켜 두었던 기기만 앱이 저절로 다시 켜게 한다"):
-  //   '이 기기는 켜 둔 기기' 표식 = localStorage 한 키(값 = 회원 id). 세움 = 켜기 push_sub 200 · 로그인 뒤 확인 '있음'/다시 등록 200, 지움 = 사람이 [끄기]를 누른 때만(로그아웃은 그대로)
+  //   '이 기기는 켜 둔 기기' 표식 = localStorage 한 키(값 = 회원 id 또는 '꺼짐' 값). 회원 id = 사람이 켜기 push_sub 200 때(pushMarkSet — '꺼짐'도 덮음)
+  //   · 로그인 뒤 확인 '있음'/다시 등록 200 때(pushMarkAuto — '꺼짐'이면 그대로: 늦게 온 응답·끄기 실패 뒤에도 사람이 끈 뜻을 덮지 않음)
+  //   '꺼짐' = 사람이 [끄기]를 누른 때(기기 전체 · 해제 성공·실패 무관 · 되살리는 길은 사람이 다시 켜기뿐) · 로그아웃은 그대로
   //   localStorage가 막힌 브라우저 = 읽기 "" → 다시 켜기 없음(종전 동작)
-  var PUSH_MARK_KEY = "jw_push_on";
+  var PUSH_MARK_KEY = "jw_push_on", PUSH_MARK_OFF = "!off";
   function pushMarkGet(){ try{ return localStorage.getItem(PUSH_MARK_KEY) || ""; }catch(e){ return ""; } }
   function pushMarkSet(id){ try{ if(id) localStorage.setItem(PUSH_MARK_KEY, String(id)); }catch(e){} }
-  function pushMarkClear(){ try{ localStorage.removeItem(PUSH_MARK_KEY); }catch(e){} }
+  function pushMarkAuto(id){ if(pushMarkGet() === PUSH_MARK_OFF) return; pushMarkSet(id); }
+  function pushMarkOff(){ try{ localStorage.setItem(PUSH_MARK_KEY, PUSH_MARK_OFF); }catch(e){} }
   // 로그인 뒤 브라우저 구독이 사라진 기기 — 권한 granted · 표식 = 지금 회원 id 일 때만 push_pubkey → subscribe → push_sub(조용히: 안내 창·시험 알림·권한 묻기 없음)
   //   같은 화면·같은 회원 한 번만(실패해도 이 화면에서는 다시 안 함 — 표식은 그대로라 다음 로그인 때 다시) · 성공 = 단추 글만 갱신
   var pushReviveKey = "";
@@ -34122,9 +34125,9 @@ function dutyStage(nx){
         pushResyncKey = key;
         return gwCall("gw-data",{action:"push_sub_mine", endpoint:s.endpoint}).then(function(res){
           if(res.status!==200 || !res.body){ pushResyncKey = ""; return; }
-          if(res.body.has === true) pushMarkSet(cm.id);   // v595 C340: 이미 켜 둔 기기(서버 '있음')에 표식만 입힘 — 서버 쓰기 없음
+          if(res.body.has === true) pushMarkAuto(cm.id);   // v595 C340: 이미 켜 둔 기기(서버 '있음')에 표식만 입힘 — 서버 쓰기 없음 · '꺼짐'이면 그대로
           if(res.body.has !== false) return;
-          return gwCall("gw-data",{action:"push_sub", sub:s.toJSON()}).then(function(r2){ if(r2.status!==200) pushResyncKey = ""; else pushMarkSet(cm.id); });
+          return gwCall("gw-data",{action:"push_sub", sub:s.toJSON()}).then(function(r2){ if(r2.status!==200) pushResyncKey = ""; else pushMarkAuto(cm.id); });
         });
       }).catch(function(){ pushResyncKey = ""; });
     }catch(e){}
