@@ -13,12 +13,13 @@ const crypto = require('crypto');
 const RE_YM = /^(20\d{2})-(0[1-9]|1[0-2])$/;
 const RE_VK = /^v\d{2,3}$/;                       // 거래처 키 — 시드 v01~v12, 새 거래처는 다음 번호(앱이 제안, 서버가 겹침 검사)
 const RE_DATE = /^\d{4}-\d{2}-\d{2}$/;
-const RE_VEH = /^[A-Za-z0-9가-힣_-]{1,40}$/;      // 차량 목록 item.id 꼴('v' + 등록 때 번호 — 한글 포함, 11/9 스냅숏 실측) · '_common' = 공용(특정 차량 아님)
+const RE_VEH = /^[A-Za-z0-9가-힣_-]{1,40}$/;      // 차량 목록 item.id 꼴('v' + 등록 때 번호 — 한글 포함, 11/9 스냅숏 실측) · '_common' = 공용(특정 차량 아님) · '_other' = 기타차(회사 차 아님)
 const BAD_KEYS = ['__proto__', 'constructor', 'prototype'];
 const RE_RID = /^[A-Za-z][A-Za-z0-9]{0,11}$/;     // 줄 id — 앱 초안 줄과 확정 줄을 짝짓는 열쇠(간극 계산). 영문으로 시작(숫자만 이은 번호·전화 꼴 거절)
 const RE_SHA = /^[0-9a-f]{16,64}$/;
 const RE_CTRL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f​-‏‪-‮⁦-⁩﻿]/;   // 제어·방향 바꿈 문자(보이지 않는 글자) — 거절
 const VEH_COMMON = '_common';
+const VEH_OTHER = '_other';   // 29-C343 기타차 — 회사 차 아님(사무실·직원 차 등). 사람이 고름(앱이 번호로 추측하지 않음) · 고른 번호 글은 별칭 사전에 기억(공용과 달리)
 const KINDS = ['fuel', 'urea', 'tire', 'oil', 'part', 'labor', 'wash', 'cover', 'tool', 'etc'];
 const KIND_LABEL = { fuel: '주유', urea: '요소수', tire: '타이어', oil: '오일', part: '부품', labor: '정비 공임', wash: '세차', cover: '덮개', tool: '작업용구', etc: '기타' };
 // 작업용구 용도(v2 §3-3) — 안전보건 세부 6항목은 권민지 '안전보건예산집행표' 샘플(C053) 확인 뒤 2단계에서(지금은 한 칸)
@@ -478,7 +479,7 @@ function matchPlate(raw, ix, alias) {
 }
 
 module.exports = {
-  RE_YM, RE_VK, RE_VEH, VEH_COMMON, KINDS, KIND_LABEL, USES, USE_LABEL, TIRE_ACTS, TIRE_ACT_LABEL, HOWS, BASES, STATUSES, FINAL, GAP_CLASSES, LIMIT, SEED_VENDORS,
+  RE_YM, RE_VK, RE_VEH, VEH_COMMON, VEH_OTHER, KINDS, KIND_LABEL, USES, USE_LABEL, TIRE_ACTS, TIRE_ACT_LABEL, HOWS, BASES, STATUSES, FINAL, GAP_CLASSES, LIMIT, SEED_VENDORS,
   dict, okVeh, piiScan, validDay, kstYm, ymShift, text, money, decimal, normPlate, plateLast4, cleanVendor, cleanVendors, seedVendors, cleanRow, cleanRows, cleanInv, cleanCarry, cleanVsub, cleanSrc,
   calcTol, rowIssues, docMode, checkDoc, gapCount, vendorSummary, vehMonths, sha16, vehKeys, vehIndex, matchPlate
 };

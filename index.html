@@ -9502,19 +9502,20 @@
   // ---- 차량 표시(차량 탭 목록 — 읽기만, 고치지 않음) ----
   function stmtLast4(s){ var d = String(s || "").replace(/\D/g, ""); return d.length >= 4 ? d.slice(-4) : ""; }
   function stmtNormPlate(s){ return String(s == null ? "" : s).replace(/[^가-힣A-Za-z0-9]/g, "").slice(0, 24); }   // 서버 normPlate와 같은 꼴(별칭 사전 열쇠 — 같은 번호 줄 찾기)
-  // '…끝4 차종 자차/지입' — 번호 칸 괄호 밖(현재 번호) 끝 4자리 · 목록에 없는 id는 id의 끝 4자리 · '_common' = 공용. D3(PM 11/10): 지입은 표시만
+  // '…끝4 차종 자차/지입' — 번호 칸 괄호 밖(현재 번호) 끝 4자리 · 목록에 없는 id는 id의 끝 4자리 · '_common' = 공용 · '_other' = 기타차(29-C343 회사 차 아님). D3(PM 11/10): 지입은 표시만
   function stmtVehHtml(id){
     var v, no, l4;
     if (!id) return "";
     if (id === "_common") return '<span class="st-chip">공용</span>';
+    if (id === "_other") return '<span class="st-chip">기타차</span>';
     v = findVeh(id); no = v ? String(v.no || "").replace(/\([^)]*\)/g, " ") : String(id).replace(/^v/, ""); l4 = stmtLast4(no);
     return '<b>…' + esc(l4 || "?") + '</b>' + (v && v.type ? ' <span class="st-mute">' + esc(v.type) + '</span>' : '') + (v && v.own === "지입" ? ' <span class="st-chip jiip">지입</span>' : (v && v.own === "자차" ? ' <span class="st-mute">자차</span>' : '')) + (v && v.del === 1 ? ' <span class="st-mute">(지운 차)</span>' : (v ? '' : ' <span class="st-mute">(목록 밖)</span>'));
   }
   function stmtVehDl(){
-    return '<datalist id="stmtVehDl"><option value="공용">특정 차량 아님</option>' + liveVehicles().filter(function(v){ return !!v.no; }).sort(function(a, b){ return String(a.no).localeCompare(String(b.no), "ko"); })
+    return '<datalist id="stmtVehDl"><option value="공용">특정 차량 아님</option><option value="기타차">회사 차 아님(사무실·직원 차 등)</option>' + liveVehicles().filter(function(v){ return !!v.no; }).sort(function(a, b){ return String(a.no).localeCompare(String(b.no), "ko"); })
       .map(function(v){ return '<option value="' + esc(v.no) + '">' + esc([v.type || "", v.own || "", v.state || ""].filter(function(s){ return !!s; }).join(" · ")) + '</option>'; }).join("") + '</datalist>';
   }
-  function stmtVehExact(t){ var n = String(t || "").replace(/\s/g, ""), hit = null, many = false; if (!n) return ""; if (n === "공용") return "_common"; liveVehicles().forEach(function(v){ if (String(v.no || "").replace(/\s/g, "") === n){ if (hit) many = true; hit = v; } }); return (hit && !many) ? hit.id : ""; }
+  function stmtVehExact(t){ var n = String(t || "").replace(/\s/g, ""), hit = null, many = false; if (!n) return ""; if (n === "공용") return "_common"; if (n === "기타차") return "_other"; liveVehicles().forEach(function(v){ if (String(v.no || "").replace(/\s/g, "") === n){ if (hit) many = true; hit = v; } }); return (hit && !many) ? hit.id : ""; }
   // 칸 글 → 차량: 목록 번호와 똑같으면 그 차 · 아니면 마지막으로 대조된 글(e.vm — 불러온 줄의 판독 글·서버 대조 결과)과 같으면 그때 차량.
   //   (검토 반영 med) 친 글을 원래 글로 되돌리면 값이 포커스 때와 같아 change가 안 나 다시 대조되지 않았고, 서버가 붙여 준 차량이 풀린 채 저장됐다(용구 거래처는 붉지도 않음)
   function stmtVehOfText(e, t){ var n = String(t || "").trim(); return stmtVehExact(n) || ((e.vm && e.vm.t === n) ? e.vm.veh : ""); }
@@ -9541,12 +9542,12 @@
       m = (res.status === 200 && res.body && Array.isArray(res.body.matches)) ? res.body.matches[0] : null;
       vl = (res.body && Array.isArray(res.body.vehicles)) ? res.body.vehicles : [];
       if (res.status === 200 && res.body && res.body.alias_at !== undefined) STMT.aliasAt = Number(res.body.alias_at) || 0;
-      if (m && m.veh && !stmtVehIn(vl, m.veh)){   // 별칭이 지운 차를 가리킴(서버 색인은 지운 차 id도 담음) — 붙이지 않고 고르게(고르면 별칭도 갈아 끼움 — 29 판③ 검토)
+      if (m && m.veh && m.veh !== "_other" && !stmtVehIn(vl, m.veh)){   // 29-C343 기타차 별칭은 차량 목록 밖이 제자리(목록 밖 차로 보지 않음) · 별칭이 지운 차를 가리킴(서버 색인은 지운 차 id도 담음) — 붙이지 않고 고르게(고르면 별칭도 갈아 끼움 — 29 판③ 검토)
         cur.vhint = "별칭이 목록에 없는 차 — 골라 주세요"; cur.vhintT = "별칭 사전이 차량 목록에 없는 차(…" + stmtLast4(m.veh) + ")를 가리킵니다 — [고르기]로 고르면 별칭도 바뀝니다"; cur.vbad = true; cur.vtried = true; cur.valias = m.veh;
       } else if (m && m.veh){
         cur.veh = m.veh; cur.vhow = m.how || ""; cur.valias = m.how === "alias" ? m.veh : ""; cur.vm = { t: t, veh: m.veh, how: cur.vhow, alias: cur.valias };
         oth = m.how === "alias" ? stmtPlateL4Hits(vl, stmtLast4(t)).filter(function(v){ return v.id !== m.veh; }) : [];
-        if (oth.length){ cur.vhint = "별칭 — 끝 4자리 같은 차 또 있음"; cur.vhintT = "별칭으로 …" + stmtLast4(m.veh) + "에 붙였지만 끝 4자리가 같은 다른 차가 목록에 있습니다 — 맞는지 보고, 틀리면 [다시 고르기]"; cur.vbad = true; }
+        if (oth.length){ cur.vhint = "별칭 — 끝 4자리 같은 차 또 있음"; cur.vhintT = "별칭으로 " + stmtVehTag(m.veh) + "에 붙였지만 끝 4자리가 같은 다른 차가 목록에 있습니다 — 맞는지 보고, 틀리면 [다시 고르기]"; cur.vbad = true; }
         else cur.vhint = (m.how === "old" || m.how === "old4") ? "옛 번호로 찾음" : (m.how === "alias" ? "별칭으로 찾음" : "");
         ed.dirty = true; ed.editN = (ed.editN || 0) + 1;   // 저장이 오가는 중이면 응답이 이 차량을 지우지 않게(stmtEdDone)
       }
@@ -9568,11 +9569,13 @@
 
   // ---- 처음 보는 번호·여러 대 고르기(29 판③) — 그 줄 아래 칸 · stmt_match로 후보(끝 4자리가 같은 차)·차량 목록(끝 4자리·차종·자차/지입·상태·옛 끝 4자리 — 서버가 내보내는 칸만)·별칭 사전 판(alias_at)을 받음 ·
   //   고르면 같은 번호 글(서버 normPlate 꼴)의 줄에 같이 붙이고, 별칭으로 저장해도 되는 글이면 stmt_alias_set(줄 세워 하나씩 — stmtAliasQueue) → 다음 달부터 자동. '공용'은 별칭으로 안 씀(줄에서 목록의 '공용')
+  //   29-C343: 차량 목록 아래 [기타차](회사 차 아님 '_other') — 고르면 차를 고른 것과 같은 길(같은 번호 줄 같이 · 별칭 저장 규칙 그대로 — 여러 대·짧은 번호는 줄에만)
   //   [다시 고르기](re) = 고른 줄·별칭으로 찾은 줄 — 같은 글로 그 차가 붙은 줄을 함께 바꾸고 별칭을 덮어씀(서버가 지금 별칭이 내가 본 값일 때만 — 409 뒤 견줌)
   function stmtPickIs(ed, e){ var pk = ed && ed.pick; return !!(pk && e && (pk.e === e || (pk.r && e.r === pk.r))); }
   // 같은 번호 글의 줄 — 차량이 빈 줄 + (다시 고르기면) 그 차가 고르기·별칭으로 붙은 줄(사람이 목록 번호로 붙인 줄은 안 건드림)
   function stmtPickRowsOf(ed, t, old){ var k = stmtNormPlate(t); return k ? ed.rows.filter(function(x){ return stmtNormPlate(x.vin) === k && (!x.veh || (!!old && x.veh === old && (x.vhow === "alias" || x.vhow === "pick" || x.vhow === "rowonly"))); }) : []; }
   function stmtVehIn(list, id){ return !!id && (list || []).some(function(v){ return v && v.id === id; }); }
+  function stmtVehTag(id){ return id === "_other" ? "기타차" : "…" + stmtLast4(id); }   // 안내 글의 차 이름 — 29-C343 기타차는 끝 4자리가 없음
   function stmtPlateL4Hits(list, d4){ return d4 ? (list || []).filter(function(v){ return v && (String(v.l4 || "") === d4 || (Array.isArray(v.old4) && v.old4.indexOf(d4) >= 0)); }) : []; }
   // 별칭으로 저장할 번호 글인가(29 판③ 검토 반영 high) — 별칭 사전은 거래처 구분 없이 하나라, 여러 대가 맞는 글('6666' — 지금 목록에서 끝 4자리·옛 끝 4자리가 같은 차 2대 이상, 서버 multi와 같은 셈)이나
   //   숫자가 4자리 미만인 글('12')을 한 차로 저장하면 다음 달 모든 거래처의 그 글이 그 차로 말없이 붙는다 → 그 명세 줄에만 붙임("rowonly"). 전체 번호 꼴('12가3456')은 한 차를 가리켜 저장
@@ -9618,6 +9621,7 @@
     return '<div class="st-pickbox"><div class="st-pick-h"><b>차량 ' + (pk.re ? "다시 " : "") + '고르기</b><span><span class="st-mute">명세서 번호</span> <b>' + esc(pk.t) + '</b></span><span class="st-no" id="stmtPickWhy">' + esc(pk.why || "") + '</span>'
       + '<input id="stmtPickQ" data-st-pq="1" value="' + esc(pk.q || "") + '" placeholder="끝 4자리·차종으로 찾기" autocomplete="off"><button type="button" class="vs-chip" data-st-act="pickx">닫기</button></div>'
       + '<div class="st-pick-list" id="stmtPickList">' + stmtPickListHtml(pk) + '</div>'
+      + '<div class="st-pick-list"><button type="button" class="st-pv oth" data-st-pickv="_other" title="회사 차가 아닌 차(사무실·직원 차 등)"><b>기타차</b> <span class="st-mute">회사 차 아님(사무실·직원 차 등)</span></button></div>'   // 29-C343 찾기 글과 무관하게 늘 보임
       + '<div class="st-mute st-pick-f" id="stmtPickF">' + esc(stmtPickFoot(pk)) + '</div></div>';
   }
   function stmtPickRefresh(ed){ if (STMT.ed !== ed || !ed.pick) return; stmtSetHtml("stmtPickList", stmtPickListHtml(ed.pick)); stmtSetHtml("stmtPickWhy", esc(ed.pick.why || "")); stmtSetHtml("stmtPickF", esc(stmtPickFoot(ed.pick))); }
@@ -9642,7 +9646,7 @@
       if (res.status !== 200 || b.status !== "OK" || !Array.isArray(b.matches) || !Array.isArray(b.vehicles)){ pk.err = stmtErrText(res); stmtPickRefresh(ed); return; }
       m = b.matches[0] || {};
       STMT.aliasAt = Number(b.alias_at) || 0;
-      known = stmtVehIn(b.vehicles, m.veh);
+      known = m.veh === "_other" || stmtVehIn(b.vehicles, m.veh);   // 29-C343 기타차 별칭 = 목록 밖이 제자리
       if (m.how === "alias" && m.veh) pk.prev = m.veh;   // 지금 사전 값(다시 고르기·지운 차) — 409 뒤 '내가 본 값'과 견줌
       if (known && !pk.re){ stmtPickApply(ed, pk, m.veh, m.how || "", m.how === "alias" ? "별칭으로 찾음" : ((m.how === "old" || m.how === "old4") ? "옛 번호로 찾음" : "")); return; }   // 그 사이 별칭·차량 목록이 바뀌어 이제는 한 대로 찾힘(목록에 있는 차만)
       pk.list = b.vehicles;
@@ -9665,12 +9669,12 @@
   }
   function stmtPickChoose(id){
     var ed = STMT.ed, pk = ed && ed.pick, rows, kind;
-    if (!pk || pk.loading || pk.err || !stmtEdW(ed) || !stmtVehIn(pk.list, id)) return;
+    if (!pk || pk.loading || pk.err || !stmtEdW(ed) || (id !== "_other" && !stmtVehIn(pk.list, id))) return;   // 29-C343 기타차는 목록 밖 값
     kind = pk.kind || stmtAliasKind(pk.t, pk.list);
     if (kind !== "ok"){   // 여러 대·짧은 번호 — 이 명세 줄에만(있던 별칭은 지움 — 다음 달부터 다시 여러 대로 물음)
       rows = stmtPickApply(ed, pk, id, "rowonly", kind === "multi" ? "이 줄에만(여러 대)" : "이 줄에만(번호가 짧음)");
       rows.forEach(function(x){ x.vhintT = (kind === "multi" ? "끝 4자리가 같은 차가 여러 대라" : "번호가 4자리보다 짧아") + " 별칭으로 저장하지 않았습니다 — 이 명세 줄에만 붙였고, 다음 달에도 고릅니다"; });
-      if (pk.prev) stmtAliasQueue({ ed: ed, t: pk.t, veh: "", prev: pk.prev, rows: rows, rowVeh: id, okTxt: "이 줄에만 · 별칭 지움", okTitle: "있던 별칭(…" + stmtLast4(pk.prev) + ")을 지웠습니다 — 이 번호 글은 다음 달부터 다시 고릅니다" });
+      if (pk.prev) stmtAliasQueue({ ed: ed, t: pk.t, veh: "", prev: pk.prev, rows: rows, rowVeh: id, okTxt: "이 줄에만 · 별칭 지움", okTitle: "있던 별칭(" + stmtVehTag(pk.prev) + ")을 지웠습니다 — 이 번호 글은 다음 달부터 다시 고릅니다" });
       stmtEdRefresh();
       return;
     }
@@ -9715,7 +9719,7 @@
           STMT.aliasAt = Number(r2.body.updated_at) || 0; mp = r2.body.map;
           cur = Object.prototype.hasOwnProperty.call(mp, key) ? String(mp[key] || "") : "";
           if (cur === op.veh){ stmtAliasHint(op, op.okTxt, false, false, op.okTitle); done(); return; }
-          if (cur !== (op.prev || "")){ stmtAliasHint(op, "다른 곳에서 바뀜 — 확인", true, false, "그 사이 다른 곳에서 이 번호 글의 별칭을 " + (cur ? "다른 차(…" + stmtLast4(cur) + ")로" : "지워") + " 바꿔 덮어쓰지 않았습니다 — 이 명세 줄에만 붙였습니다", cur); done(); return; }
+          if (cur !== (op.prev || "")){ stmtAliasHint(op, "다른 곳에서 바뀜 — 확인", true, false, "그 사이 다른 곳에서 이 번호 글의 별칭을 " + (cur ? "다른 차(" + stmtVehTag(cur) + ")로" : "지워") + " 바꿔 덮어쓰지 않았습니다 — 이 명세 줄에만 붙였습니다", cur); done(); return; }
           stmtAliasSend(op);
         }).catch(function(){ fail("네트워크"); });
         return;
@@ -10143,7 +10147,7 @@
   }
   function stmtWhyHits(wy, f){ return (f === "amt" && (wy.indexOf("amt") >= 0 || wy.indexOf("calc") >= 0)) || ((f === "qty" || f === "unit") && wy.indexOf("calc") >= 0) || (f === "vin" && wy.indexOf("veh") >= 0) || (f === "kind" && wy.indexOf("kind") >= 0) || (f === "use" && wy.indexOf("use") >= 0); }
   function stmtCkHtml(ed, p){
-    var c = p.chk, d = p.doc, a = [], ok = function(b){ return b ? ' <span class="st-ok">✓</span>' : ' <span class="st-no">▲</span>'; }, df = function(n){ return n ? ' <span class="st-no">' + stmtDiff(n) + '</span>' : ''; }, has = function(k){ return c.issues.indexOf(k) >= 0; };
+    var c = p.chk, d = p.doc, a = [], oth, ok = function(b){ return b ? ' <span class="st-ok">✓</span>' : ' <span class="st-no">▲</span>'; }, df = function(n){ return n ? ' <span class="st-no">' + stmtDiff(n) + '</span>' : ''; }, has = function(k){ return c.issues.indexOf(k) >= 0; };
     a.push('<span class="h">검산</span><span>줄 ' + p.parsed.length + (c.bad.length ? ' · <span class="st-no">붉은 줄 ' + c.bad.length + '</span>' : '') + '</span>');
     if (p.errs.length) a.push('<span class="st-no">형식 ' + p.errs.length + '곳 — 고쳐야 저장됩니다</span>');
     if (d.inv){
@@ -10160,6 +10164,9 @@
     if (d.carry) a.push('<span>잔액 식' + ok(c.carry_ok) + ' · 원장 당월 = 줄 합(부가세 포함 ' + stmtNum(c.sum_gross) + ')' + ok(!has("carry_month")) + (c.month_diff ? ' <span class="' + (has("carry_month") ? "st-no" : "st-mute") + '">' + stmtDiff(c.month_diff) + '</span>' : '') + '</span>');
     if (c.est) a.push('<span class="st-mute">부가세 포함 합은 추정 ' + c.est + '줄(세액 칸 없는 명세 — 계산서 비율)</span>');
     a.push(c.ok && !p.errs.length ? '<span class="st-ok" style="margin-left:auto;">✓ 확정할 수 있습니다</span>' : '<span class="st-no" style="margin-left:auto;">확정 전 남은 것 ' + (c.bad.length + c.issues.length + p.errs.length) + '</span>');
+    // 29-C343 기타차 줄이 있을 때만 검산 줄 아래 한 줄 — 금액 = 그 문서 기준 줄 금액 합(명세 합계·차량 소계와 같은 stmtRowOwn — 합계·계산서 대조에는 그대로 들어감)
+    oth = p.parsed.filter(function(x){ return x.veh === "_other"; });
+    if (oth.length) a.push('<span class="st-oth" style="flex-basis:100%;">기타차 ' + oth.length + '줄 · ' + stmtNum(oth.reduce(function(s, x){ return s + stmtRowOwn(x, c.mode); }, 0)) + '</span>');
     return a.join("");
   }
   function stmtFootHtml(p){ var c = p.chk; return '합계 ' + p.parsed.length + '줄 · ' + (c.mode === "total" ? "금액 " : "공급가 ") + stmtNum(c.sum_amt) + (c.mode === "supvat" ? ' · 세액 ' + stmtNum(c.sum_vat) : '') + ' · 부가세 포함 ' + stmtNum(c.sum_gross) + (c.est ? ' <span class="st-mute">(추정 ' + c.est + '줄)</span>' : ''); }
@@ -10175,7 +10182,7 @@
   function stmtBtn(act, show, on){ var b = document.querySelector('#stmtBar [data-st-act="' + act + '"]'); if (!b) return; b.style.display = show ? "" : "none"; b.disabled = !on; }
   function stmtVsubHtml(ed, w){
     var ids = [], seen = stmtDict();
-    ed.rows.forEach(function(e){ if (e.veh && e.veh !== "_common" && !seen[e.veh]){ seen[e.veh] = 1; ids.push(e.veh); } });
+    ed.rows.forEach(function(e){ if (e.veh && e.veh !== "_common" && e.veh !== "_other" && !seen[e.veh]){ seen[e.veh] = 1; ids.push(e.veh); } });   // 공용·기타차(29-C343)는 차량 소계 칸 없음
     Object.keys(ed.vsub || {}).forEach(function(k){ if (!seen[k] && String(ed.vsub[k] || "").trim()){ seen[k] = 1; ids.push(k); } });
     if (!ids.length) return { sig: "", html: '<span class="st-mute">줄에 차량을 넣으면 차량마다 칸이 생깁니다.</span>' };
     return { sig: ids.join(",") + "|" + w, html: ids.map(function(id){ var val = (ed.vsub || {})[id] || ""; return '<label>' + stmtVehHtml(id) + (w ? '<input data-sv="' + esc(id) + '" class="st-num" inputmode="numeric" value="' + esc(val) + '" autocomplete="off">' : '<b>' + esc(val || "-") + '</b>') + '</label>'; }).join("") };
