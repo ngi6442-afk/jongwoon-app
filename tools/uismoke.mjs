@@ -27148,7 +27148,7 @@ try {
     const FT = ['되돌림', '원장 C343', '94eda32'];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const noOther = [d.ix, d.gs, d.ls].every((s) => !/["']_other["']/.test(s) && s.indexOf('VEH_OTHER') < 0 && s.indexOf('기타차') < 0);   // buyer_other(계산서 받는 회사)는 다른 칸
-    const ok = /기준: v597 \(2026-12-03\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 2 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
+    const ok = /기준: v597 \(2026-12-03\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 1 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**29-C343(v596 기타차 → v597에서 되돌림') > 0 && noOther
       && /SHELL_CACHE = 'jw-shell-v597'/.test(d.sw);
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, noOther } };
@@ -27158,7 +27158,7 @@ try {
   const M597 = [mu597('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v596 (')), mu597('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v596'")),
     mu597('ix', (s) => s + '\n<!-- "_other" -->'), mu597('gs', (s) => s + '\n// VEH_OTHER'),
     mu597('cl', (s) => s.replace('**29-C343(v596 기타차 → v597에서 되돌림', '29-C343('))];
-  T('v597 문서·판 번호(정확 검사): FEATURES 기준 v597 (2026-12-03)·v597 절(되돌림) · TESTLIST v597 칸 3(운영 확인 1 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v597 · index.html·gw-stmt·_lib/stmt에 기타차 흔적 0 · 결함 사본 모두 ✗',
+  T('v597 문서·판 번호(정확 검사): FEATURES 기준 v597 (2026-12-03)·v597 절(되돌림) · TESTLIST v597 칸 3(운영 확인 1 · 게이트 [x] 1 · 같음 확인 [x] 1) · CLAUDE.md 한 줄 · sw jw-shell-v597 · index.html·gw-stmt·_lib/stmt에 기타차 흔적 0 · 결함 사본 모두 ✗',
     r597.ok && M597.every((v) => v === false), JSON.stringify({ r: r597.info, mut: M597 }));
 } catch (e) { console.log('  (v597 검사 생략 — ' + e.message + ')'); fails++; }
 
