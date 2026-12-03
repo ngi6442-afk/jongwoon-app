@@ -8762,29 +8762,6 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
       && a16h.code === 200 && a16h.body.id === a16.body.id && a16h.body.updated === true && hld16.status === '보류' && hld16.body === '본문h' && hld16.by.id === 'uadmin',
       JSON.stringify({ g: gr16.body.grades && gr16.body.grades['월말명세서'], a: [a16.code, it16a && [it16a.grade, it16a.to]], b: [a16b.code, a16b.body.updated, n16], x: a16x.map((x) => x.code + '/' + x.body.error_code), y: a16y.map((x) => x.code + '/' + x.body.error_code), h: [a16h.code, a16h.body.updated, hld16 && hld16.status, hld16 && hld16.by], n: [a16n.code, a16n.body.updated] }));
     ap16.items = ap16.items.filter((x) => String(x.ref || '').indexOf('stmt:') !== 0);
-    // ⑰ 29-C343 기타차 '_other'(회사 차 아님) — 줄 저장 허용(목록 밖 id는 계속 UNKNOWN_VEH) · 차량 빈 줄 붉음 풀림 · 명세 합계·계산서·월 색인 합에 그대로 · 별칭: 공용 거절 유지·기타차 저장(차량 목록 안 읽음)·대조 alias → _other · 감사 '기타차'
-    const ot89 = [row89({ r: 'o1', date: '2026-12-02', veh: '_other', vraw: '5678', amt: 50000, qty: null, unit: null }), row89({ r: 'o2', date: '2026-12-03', veh: 'veh_a', vraw: '0001', amt: 10000, qty: null, unit: null })];
-    const os1 = await cs89({ action: 'stmt_save', ym: '2026-12', vk: 'v05', base: 0, rows: ot89, inv: { date: '2026-12-31', supply: 54545, vat: 5455, total: 60000 }, stated: 60000, status: 'done' }, tD89, 'dev1');
-    const os2 = await cs89({ action: 'stmt_save', ym: '2026-12', vk: 'v06', base: 0, rows: [row89({ date: '2026-12-02', veh: 'v_other' })] }, tD89, 'dev1');
-    const oix = mem.gw_data['stmtidx:2026-12'];
-    const ock = [S89.checkDoc({ basis: 'total', group: 'veh', rows: [Object.assign({}, os1.body.doc ? os1.body.doc.rows[0] : {}), { r: '', date: '', veh: '', vraw: '', item: 'x', kind: 'fuel', use: '', qty: null, qd: 0, unit: null, ud: 0, amt: 1000, vat: null, tire: null, how: 'hand', note: '' }], inv: null, stated: 51000, carry: null, vsub: null }, { group: 'veh' })];
-    const oBase = () => (mem.gw_data['stmt:alias:veh'] ? mem.gw_data['stmt:alias:veh'].updated_at : 0);
-    const oa0 = await cs89({ action: 'stmt_alias_set', raw: '경북 34다-5678', veh: '_common', base: oBase() }, tD89, 'dev1');
-    const audO = auditMock.logs.length;
-    blobsMock.hooks.failGet = (k) => k === 'col:vehicles';   // 기타차 별칭은 차량 목록을 읽지 않음(읽기 실패여도 저장)
-    const oa1 = await cs89({ action: 'stmt_alias_set', raw: '경북 34다-5678', veh: '_other', base: oBase() }, tD89, 'dev1');
-    blobsMock.hooks.failGet = null;
-    const oAud = auditMock.logs.slice(audO).filter((x) => x.col === 'stmt' && x.ev[0].op === '명세서차량별칭').map((x) => x.ev[0].t);
-    const om = await cs89({ action: 'stmt_match', raws: ['경북 34다5678'] }, tV89, 'dev1');
-    const omh = (om.body.matches || []).map((m) => m.how + ':' + m.veh);
-    const opl = S89.matchPlate('99가5678', S89.vehIndex([]), { '99가5678': '_other' });
-    T('89 ⑰ 29-C343 기타차: VEH_OTHER 내보냄 · 줄 차량 _other 저장·확정 200(검산 ok·붉은 줄 0 — 차량 빈 줄 붉음 풀림·합 60,000 = 계산서 = 명세 합계) · 월 색인 v05 합 60,000(기타차 줄 포함) · 목록 밖 id는 계속 UNKNOWN_VEH · 차량 빈 줄은 veh 붉음 그대로 · 별칭 공용 UNKNOWN_VEH 유지 · 기타차 별칭 200(차량 목록 읽기 실패여도)·열쇠 경북34다5678 · 감사 "…5678 → 기타차" · 대조 "경북 34다5678" = alias:_other · matchPlate alias → _other',
-      S89.VEH_OTHER === '_other' && os1.code === 200 && os1.body.checks.ok === true && os1.body.checks.bad.length === 0 && os1.body.checks.sum_amt === 60000 && os1.body.doc.rows[0].veh === '_other' && os1.body.doc.rows[0].vraw === '5678'
-      && oix && oix.vendors.v05.total === 60000 && oix.vendors.v05.ok === true && os2.body.error_code === 'UNKNOWN_VEH'
-      && ock[0].bad.length === 1 && ock[0].bad[0].why.indexOf('veh') >= 0 && ock[0].sum_own === 51000 && ock[0].issues.indexOf('stated') < 0
-      && oa0.body.error_code === 'UNKNOWN_VEH' && oa1.code === 200 && oa1.body.map['경북34다5678'] === '_other' && JSON.stringify(oAud) === JSON.stringify(['…5678 → 기타차'])
-      && om.code === 200 && omh[0] === 'alias:_other' && opl.how === 'alias' && opl.veh === '_other',
-      JSON.stringify({ os1: [os1.code, os1.body.error_code, os1.body.checks && os1.body.checks.bad], ix: oix && oix.vendors.v05 && oix.vendors.v05.total, os2: os2.body.error_code, ock: ock[0].bad, oa0: oa0.body.error_code, oa1: [oa1.code, oa1.body.error_code], oAud, omh, opl }));
   } finally {
     blobsMock.hooks.failGet = null;
     mem.gw_users = savedUsers89;

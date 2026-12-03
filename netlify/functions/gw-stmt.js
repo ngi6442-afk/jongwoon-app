@@ -99,7 +99,7 @@ async function vehRead(st) {
   if (!r.ok) return { ok: false, code: r.code || 'STORAGE_READ_FAILED' };
   return { ok: true, ix: S.vehIndex((r.data && Array.isArray(r.data.items)) ? r.data.items : []) };
 }
-function vehKnown(ix, id) { return id === S.VEH_COMMON || id === S.VEH_OTHER || !!ix.ids[id]; }   // 29-C343 기타차 '_other'도 줄 차량 값으로 받음
+function vehKnown(ix, id) { return id === S.VEH_COMMON || !!ix.ids[id]; }
 
 // ---- 거래처 목록 ----
 // { ok, vendors, at, by, stored } — 읽기 실패·깨진 저장값은 ok:false(시드로 덮어 그리지 않게). 저장 전 = 시드(at 0)
@@ -475,10 +475,10 @@ async function handleAliasSet(st, c, d, R) {
   if (!key || S.piiScan(d.raw)) return bad('BAD_RAW', R);
   const veh = (d.veh === undefined || d.veh === null) ? '' : d.veh;
   if (veh !== '' && !S.okVeh(veh)) return bad('BAD_VEH', R);
-  if (veh !== '' && veh !== S.VEH_OTHER) {   // 29-C343 기타차 '_other'는 차량 목록과 무관하게 받음(사람이 기타차로 고른 번호 글 → 다음 달부터 저절로 기타차)
+  if (veh !== '') {
     const vr = await vehRead(st);
     if (!vr.ok) return fail('VEH_READ_FAILED', R);
-    if (veh === S.VEH_COMMON || !vr.ix.ids[veh]) return bad('UNKNOWN_VEH', R);   // 별칭은 실제 차량·기타차로만(공용 '_common'은 줄에서 고름)
+    if (veh === S.VEH_COMMON || !vr.ix.ids[veh]) return bad('UNKNOWN_VEH', R);   // 별칭은 실제 차량으로만(공용 '_common'은 줄에서 고름)
   }
   const cur = await aliasRead(st);
   if (!cur.ok) return fail('ALIAS_READ_FAILED', R);
@@ -491,7 +491,7 @@ async function handleAliasSet(st, c, d, R) {
   const doc = { schema: 1, map: map, updated_at: Math.max(Date.now(), cur.at + 1), updated_by: c.member.id };
   const w = await blobSet(st, ALIAS_KEY, doc);
   if (!w.ok) return fail(w.code, R);
-  await audit(c, '명세서차량별칭', ALIAS_KEY, tail4(key) + ' → ' + (veh === S.VEH_OTHER ? '기타차' : (veh ? '차량 ' + tail4(veh) : '(지움)')));   // 번호·차량 id는 끝 4자리만(id = 'v'+전체 번호)
+  await audit(c, '명세서차량별칭', ALIAS_KEY, tail4(key) + ' → ' + (veh ? '차량 ' + tail4(veh) : '(지움)'));   // 번호·차량 id는 끝 4자리만(id = 'v'+전체 번호)
   return jr(200, { status: 'OK', map: map, updated_at: doc.updated_at, request_id: R });
 }
 

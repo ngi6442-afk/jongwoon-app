@@ -12601,8 +12601,7 @@ try {
       '  vehMatch: stmtVehMatch, aliasKind: stmtAliasKind, aq: function(){ return STMT_AQ; }, chipCls: stmtChipCls, uvShow: stmtUvShow, subShow: stmtSubShow,',
       '  useSet: stmtUseSet, useDefault: stmtUseDefault, useSug: stmtUseSug, useNote: stmtUseNoteHtml, itemKey: stmtItemKey,',
       '  cfgNextVk: stmtCfgNextVk, cfgVendors: stmtCfgVendors, cfgRowHtml: stmtCfgRowHtml, cfgOpen: stmtCfgOpen, cfgSave: stmtCfgSave, cfgClose: stmtCfgClose,',
-      '  month: stmtMonth, open: stmtOpen, reset: stmtReset,',
-      '  vehDl: stmtVehDl, vehExact: stmtVehExact, vehHtml: stmtVehHtml, vsubHtml: stmtVsubHtml, ckHtml: stmtCkHtml };'].join('\n'))(env, VEH29t);   // 29-C343 기타차 배선 검사용
+      '  month: stmtMonth, open: stmtOpen, reset: stmtReset };'].join('\n'))(env, VEH29t);
     return { env, api };
   };
   const fl29 = async () => { for (let k = 0; k < 8; k++) await new Promise((r) => setTimeout(r, 0)); };
@@ -12757,48 +12756,6 @@ try {
     && J(g9a) === J(['', true, true, 'v99가0000']) && J(g9p) === J(['v99가0000', 5]) && J(g9b) === J(['v12가1111', 'v12가1111@5'])
     && J(g10) === J(['', 0]) && noFull && J(qEnd) === J(['v12가1111@7', 'v12가1111@7,v34나2025@30', 0]) && J(qbEnd) === J(['v12가1111@7', 0]),
     J({ kinds, gRes, g2Res, g3Res, g4Res, g5Res, g6Res, g7a, g7b, g7c, g8a, g8b, g9a, g9p, g9b, g10, noFull, qEnd, qbEnd }));
-
-  // ①-3 29-C343 기타차('_other' — 회사 차 아님): 목록 '공용' 다음 한 줄 · 글 '기타차' → _other · 칩 · 검산 줄 아래 "기타차 n줄 · 금액"(있을 때만) · 차량 소계 칸 제외 ·
-  //   별칭 _other = 목록 밖 차로 오판 안 함(붙음·[다시 고르기]) · 끝 4자리 같은 회사 차가 있으면 기존 경고 그대로 · 고르기 칸 [기타차] → 같은 번호 줄·별칭 저장(여러 대·짧은 번호는 줄에만) · 다시 고르기로 덮어씀
-  const OA = mk29t({ resp: { stmt_match: MATCH_NONE, stmt_alias_set: OK_SET(9) } });
-  const dlO = OA.api.vehDl(), exO = [OA.api.vehExact('기타차'), OA.api.vehExact(' 기타 차 '), OA.api.vehExact('공용'), OA.api.vehExact('기타')], chO = OA.api.vehHtml('_other');
-  const o1 = edT(OA, V05t, [R1({ vin: '1111', amt: '20,000' }), R1({ vin: '', date: '4', amt: '30,000' }), R1({ vin: '5678', date: '5', amt: '5,000' })]);
-  OA.api.onInput({ target: { getAttribute: (n) => (n === 'data-f' ? 'vin' : (n === 'data-i' ? '0' : null)), value: '12가1111' } });
-  OA.api.onInput({ target: { getAttribute: (n) => (n === 'data-f' ? 'vin' : (n === 'data-i' ? '1' : null)), value: '기타차' } });
-  o1.stated = '50,000';
-  const o1rows = o1.rows.slice(0, 2); o1.rows = o1rows;
-  const pO = OA.api.collect(o1), ckO = OA.api.ckHtml(o1, pO), vsO = OA.api.vsubHtml(o1, true).html, vcO = OA.api.vcHtml(o1, o1.rows[1], 1, true);
-  const o1b = edT(OA, V05t, [R1({ vin: '12가1111', veh: 'v12가1111', amt: '1' })]); o1b.stated = '1'; const ckNo = OA.api.ckHtml(o1b, OA.api.collect(o1b));
-  const OB = mk29t({ resp: { stmt_match: MATCH_ALIAS('_other'), stmt_alias_set: OK_SET(8) } });
-  const ob1 = edT(OB, V05t, [R1({ vin: '경북5678' }), R1({ vin: '1111호', date: '4' })]);
-  OB.api.vehMatch(0); OB.api.vehMatch(1); await fl29();
-  const obA = [ob1.rows[0].veh, ob1.rows[0].vhow, ob1.rows[0].valias, ob1.rows[0].vhint, !!ob1.rows[0].vbad, /data-st-act="repick"/.test(OB.api.vcHtml(ob1, ob1.rows[0], 0, true)), /class="st-chip">기타차/.test(OB.api.vcHtml(ob1, ob1.rows[0], 0, true))];
-  const obB = [ob1.rows[1].veh, !!ob1.rows[1].vbad, ob1.rows[1].vhint, /별칭으로 기타차에 붙였지만/.test(ob1.rows[1].vhintT)];
-  OB.api.pickOpen(0, true); await fl29();
-  const obP = [ob1.pick && ob1.pick.prev, ob1.pick && ob1.pick.old];
-  OB.api.pickChoose('v56다5772'); await fl29();
-  const obC = [ob1.rows[0].veh, aSet(OB).join(','), ob1.rows[0].valias];
-  const OC = mk29t({ resp: { stmt_match: MATCH_NONE, stmt_alias_set: OK_SET(9) } });
-  const oc1 = edT(OC, V05t, [R1({ vin: '9876호', vtried: true }), R1({ vin: '9876 호', date: '4', vtried: true }), R1({ vin: '12', date: '5', vtried: true })]);
-  OC.api.pickOpen(0); const ocLoadHtml = OC.api.pickHtml(oc1); OC.api.pickChoose('_other'); const ocEarly = oc1.rows[0].veh; await fl29();
-  const ocHtml = OC.api.pickHtml(oc1), ocList = OC.api.pickList(oc1.pick);
-  OC.api.pickChoose('_other'); await fl29();
-  const ocA = [nPv(ocList), /data-st-pickv="_other"/.test(ocLoadHtml) && /data-st-pickv="_other"/.test(ocHtml), ocEarly, oc1.rows.map((x) => x.veh + '/' + (x.vhow || '')).join(','), aSet(OC).join(','), oc1.rows[0].vhint];
-  OC.api.pickOpen(2); await fl29(); OC.api.pickChoose('_other'); await fl29();
-  const ocB = [oc1.rows[2].veh, oc1.rows[2].vhow, aSet(OC).length];
-  const OD = mk29t({ resp: { stmt_match: MATCH_ALIAS('_other') } });
-  const od1 = edT(OD, V05t, [R1({ vin: '5678', vtried: true })]);
-  OD.api.pickOpen(0); await fl29();
-  const odA = [od1.rows[0].veh, od1.pick === null, od1.rows[0].vhint, OD.env.log.some((b) => b.action === 'stmt_alias_set')];
-  T('29-C343 기타차 화면: 목록 "공용" 다음 "기타차 — 회사 차 아님(사무실·직원 차 등)" · 글 "기타차"(띄어 써도) → _other · "기타" 아님 · 칩 = 공용 꼴 · 검산 줄 아래 "기타차 1줄 · 30,000"(명세 합계 50,000 통과·붉은 줄 0) · 기타차 줄 없으면 그 줄 없음 · 차량 소계 칸에 _other 없음(회사 차는 있음) · 별칭 _other = 목록 밖 오판 없이 붙음·"별칭으로 찾음"·[다시 고르기] · 끝 4자리 같은 회사 차 있으면 기존 경고("별칭으로 기타차에") · 다시 고르기 = 별칭 덮어씀 · 고르기 칸 [기타차](불러오는 중에도 보임·눌러도 안 붙음, 차량 목록 단추 수 그대로 5) → 같은 번호 두 줄·별칭 저장 _other@7 · 짧은 번호 = 줄에만·별칭 0 · 사전이 이제 기타차면 열자마자 붙음',
-    /<option value="공용">특정 차량 아님<\/option><option value="기타차">회사 차 아님\(사무실·직원 차 등\)<\/option><option value="12가1111">/.test(dlO) && J(exO) === J(['_other', '_other', '_common', '']) && chO === '<span class="st-chip">기타차</span>'
-    && o1.rows[1].veh === '_other' && o1.rows[1].vhow === 'plate' && pO.chk.bad.length === 0 && pO.chk.ok === true && /<span class="st-oth" style="flex-basis:100%;">기타차 1줄 · 30,000<\/span>/.test(ckO) && !/기타차/.test(ckNo)
-    && !/data-sv="_other"/.test(vsO) && /data-sv="v12가1111"/.test(vsO) && /class="st-chip">기타차/.test(vcO)
-    && J(obA) === J(['_other', 'alias', '_other', '별칭으로 찾음', false, true, true]) && J(obB) === J(['_other', true, '별칭 — 끝 4자리 같은 차 또 있음', true])
-    && J(obP) === J(['_other', '_other']) && J(obC) === J(['v56다5772', 'v56다5772@5', 'v56다5772'])
-    && J(ocA) === J([5, true, '', '_other/pick,_other/pick,/', '_other@7', '별칭 저장 ✓']) && J(ocB) === J(['_other', 'rowonly', 1])
-    && J(odA) === J(['_other', true, '별칭으로 찾음', false]),
-    J({ exO, chO, o1v: o1.rows[1].veh, bad: pO.chk.bad, ckO: ckO.slice(-120), ckNo: /기타차/.test(ckNo), vsO: vsO.slice(0, 80), obA, obB, obP, obC, ocA, ocB, odA }));
 
   // ② 용도 칩
   const V10t = { vk: 'v10', name: '철탑종합공구상사', group: 'tool', kind: 'tool', basis: 'supply', carry: true };
@@ -27165,9 +27122,9 @@ try {
     const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
     const FT = ["`_other`", "`stmt:alias:veh`", "원장 C343"];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
-    const ok = /기준: v596 \(2026-12-03\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 596 && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**29-C343(v596') > 0
-      && /SHELL_CACHE = 'jw-shell-v596'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 596;
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
   };
   const r596 = chk596(D596);
@@ -27179,6 +27136,31 @@ try {
   T('v596 문서·판 번호(정확 검사): FEATURES 기준 v596 (2026-12-03)·v596 절(C343) · TESTLIST v596 칸 4(사람 1 · 운영 확인 1 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v596 · 결함 사본(기준 줄·sw·FEATURES 낱말·CLAUDE.md·게이트 칸) 모두 ✗',
     r596.ok && M596.every((v) => v === false), JSON.stringify({ r: r596.info, mut: M596 }));
 } catch (e) { console.log('  (v596 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v597(29-C343 기타차 되돌림 · 원장 C343): 문서·판 번호 정확 검사 + 앱·서버에 기타차 흔적 없음
+try {
+  const rd597 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D597 = { ft: rd597('FEATURES.md'), tl: rd597('TESTLIST.md'), sw: rd597('sw.js'), cl: rd597('CLAUDE.md'), ix: rd597('index.html'), gs: rd597('netlify/functions/gw-stmt.js'), ls: rd597('netlify/functions/_lib/stmt.js') };
+  const chk597 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v597 (12/3)', '\n### '), tlv = cut(d.tl, '\n## v597 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ['되돌림', '원장 C343', '94eda32'];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const noOther = [d.ix, d.gs, d.ls].every((s) => !/["']_other["']/.test(s) && s.indexOf('VEH_OTHER') < 0 && s.indexOf('기타차') < 0);   // buyer_other(계산서 받는 회사)는 다른 칸
+    const ok = /기준: v597 \(2026-12-03\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 2 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**29-C343(v596 기타차 → v597에서 되돌림') > 0 && noOther
+      && /SHELL_CACHE = 'jw-shell-v597'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, noOther } };
+  };
+  const r597 = chk597(D597);
+  const mu597 = (k, f) => chk597(Object.assign({}, D597, { [k]: f(D597[k]) })).ok;
+  const M597 = [mu597('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v596 (')), mu597('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v596'")),
+    mu597('ix', (s) => s + '\n<!-- "_other" -->'), mu597('gs', (s) => s + '\n// VEH_OTHER'),
+    mu597('cl', (s) => s.replace('**29-C343(v596 기타차 → v597에서 되돌림', '29-C343('))];
+  T('v597 문서·판 번호(정확 검사): FEATURES 기준 v597 (2026-12-03)·v597 절(되돌림) · TESTLIST v597 칸 3(운영 확인 1 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v597 · index.html·gw-stmt·_lib/stmt에 기타차 흔적 0 · 결함 사본 모두 ✗',
+    r597.ok && M597.every((v) => v === false), JSON.stringify({ r: r597.info, mut: M597 }));
+} catch (e) { console.log('  (v597 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);
