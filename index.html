@@ -14809,8 +14809,8 @@
   }
 
   // ---- 서류 양식 등록/생성 ----
-  var TPL_LABELS={asb_plan:"석면해체계획서", work_start:"착공계", work_complete:"준공계", demo_report:"해체신고서", waste_report:"폐기물배출신고서", qual_packet:"적격심사 패킷", contract_pledge:"계약이행서약서", seal_reg:"사용인감계", bond_waiver:"채권포기각서", labor_exempt:"노무비제외신청서", quote_env:"견적서(환경)", quote_con:"견적서(건설)", adv_pay:"선금지급신청 세트", settle_doc:"준공 정산합의서", safety_plan:"안전보건관리계획서", safety_risk:"위험성평가표(준설)", safety_rule:"준설 작업 안전 수칙", safety_emerg:"비상상황 대응체계", safety_ppe:"안전보호구 지급 대장", safety_cost:"산업안전보건관리비 사용내역서", labor_split:"노무비 구분관리 서식", sub_contract:"공사 도급계약서 양식(관리자 전용)"};   // T216 sub_contract = 철거 계약 관리자 참고 양식(채움 없음 · 서버 tpl_get·tpl_list도 관리자만)
-  var TPL_EXT={sub_contract:".docx",qual_packet:".hwpx", contract_pledge:".hwpx", seal_reg:".hwpx", bond_waiver:".hwpx", labor_exempt:".hwpx", quote_env:".hwpx", quote_con:".hwpx", adv_pay:".hwpx", safety_plan:".hwpx", safety_rule:".hwpx", safety_emerg:".hwpx", safety_ppe:".hwpx", labor_split:".hwpx"};   // 기본 .xlsx, hwpx 양식만 예외
+  var TPL_LABELS={asb_plan:"석면해체계획서", work_start:"착공계", work_complete:"준공계", demo_report:"해체신고서", waste_report:"폐기물배출신고서", qual_packet:"적격심사 패킷", contract_pledge:"계약이행서약서", seal_reg:"사용인감계", bond_waiver:"채권포기각서", labor_exempt:"노무비제외신청서", quote_env:"견적서(환경)", quote_con:"견적서(건설)", adv_pay:"선금지급신청 세트", settle_doc:"준공 정산합의서", safety_plan:"안전보건관리계획서", safety_risk:"위험성평가표(준설)", safety_rule:"준설 작업 안전 수칙", safety_emerg:"비상상황 대응체계", safety_ppe:"안전보호구 지급 대장", safety_cost:"산업안전보건관리비 사용내역서", labor_split:"노무비 구분관리 서식", sub_contract:"공사 도급계약서 양식(관리자 전용)", partner_contract:"협력업체 표준계약서 양식(관리자 전용)"};   // T216 sub_contract = 철거 계약 관리자 참고 양식(채움 없음 · 서버 tpl_get·tpl_list도 관리자만)
+  var TPL_EXT={sub_contract:".docx", partner_contract:".docx",qual_packet:".hwpx", contract_pledge:".hwpx", seal_reg:".hwpx", bond_waiver:".hwpx", labor_exempt:".hwpx", quote_env:".hwpx", quote_con:".hwpx", adv_pay:".hwpx", safety_plan:".hwpx", safety_rule:".hwpx", safety_emerg:".hwpx", safety_ppe:".hwpx", labor_split:".hwpx"};   // 기본 .xlsx, hwpx 양식만 예외
   function openTplManage(){
     if(!isAdmin()) return;
     var host=document.getElementById("tplRows");
@@ -19176,7 +19176,9 @@
   // T216(PM 11/26 12:43 "t216. 추천대로. 단, 관리자만 가능하게.") 철거 계약의 관리자 참고 양식 — 종운건설이 갑(하수급을 줄 때)인 공사 도급계약서 빈 양식(11/2 체결본 기준).
   //   채움 없음(받아서 Word로 작성) · 패킷 ✓/✗ 수에 넣지 않음 · CON_PACKETS 밖에 둔다(계약 거울이 켜지면 CON_PACKETS는 서버 사본으로 바뀐다 — 이 줄은 거울과 무관).
   //   관리자가 아닌 화면에는 블록 자체가 없고, 서버도 tpl_get(ADMIN_ONLY)·tpl_list(키 빠짐)에서 관리자만 — 화면 숨김만으로 막지 않는다
-  var CS_REF_TPLS = [{ k: "sub_contract", h: "공사 도급계약서 양식", sub: "㈜종운건설이 갑 · 하수급을 줄 때 · 빈 양식(받아서 Word로 작성)", when: "demo" }];
+  // C360(PM 12/7 10:44 "31. ⓐ관리자만 받기. 빈칸으로 고치기.") 협력업체 표준계약서 — 우리 회사가 갑(하도급·장비 임대·운반 위탁을 줄 때) · 계약 종류와 무관하게 모든 계약에(when 없음) · 갑 서명란 주소·연락처는 정본 v3에서 빈칸
+  var CS_REF_TPLS = [{ k: "sub_contract", h: "공사 도급계약서 양식", sub: "㈜종운건설이 갑 · 하수급을 줄 때 · 빈 양식(받아서 Word로 작성)", when: "demo" },
+    { k: "partner_contract", h: "협력업체 표준계약서 양식", sub: "우리 회사가 갑 · 하도급·장비 임대·운반 위탁을 줄 때 · 빈 양식(받아서 Word로 작성)", when: "" }];
   function csRefTplHtml(c){
     if (!isAdmin() || !c) return "";
     var items = CS_REF_TPLS.filter(function(it){ return csPkWhen(c, it.when); });

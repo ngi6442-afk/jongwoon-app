@@ -2242,7 +2242,7 @@ try {
   const sc22 = html.slice(html.indexOf('// @con-scen-start'), html.indexOf('// @con-scen-end'));
   T('v422 패킷: ✗ 4항목은 t:"gap"을 유지하고 gen(준설 한정)을 곁들임(옛 판은 ✗ 그대로) · 줄 그릴 때 gen 우선', ['safety_plan', 'safety_pack', 'safety_cost', 'labor_split'].every((k) => new RegExp('t:"gap"[^\\n]*gen:\\{ t:"gen", k:"' + k + '"[^\\n]*when:"dredge" \\}').test(sc22)) && sc22.indexOf('var it = (it0.gen && csPkWhen(c, it0.gen.when)) ? it0.gen : it0;') > 0);
   const swv22 = readFileSync(join(ROOT, 'sw.js'), 'utf8');
-  T('v422 tpl_list 동시 읽기(키 22개 — T216부터 관리자 전용 키는 비관리자 목록에서 뺌) · 응답 키 순서는 TPL_KEYS 그대로 · sw ≥422', /const keys = Object\.keys\(TPL_KEYS\)\.filter\(\(key\) => c\.member\.admin \|\| !hasOwn\(TPL_ADMIN, key\)\);/.test(gwd) && /await Promise\.all\(keys\.map\(async \(key\) =>/.test(gwd) && /for \(const key of keys\) \{ templates\[key\] = out\[key\]; labels\[key\] = TPL_KEYS\[key\]; \}/.test(gwd) && Number((swv22.match(/jw-shell-v(\d+)/) || [0, 0])[1]) >= 422);
+  T('v422 tpl_list 동시 읽기(키 23개 — T216·C360 관리자 전용 키는 비관리자 목록에서 뺌) · 응답 키 순서는 TPL_KEYS 그대로 · sw ≥422', /const keys = Object\.keys\(TPL_KEYS\)\.filter\(\(key\) => c\.member\.admin \|\| !hasOwn\(TPL_ADMIN, key\)\);/.test(gwd) && /await Promise\.all\(keys\.map\(async \(key\) =>/.test(gwd) && /for \(const key of keys\) \{ templates\[key\] = out\[key\]; labels\[key\] = TPL_KEYS\[key\]; \}/.test(gwd) && Number((swv22.match(/jw-shell-v(\d+)/) || [0, 0])[1]) >= 422);
 } catch (e) { console.log('  (v422 검사 생략 — ' + e.message + ')'); fails++; }
 
 // ---- (11/2) Blob 컨텍스트 전수: netlify/functions/*.js 중 store(·blobGet(·blobSet(·blobList(를 쓰는 함수는 setupBlobContext( 호출 필수 — gw-lawwatch가 빠져 첫 실제 경보가 502(11/2)
@@ -25177,8 +25177,8 @@ try {
   const cutT = (a, b) => { const i = html.indexOf(a), j = html.indexOf(b, i + 1); if (i < 0 || j < 0) throw new Error('구간 없음 ' + a.slice(0, 30)); return html.slice(i, j); };
   // ① T216 키·확장자·서버 표
   const labT = (html.match(/var TPL_LABELS=\{[^\r\n]*\};/) || [''])[0], extT = (html.match(/var TPL_EXT=\{[^\r\n]*\};/) || [''])[0];
-  T('T216 ① 양식 키 sub_contract: 앱 라벨·확장자 .docx · 서버 TPL_KEYS · 관리자 전용 표 TPL_ADMIN = { sub_contract: 1 } · 계약 거울 상수(CON_PACKETS)에는 없음(거울과 무관한 따로 줄)',
-    /\bsub_contract:"공사 도급계약서 양식\(관리자 전용\)"/.test(labT) && /\bsub_contract:"\.docx"/.test(extT) && /\bsub_contract: '공사 도급계약서 양식/.test(gwd) && /const TPL_ADMIN = \{ sub_contract: 1 \};/.test(gwd)
+  T('T216 ① 양식 키 sub_contract: 앱 라벨·확장자 .docx · 서버 TPL_KEYS · 관리자 전용 표 TPL_ADMIN = { sub_contract: 1, partner_contract: 1 }(C360 둘째 키) · 계약 거울 상수(CON_PACKETS)에는 없음(거울과 무관한 따로 줄)',
+    /\bsub_contract:"공사 도급계약서 양식\(관리자 전용\)"/.test(labT) && /\bsub_contract:"\.docx"/.test(extT) && /\bsub_contract: '공사 도급계약서 양식/.test(gwd) && /const TPL_ADMIN = \{ sub_contract: 1, partner_contract: 1 \};/.test(gwd)
     && cutT('  var CON_PACKETS = [', '  function csPkWhen(').indexOf('sub_contract') < 0);
   // ② 서버 받기 순서: 관리자 전용 검사가 계약 숨김·사람 정보 검사보다 앞, 본문 읽기보다 앞
   const tg = gwd.slice(gwd.indexOf('async function handleTplGet('), gwd.indexOf('async function handleTplList('));
@@ -25192,16 +25192,16 @@ try {
       'var csTplKeys = S.keys, csTplErr = S.err; function isAdmin(){ return S.admin; } function csLoadTpl(){ S.loads++; } function csTplInvalidate(){ S.inv++; } function renderContracts(){ S.rc++; } function downloadBlob(n, b){ S.dl.push([n, b.type]); } function alert(m){ S.al.push(m); } var onSessionInvalid = function(){ S.al.push("세션"); };'
       + ' function gwCall(fn, b){ S.calls.push(b); return { then: function(ok, bad){ if (S.hold){ S.later = function(){ ok(S.res); }; return; } if (S.net) bad(); else ok(S.res); } }; }'
       + whenSrc + refSrc + ' return { html: csRefTplHtml, get: csRefTplGet, setBusy: function(v){ csRefTplBusy = v; } };');
-    const api = f(S, { sub_contract: '공사 도급계약서 양식(관리자 전용)' }, { sub_contract: '.docx' }, { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+    const api = f(S, { sub_contract: '공사 도급계약서 양식(관리자 전용)', partner_contract: '협력업체 표준계약서 양식(관리자 전용)' }, { sub_contract: '.docx', partner_contract: '.docx' }, { docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
       (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'), () => new Uint8Array([80, 75]), class { constructor(p, o2) { this.type = o2.type; } });
     return { S, api };
   };
   const DEMO = { id: 'c1', type: 'demolition', docType: 'private', elems: { demo: 1, wst: 1 } }, COMBO = { id: 'c2', type: 'asbestos', docType: 'public', elems: { asb: 1, labor: 1, demo: 1, wst: 1 } }, DRG = { id: 'c3', type: 'dredge', docType: 'public', elems: { dredge: 1 } };
   const a0 = mkRef({ admin: false, keys: { sub_contract: 1 } }), a1 = mkRef({ admin: true }), a2 = mkRef({ admin: true, keys: { sub_contract: 1 } }), a3 = mkRef({ admin: true, keys: {} });
   const h0 = a0.api.html(DEMO), h1 = a1.api.html(DEMO), h2 = a2.api.html(DEMO), h2c = a2.api.html(COMBO), h2d = a2.api.html(DRG), h3 = a3.api.html(DEMO);
-  T('T216 ③ 블록: 비관리자 = 빈 글(등록돼 있어도) · 관리자·철거 = "관리자 참고 양식" — 목록 받기 전 "확인 중"(목록 1회 부름·단추 없음) · 등록 = ✓ [받기](data-cs-reftpl="sub_contract") · 미등록 = ✗ 넣기 박스 안내(단추 없음) · 석면+철거 한 건도 보임 · 준설 = 빈 글',
+  T('T216 ③ 블록: 비관리자 = 빈 글(등록돼 있어도) · 관리자·철거 = "관리자 참고 양식" — 목록 받기 전 "확인 중"(목록 1회 부름·단추 없음) · 등록 = ✓ [받기](data-cs-reftpl="sub_contract") · 미등록 = ✗ 넣기 박스 안내(단추 없음) · 석면+철거 한 건도 보임 · 준설 = 공사 도급계약서 줄 없음(C360부터 협력업체 표준계약서 줄만)',
     h0 === '' && /관리자 참고 양식/.test(h1) && /양식 확인 중/.test(h1) && a1.S.loads === 1 && h1.indexOf('data-cs-reftpl') < 0 && /<span class="st ok">✓<\/span>/.test(h2) && h2.split('data-cs-reftpl="sub_contract"').length === 2 && />받기<\/button>/.test(h2)
-    && /<span class="st gap">✗<\/span>/.test(h3) && /맨 위 넣기 박스에 빈 양식\(\.docx\)/.test(h3) && h3.indexOf('data-cs-reftpl') < 0 && /관리자 참고 양식/.test(h2c) && h2d === '', JSON.stringify([h0.length, h1.slice(0, 80), h2d.length]));
+    && /<span class="st gap">✗<\/span>/.test(h3) && /맨 위 넣기 박스에 빈 양식\(\.docx\)/.test(h3) && h3.indexOf('data-cs-reftpl') < 0 && /관리자 참고 양식/.test(h2c) && h2d.indexOf('sub_contract') < 0 && h2d.indexOf('공사 도급계약서') < 0 && /협력업체 표준계약서 양식/.test(h2d), JSON.stringify([h0.length, h1.slice(0, 80), h2d.length]));
   const g0 = mkRef({ admin: false, keys: { sub_contract: 1 } }); g0.api.get('sub_contract');
   const g1 = mkRef({ admin: true, keys: { sub_contract: 1 } }); g1.S.res = { status: 200, body: { name: '공사도급계약서_양식.docx', data: 'UEs=' } }; g1.api.get('sub_contract');
   const g2 = mkRef({ admin: true, keys: { sub_contract: 1 } }); g2.S.res = { status: 404, body: { error_code: 'NOT_FOUND' } }; g2.api.get('sub_contract');
@@ -27148,9 +27148,9 @@ try {
     const FT = ['되돌림', '원장 C343', '94eda32'];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const noOther = [d.ix, d.gs, d.ls].every((s) => !/["']_other["']/.test(s) && s.indexOf('VEH_OTHER') < 0 && s.indexOf('기타차') < 0);   // buyer_other(계산서 받는 회사)는 다른 칸
-    const ok = /기준: v597 \(2026-12-03\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 1 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 597 && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 1 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**29-C343(v596 기타차 → v597에서 되돌림') > 0 && noOther
-      && /SHELL_CACHE = 'jw-shell-v597'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 597;
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, noOther } };
   };
   const r597 = chk597(D597);
@@ -27161,6 +27161,60 @@ try {
   T('v597 문서·판 번호(정확 검사): FEATURES 기준 v597 (2026-12-03)·v597 절(되돌림) · TESTLIST v597 칸 3(운영 확인 1 · 게이트 [x] 1 · 같음 확인 [x] 1) · CLAUDE.md 한 줄 · sw jw-shell-v597 · index.html·gw-stmt·_lib/stmt에 기타차 흔적 0 · 결함 사본 모두 ✗',
     r597.ok && M597.every((v) => v === false), JSON.stringify({ r: r597.info, mut: M597 }));
 } catch (e) { console.log('  (v597 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── C360(v598 — 협력업체 표준계약서 관리자 전용 참고 양식 · 원장 31-C360 · PM 12/7 10:44 "31. ⓐ관리자만 받기. 빈칸으로 고치기."): 실행 검사
+try {
+  const html360 = readFileSync(join(ROOT, 'index.html'), 'utf8'), gwd360 = readFileSync(join(ROOT, 'netlify/functions/gw-data.js'), 'utf8');
+  const chk360 = (ix, gd) => {
+    const cutX = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i + 1); if (i < 0 || j < 0) throw new Error('구간 없음 ' + a.slice(0, 30)); return s.slice(i, j); };
+    const labT = (ix.match(/var TPL_LABELS=\{[^\r\n]*\};/) || [''])[0], extT = (ix.match(/var TPL_EXT=\{[^\r\n]*\};/) || [''])[0];
+    const refSrc = cutX(ix, '  var CS_REF_TPLS = ', '  // 작업현황(준설 작업 단계)'), whenSrc = cutX(ix, '  function csPkWhen(', '  // 등록 양식 목록(tpl_list)');
+    const LBL = Function('return ' + labT.slice(labT.indexOf('{'), -1))(), EXT = Function('return ' + extT.slice(extT.indexOf('{'), -1))();
+    const mk = (admin, keys) => Function('LBL', 'EXT', 'var TPL_LABELS = LBL, TPL_EXT = EXT, csTplKeys = ' + JSON.stringify(keys) + ', csTplErr = 0; function isAdmin(){ return ' + admin + '; } function csLoadTpl(){} function esc(s){ return String(s); }' + whenSrc + refSrc + ' return csRefTplHtml;')(LBL, EXT);
+    const DRG = { type: 'dredge', docType: 'public', elems: { dredge: 1 } }, WST = { type: 'waste', docType: 'private', elems: { wst: 1 } }, DEMO = { type: 'demolition', docType: 'private', elems: { demo: 1 } };
+    const reg = { sub_contract: 1, partner_contract: 1 };
+    const hD = mk(true, reg)(DRG), hW = mk(true, reg)(WST), hM = mk(true, reg)(DEMO), hN = mk(false, reg)(DRG), hU = mk(true, {})(WST);
+    const ok = LBL.partner_contract === '협력업체 표준계약서 양식(관리자 전용)' && EXT.partner_contract === '.docx'
+      && /const TPL_ADMIN = \{ sub_contract: 1, partner_contract: 1 \};/.test(gd) && /partner_contract: '협력업체 표준계약서 양식\(우리 회사가 갑 · 관리자 전용, docx\)' \};/.test(gd)
+      && hD.split('data-cs-reftpl="partner_contract"').length === 2 && hD.indexOf('sub_contract') < 0 && hW.split('data-cs-reftpl="partner_contract"').length === 2
+      && hM.split('data-cs-reftpl="sub_contract"').length === 2 && hM.split('data-cs-reftpl="partner_contract"').length === 2 && hM.indexOf('data-cs-reftpl="sub_contract"') < hM.indexOf('data-cs-reftpl="partner_contract"')
+      && hN === '' && /<span class="st gap">✗<\/span>/.test(hU) && /'협력업체 표준계약서 양식\(관리자 전용\)'\(으\)로 등록하세요/.test(hU) && hU.indexOf('data-cs-reftpl') < 0
+      && cutX(ix, '  var CON_PACKETS = [', '  function csPkWhen(').indexOf('partner_contract') < 0;
+    return { ok, info: { hD: hD.length, hN: hN.length } };
+  };
+  const r360 = chk360(html360, gwd360);
+  const M360 = [chk360(html360.replace(', partner_contract:"협력업체 표준계약서 양식(관리자 전용)"', ''), gwd360).ok,
+    chk360(html360, gwd360.replace('{ sub_contract: 1, partner_contract: 1 }', '{ sub_contract: 1 }')).ok,
+    chk360(html360.replace('h: "협력업체 표준계약서 양식", sub: "우리 회사가 갑 · 하도급·장비 임대·운반 위탁을 줄 때 · 빈 양식(받아서 Word로 작성)", when: "" }', 'h: "협력업체 표준계약서 양식", sub: "우리 회사가 갑 · 하도급·장비 임대·운반 위탁을 줄 때 · 빈 양식(받아서 Word로 작성)", when: "demo" }'), gwd360).ok,
+    chk360(html360.replace(' partner_contract:".docx",', ''), gwd360).ok];
+  T('C360 협력업체 표준계약서: 앱 라벨·.docx · 서버 TPL_KEYS·TPL_ADMIN 두 키 · 관리자 화면에 모든 계약(준설·폐기물 = 협력업체 줄만 · 철거 = 공사 도급 다음 협력업체) · 비관리자 = 빈 글 · 미등록 = ✗ 넣기 박스 안내 · 계약 거울 밖 · 결함 사본(라벨·관리자 표·철거 한정·확장자) 모두 ✗',
+    r360.ok && M360.every((v) => v === false), JSON.stringify({ r: r360.info, mut: M360 }));
+} catch (e) { console.log('  (C360 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v598(31-C360 협력업체 표준계약서 관리자 전용 양식 · 원장 31-C360): 실행 검사는 위 C360 블록 · 여기는 문서·판 번호 정확 검사
+try {
+  const rdV = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const DV = { ft: rdV('FEATURES.md'), tl: rdV('TESTLIST.md'), sw: rdV('sw.js'), cl: rdV('CLAUDE.md') };
+  const chkV = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v598 (12/7)', '\n### '), tlv = cut(d.tl, '\n## v598 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ['`partner_contract`', '`TPL_ADMIN`', '원장 31-C360', 'jongwoon-docs#8', '협력업체_표준계약서_양식.docx'];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const ok = /기준: v598 \(2026\-12\-07\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 5 && gate.length === 2 && scr.length === 3 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**31-C360(v598') > 0
+      && /SHELL_CACHE = 'jw-shell-v598'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
+  };
+  const rV = chkV(DV);
+  const muV = (k, f) => chkV(Object.assign({}, DV, { [k]: f(DV[k]) })).ok;
+  const MV = [muV('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v597 (')), muV('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v597'")),
+    muV('ft', (s) => s.split('`partner_contract`').join('partner_contract')),
+    muV('cl', (s) => s.replace('**31-C360(v598', '31-C360(')),
+    muV('tl', (s) => s.replace('\n- [x] (AI) `uismoke` C360', '\n- (AI) `uismoke` C360'))];
+  T('v598 문서·판 번호(정확 검사): FEATURES 기준 v598 (2026\-12\-07)·v598 절(31-C360) · TESTLIST v598 칸 5(화면·운영 확인 3 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v598 · 결함 사본 모두 ✗',
+    rV.ok && MV.every((v) => v === false), JSON.stringify({ r: rV.info, mut: MV }));
+} catch (e) { console.log('  (v598 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);

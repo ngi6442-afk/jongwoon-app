@@ -2243,3 +2243,10 @@
 - [ ] (AI 운영 확인 — 29-C343 되돌림) 배포 뒤 운영 자료: 명세서 줄 차량 칸 `_other` 0줄 · 차량 별칭 사전 값 `_other` 0개(보고_29_1203b의 자료 되돌림 뒤) · 화면 고르기 목록에 '기타차' 없음
 - [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 C343_되돌림_게이트_배포전_1203.txt
 - [x] (AI) 앱·서버 파일(index.html · netlify/functions) = 94eda32(v595)와 같음(`git diff 94eda32 -- index.html netlify/functions` 빈 결과) · v596 시험 블록(servertest '89 ⑰'·uismoke '29-C343')도 함께 걷음
+
+## v598 — 31-C360 협력업체 표준계약서 관리자 전용 참고 양식
+- [ ] (AI 시험 화면 대상 — 31-C360) 관리자: 준설·폐기물 계약 단계 탭 '관리자 참고 양식'에 '협력업체 표준계약서 양식' 한 줄 · 철거 계약은 공사 도급계약서 다음 줄 · 미등록이면 ✗ 넣기 박스 안내 · 등록 뒤 [받기]로 같은 docx
+- [ ] (AI 시험 화면 대상 — 31-C360) 계약 수행 직원·일반 직원 화면에 블록 없음 · 넣기 박스 '어느 양식인가요…'에 '협력업체 표준계약서 양식(관리자 전용)' 있음(관리자)
+- [ ] (AI 운영 확인 — 31-C360) 배포 뒤 운영 index.html에 `partner_contract:".docx"` 있음 · 인라인 스크립트 파싱 오류 0 · gw-data 비로그인 401
+- [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 C360_게이트_v598_1207.txt
+- [x] (AI) `uismoke` C360 블록(결함 사본 4 모두 ✗) · servertest 'C360' · 좁은 독립 확인
