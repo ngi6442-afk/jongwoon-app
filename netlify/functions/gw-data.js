@@ -2394,7 +2394,7 @@ function vehDueGuard(oldItems, items) {
 //   ③ 표식: 상태가 매각·말소예정으로 바뀐 저장(새 줄 = 전 상태 빈칸)에서 찍음 · 그대로면 서버 표식을 이어 감 · 두 상태 밖이면 지움 — 앱이 보낸 표식 값은 늘 버림
 //   반환 { kept: 지킨 줄 수, marks: [{ id, st_ev }] — 이 저장이 찍거나 지운 줄(응답 veh_ev — 앱이 그 줄·받은 사본을 맞춤: 같은 화면의 다음 되돌림 저장이 ①에 걸리지 않게) }
 const VEH_EV_STATES = { '매각': 1, '말소예정': 1 };
-function vehEvDay(v) { if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const t = new Date(v + 'T00:00:00Z'); return !isNaN(t.getTime()) && t.toISOString().slice(0, 10) === v; }   // 달력에 있는 날(앱 dateFieldRead와 같은 꼴 — 연도 네 자리)
+function vehEvDay(v) { return vehDueDate(v) !== null; }   // 달력에 있는 날 · 2000~2099(검토 F — vehDueDate와 같은 범위 · 밖 = 날짜 아님)
 function vehEvGuard(oldItems, items, now) {
   const oldById = {};
   (oldItems || []).forEach(function (o) { if (o && o.id) oldById[o.id] = o; });
@@ -2404,8 +2404,9 @@ function vehEvGuard(oldItems, items, now) {
   (items || []).forEach(function (t) {
     if (!t || typeof t !== 'object' || !t.id) return;
     const o = oldById[t.id] || null, om = (o && isMk(o.st_ev)) ? o.st_ev : null, tm = t.st_ev;
+    let guarded = false;
     if (om && !(tm && typeof tm === 'object' && tm.at === om.at) && nz(t.state) === nz(om.prev) && nz(o.state) !== nz(t.state)) {
-      t.state = o.state; if (o.ev_date === undefined) delete t.ev_date; else t.ev_date = o.ev_date; kept++;
+      t.state = o.state; if (o.ev_date === undefined) delete t.ev_date; else t.ev_date = o.ev_date; kept++; guarded = true;
     }
     if (t.ev_date !== undefined && !(t.ev_date === '' || vehEvDay(t.ev_date))) { if (o && o.ev_date !== undefined) t.ev_date = o.ev_date; else delete t.ev_date; }
     const st = nz(t.state), ost = o ? nz(o.state) : '';
@@ -2415,7 +2416,8 @@ function vehEvGuard(oldItems, items, now) {
     else nm = { s: st, prev: ost, at: now };
     if (nm) t.st_ev = nm; else delete t.st_ev;
     const tAt = (tm && typeof tm === 'object') ? tm.at : undefined;
-    if (tAt !== (nm ? nm.at : undefined) && marks.length < 200) marks.push({ id: String(t.id), st_ev: nm });   // 앱 줄이 서버 표식과 다를 때만(찍음·지움·앱이 모르는 표식)
+    if (!guarded && tAt !== (nm ? nm.at : undefined) && marks.length < 200) marks.push({ id: String(t.id), st_ev: nm });   // 앱 줄이 서버 표식과 다를 때만(찍음·지움·앱이 모르는 표식)
+    //   검토 B: ①로 지킨 줄은 알리지 않음 — 그 화면은 상태가 낡은 채라 표식만 받으면 다음 저장이 '표식을 아는 사본'으로 가드를 지나 되돌림. 새로고침 전까지 계속 ①에 걸림(vehDueGuard와 같은 한계)
   });
   return { kept: kept, marks: marks };
 }
@@ -3591,7 +3593,7 @@ Object.assign(AUTOTASK_SRV_RULES, {
   hr_leave: { uses: ['hr:', 'acct:'], label: '퇴사 체크리스트 지시(퇴사일 기준 · 인사·계정 담당)', key: 'hr:<회원>:leave:<퇴사일>:<번호> · acct:<회원>:leave:<퇴사일>', prefix: 'hr:', ready: EV.ready('hr_leave') },
   veh_ceq31: { label: '건설기계 정기검사 지시 31일 전(차량 담당)', key: 'veh:<id>:insp:<만료일>', prefix: 'veh:', ready: EV.ready('veh_ceq31') },
   ks_report: { uses: ['ks:'], label: '현장 실적 신고 지시(매년 1/15~2/15 · 실적 신고 담당)', key: 'ks:<신고 연도>', prefix: 'ks:', ready: EV.ready('ks_report') },   // 판5: 배정표 '현장 실적 신고' 줄 가드(입·퇴사와 같음 — 담당 없이 켜면 지시가 안 생김)
-  veh_event: { label: '차량 매각·말소 지시(사건일 기준 · 차량 담당)', key: 'veh:<id>:ev:<sold|dereg>:<사건일>:<main|waste>', prefix: 'veh:', ready: EV.ready('veh_event') },
+  veh_event: { uses: ['veh:'], label: '차량 매각·말소 지시(사건일 기준 · 차량 담당)', key: 'veh:<id>:ev:<sold|dereg>:<사건일>:<main|waste>', prefix: 'veh:', ready: EV.ready('veh_event') },   // C224 판6 검토 E: 배정표 '차량' 줄(veh:) 가드 — 담당 없이 켜면 400 ASSIGN_NEEDED(연습·끔은 그대로 · 건설기계 31일 규칙은 손대지 않음)
 });
 function autotaskReady(k) { return hasOwn(AUTOTASK_SRV_RULES, k) ? AUTOTASK_SRV_RULES[k].ready !== false : hasOwn(AUTOTASK_RULES, k); }
 function autotaskSince(o) {   // 켠 시각 칸 거르기 — 아는 규칙 · 양수 ms만

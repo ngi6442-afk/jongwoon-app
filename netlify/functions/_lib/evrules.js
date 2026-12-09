@@ -343,10 +343,13 @@ RULES.ks_report.plan = planKsReport;
 const VEH_EV_TYPE = { '매각': 'sold', '말소예정': 'dereg' };
 const VEH_EV_ROW = { car: 'ref.reg.car', ceq: 'ref.reg.ceq' };
 const VEH_EV_PERMIT_RE = /사업장|지정|건설|비배출/;   // 시안 ③ '확인 2' — 제품운반·미허가·기계 이름은 걸리지 않음
-function addMonthK(s, n) {   // 민법 160조②③: n개월 뒤 같은 날(초일 불산입 157조 — 사유일 다음 날부터 세면 만료일 = 다음 달 같은 날) · 그 달에 그날이 없으면 말일
-  const y = Number(s.slice(0, 4)), m = Number(s.slice(5, 7)) - 1 + n, d = Number(s.slice(8, 10));
+function addMonthK(s, n) {   // 민법 157조(초일 불산입)·160조: 사유일 다음 날부터 n개월
+  //   사유일이 그 달 말일 = 기산일이 다음 달 1일(월의 처음부터) → 160조① 역에 의해 만료일 = n개월 뒤 달의 말일(4/30 → 5/31 · 2/28(평년) → 3/31)
+  //   그 밖 = 160조② n개월 뒤 같은 날의 전날까지 = 같은 날 · 160조③ 그 달에 그날이 없으면 말일(1/30 → 2월 말일)
+  const y = Number(s.slice(0, 4)), m0 = Number(s.slice(5, 7)) - 1, m = m0 + n, d = Number(s.slice(8, 10));
+  const srcLast = new Date(Date.UTC(y, m0 + 1, 0)).getUTCDate();
   const yy = y + Math.floor(m / 12), mm = ((m % 12) + 12) % 12, last = new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(yy, mm, Math.min(d, last))).toISOString().slice(0, 10);
+  return new Date(Date.UTC(yy, mm, d === srcLast ? last : Math.min(d, last))).toISOString().slice(0, 10);
 }
 function vehEvKey(id, type, day, item) { return 'veh:' + id + ':ev:' + type + ':' + day + ':' + item; }
 const VEH_EV_TXT = {

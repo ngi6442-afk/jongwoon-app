@@ -15575,7 +15575,7 @@ function J91a(x) { return JSON.stringify(x); }
       const g1 = await c({ action: 'autotask_get' }, tokA);
       seedQ();
       const g2 = await c({ action: 'autotask_get' }, tokA);
-      o.assignState = JSON.stringify(g1.body.assign_state) === '{"hr:":"empty","acct:":"gone","ks:":"empty"}' && JSON.stringify(g2.body.assign_state) === '{"hr:":"ok","acct:":"ok","ks:":"empty"}'   /* 판5: 실적 신고 규칙도 배정표 줄(ks:)을 씀 */ && JSON.stringify(g1.body.meta_srv.hr_join.uses) === '["hr:","acct:"]';
+      o.assignState = JSON.stringify(g1.body.assign_state) === '{"hr:":"empty","acct:":"gone","ks:":"empty","veh:":"empty"}' && JSON.stringify(g2.body.assign_state) === '{"hr:":"ok","acct:":"ok","ks:":"empty","veh:":"empty"}'   /* 판5: 실적 신고 규칙도 배정표 줄(ks:)을 씀 · C224 판6 검토 E: 매각·말소 규칙도 차량 줄(veh:)을 씀 */ && JSON.stringify(g1.body.meta_srv.hr_join.uses) === '["hr:","acct:"]';
       // 8: 공개 범위 = 지금 담당 — 관리자가 담당만 바꿈 · 담당이 넓혀 보냄 · [내 것 아님] · 배정 채움
       seedQ({ live: true }); newMemQ('uN3');
       await c({ action: 'autotask_ingest', key: KEYQ, items: [], only: 'srv' });
@@ -17686,7 +17686,10 @@ function J91a(x) { return JSON.stringify(x); }
   // ① 순수
   const chkP6 = (esrc, dsrc) => {
     const o = {}, E = ev6(esrc), DI = comp6(DIP6, dsrc || SRC6.di), NOW = Date.parse(TD6 + 'T03:00:00Z');
-    o.month = E.addMonthK('2026-01-31', 1) === '2026-02-28' && E.addMonthK('2028-01-31', 1) === '2028-02-29' && E.addMonthK('2026-12-15', 1) === '2027-01-15' && E.addMonthK('2026-03-31', 1) === '2026-04-30';
+    o.month = E.addMonthK('2026-01-31', 1) === '2026-02-28' && E.addMonthK('2028-01-31', 1) === '2028-02-29' && E.addMonthK('2026-12-15', 1) === '2027-01-15' && E.addMonthK('2026-03-31', 1) === '2026-04-30'
+      // 검토 A: 사유일이 그 달 말일 = 다음 달 말일(157조 초일 불산입 → 월의 처음부터 기산 · 160조①) · 말일 아닌 날 = 같은 날·없으면 말일
+      && E.addMonthK('2026-04-30', 1) === '2026-05-31' && E.addMonthK('2026-02-28', 1) === '2026-03-31' && E.addMonthK('2028-02-29', 1) === '2028-03-31' && E.addMonthK('2028-02-28', 1) === '2028-03-28'
+      && E.addMonthK('2026-01-30', 1) === '2026-02-28' && E.addMonthK('2028-01-30', 1) === '2028-02-29' && E.addMonthK('2026-12-31', 1) === '2027-01-31' && E.addMonthK('2026-06-30', 1) === '2026-07-31' && E.addMonthK('2026-11-30', 1) === '2026-12-31';
     const ctx = { mode: 'live', today: TD6, since: NOW - 1000, since_day: E.kstDay(NOW - 1000), win: 0 };
     const MK = (s, prev, at) => ({ s: s, prev: prev, at: at === undefined ? NOW : at });
     const V = (id, x) => Object.assign({ id: id, no: '가짜' + id, state: '매각', own: '자차', size: '대형 화물', permit: '사업장', ev_date: TD6, st_ev: MK('매각', '운행') }, x || {});
@@ -17768,6 +17771,16 @@ function J91a(x) { return JSON.stringify(x); }
       o.stale = a4.code === 200 && vehOf6('v1').state === '매각' && vehOf6('v1').ev_date === TD6 && JSON.stringify(vehOf6('v1').st_ev) === JSON.stringify(m1) && !('ev_date' in vehOf6('v3'))
         && JSON.stringify(auditMock.logs.slice(au0)).indexOf('상태 보호') >= 0;
       I.stale = [vehOf6('v1'), vehOf6('v3')];
+      // 검토 B: 지킨 줄은 응답 표식에 없음 → 같은 낡은 화면이 받은 표식을 붙여 다시 저장해도 또 지킴(두 번 잇달아 = 상태·표식 그대로)
+      const it4b = JSON.parse(JSON.stringify(it4)); (a4.body.veh_ev || []).forEach((mk) => { const r = it4b.find((x) => x.id === mk.id); if (r) { if (mk.st_ev) r.st_ev = mk.st_ev; else delete r.st_ev; } });
+      const a4b = await save6(c, it4b.map((x) => (x.id === 'v3' ? Object.assign({}, x, { ev_date: vehOf6('v3').ev_date }) : x)));
+      o.staleTwice = !(a4.body.veh_ev || []).some((x) => x.id === 'v1') && a4b.code === 200 && vehOf6('v1').state === '매각' && vehOf6('v1').ev_date === TD6 && JSON.stringify(vehOf6('v1').st_ev) === JSON.stringify(m1);
+      I.staleTwice = [a4.body.veh_ev, a4b.code, vehOf6('v1')];
+      // 검토 F: 사건일 연도 2000~2099만(밖 = 날짜 아님 → 서버 값 · 없으면 키째 뺌) · 경계 2000-01-01·2099-12-31은 받음
+      const yr = async (d) => { await save6(c, cur6().map((x) => (x.id === 'v3' ? Object.assign({}, x, { ev_date: d }) : x))); return vehOf6('v3').ev_date; };
+      const y1 = await yr('2099-12-31'), y2 = await yr('2100-01-01'), y3 = await yr('2000-01-01'), y4 = await yr('1999-12-31');
+      o.year = y1 === '2099-12-31' && y2 === '2099-12-31' && y3 === '2000-01-01' && y4 === '2000-01-01';
+      I.year = [y1, y2, y3, y4];
       // 표식을 아는 사본의 되돌림 = 받음 · 표식 지움(veh_ev에 null)
       const it5 = cur6().map((v) => { const x = Object.assign({}, v); if (x.id === 'v1') { x.state = '운행'; delete x.ev_date; } return x; });
       const a5 = await save6(c, it5);
@@ -17812,8 +17825,18 @@ function J91a(x) { return JSON.stringify(x); }
       const d1 = await c({ action: 'autotask_dry_put', key: KEY6, day: TD6, run: 'p6', dry: {} }); const sd = ((mem.gw_data['it:autotask:dry'] || {}).rules || {}).veh_event || {};
       o.dry = d1.code === 200 && sd.ready === true && sd.tasks === 2 && sd.win === 30 && sd.ref && sd.ref.veh_new === 2 && sd.ref.veh_jiip === 1 && JSON.stringify(sd).indexOf('가짜') < 0 && tasks6().length === 0;
       I.dry = sd;
+      // 검토 E: 켜기 = 배정표 '차량' 줄(veh:) 담당이 비면 400 ASSIGN_NEEDED(스위치 그대로) · 연습은 그대로 됨 · 담당을 넣으면 켜짐
+      seed6({ rules: { veh_event: 'off' } }); mem.gw_data['settings:assign'].rules['veh:'] = { who_id: '' };
+      const e1 = await c({ action: 'autotask_set', rule: 'veh_event', mode: 'live', base: 9 }, tokA);
+      const e1r = mem.gw_data['settings:autotask'].rules.veh_event;
+      const e2 = await c({ action: 'autotask_set', rule: 'veh_event', mode: 'dry', base: 9 }, tokA);
+      mem.gw_data['settings:assign'].rules['veh:'] = { who_id: 'uVE' };
+      const e3 = await c({ action: 'autotask_set', rule: 'veh_event', mode: 'live', base: e2.body.updated_at }, tokA);
+      o.assign = e1.code === 400 && e1.body.error_code === 'ASSIGN_NEEDED' && e1r === 'off' && e2.code === 200 && e2.body.rules.veh_event === 'dry'
+        && e3.code === 200 && mem.gw_data['settings:autotask'].rules.veh_event === 'live' && typeof mem.gw_data['settings:autotask'].since.veh_event === 'number';
+      I.assign = [e1.code, e1.body.error_code, e1r, e2.code, e3.code, e3.body.error_code];
     } catch (e) { o.err = String((e && e.stack) || e).slice(0, 400); blobsMock.hooks.failGet = null; }
-    o.ok = ['stamp', 'carry', 'stale', 'revert', 'auth', 'zero_off', 'zero_dry', 'live', 'dupHide', 'undo', 'old', 'dry'].every((k) => o[k] === true);
+    o.ok = ['stamp', 'carry', 'stale', 'staleTwice', 'year', 'revert', 'auth', 'zero_off', 'zero_dry', 'live', 'dupHide', 'undo', 'old', 'dry', 'assign'].every((k) => o[k] === true);
     return { o, I };
   };
   try {
@@ -17822,23 +17845,26 @@ function J91a(x) { return JSON.stringify(x); }
       P6.ok, JSON.stringify(P6));
     const MP6 = [["    if (v.own === '지입') { out.ref.veh_jiip++; return; }", "    if (false) { out.ref.veh_jiip++; return; }"], ['    if (day < ctx.since_day) { out.old++; return; }', ''],
       ["mk.s !== state || ", ''], ["!(Number(mk.at) >= ctx.since)", 'false'], ['    if (v.del === 1) out.ref.veh_del++;', '    if (v.del === 1) { out.ref.veh_del++; return; }'],
-      ['Math.min(d, last)', 'd'], ['const VEH_EV_PERMIT_RE = /사업장|지정|건설|비배출/;', 'const VEH_EV_PERMIT_RE = /./;'], ["    return (c && c.type === m[2]) ? 'date' : 'state';", "    return 'state';"],
+      ['Math.min(d, last)', 'd'], ['d === srcLast ? last : ', ''], ['const VEH_EV_PERMIT_RE = /사업장|지정|건설|비배출/;', 'const VEH_EV_PERMIT_RE = /./;'], ["    return (c && c.type === m[2]) ? 'date' : 'state';", "    return 'state';"],
       ["      else due = ceq ? addDaysK(day, 30) : (type === 'sold' ? addDaysK(day, 15) : addMonthK(day, 1));", "      else due = addDaysK(day, 15);"], ['      if (!rowOk[row]) noRow[row] = 1;\n      else due', '      due'],
       ["typeof p.markKind === 'function' && hasOwn(MARK, p.markKind(t.auto_key)) ? p.markKind(t.auto_key) : R.mark", 'R.mark']];
     const kP6 = MP6.map(([a, b]) => { try { return chkP6(mut6(SRC6.ev, a, b)).ok; } catch (e) { return 'err ' + e.message; } });
     try { kP6.push(chkP6(null, mut6(SRC6.di, "  if (p[0] === 'veh' && p[2] === 'ev' && p.length >= 4) return { dom: 'vehev', col: '__none', id: p[1], kind: 'ev' };", '')).ok); } catch (e) { kP6.push('err ' + e.message); }
-    T('C224(C185 판6) ① 결함 사본 ' + kP6.length + '개(지입 안 거름 · 앞선 날 안 거름 · 표식 상태 안 봄 · 켠 시각 안 봄 · 지운 차 뺌 · 말일 안 맞춤 · 허가 판정 느슨 · 날짜 바뀜 표시 없음 · 기한 한 가지 · 행 없음 안 봄 · 틀 표시 종류 걷음 · doneif 갈래 걷음) = 모두 ✗', kP6.every((v) => v === false), JSON.stringify(kP6));
+    T('C224(C185 판6) ① 결함 사본 ' + kP6.length + '개(지입 안 거름 · 앞선 날 안 거름 · 표식 상태 안 봄 · 켠 시각 안 봄 · 지운 차 뺌 · 말일 안 맞춤 · 말일 사유일을 다음 달 말일로 안 함 · 허가 판정 느슨 · 날짜 바뀜 표시 없음 · 기한 한 가지 · 행 없음 안 봄 · 틀 표시 종류 걷음 · doneif 갈래 걷음) = 모두 ✗', kP6.every((v) => v === false), JSON.stringify(kP6));
     const S6 = await chkS6(gwd);
-    T('C224(C185 판6) ②③④ 실제 서버: 표식 = 상태를 매각·말소예정으로 바꾼 저장만(앱이 보낸 표식 버림 · 새 줄 = 전 상태 빈칸 · 상태 그대로 = 서버 값 이어 감 · 응답 veh_ev) · 낡은 사본(표식 모름·상태 = 전 상태) = 서버의 상태·사건일 지킴 + 감사 · 사건일 꼴 틀림 = 서버 값 · 표식 아는 되돌림 = 받음·표식 지움 · 비로그인 401 · 차량 보기 직원 403(표식 0) · 꺼짐·연습 = 지시·알림 0 · 켬 = 매각 지시 + 감차 지시(담당 veh:·기한 +15일 · 지입 없음) · 다시·숨김 요청 = 그대로 · 운행으로 되돌림 = 상태 바뀜 → 같은 날 다시 매각 = 표시 뗌·새로 0 · 앞선 매각일 = 0(old) · 연습 요약 = 준비됨·참고 수(차번호 0)',
+    T('C224(C185 판6) ②③④ 실제 서버: 표식 = 상태를 매각·말소예정으로 바꾼 저장만(앱이 보낸 표식 버림 · 새 줄 = 전 상태 빈칸 · 상태 그대로 = 서버 값 이어 감 · 응답 veh_ev) · 낡은 사본(표식 모름·상태 = 전 상태) = 서버의 상태·사건일 지킴 + 감사 · 지킨 줄은 응답 표식에 없음(같은 낡은 화면 두 번째 저장도 지킴 — 검토 B) · 사건일 꼴 틀림·연도 2000~2099 밖 = 서버 값(검토 F) · 표식 아는 되돌림 = 받음·표식 지움 · 비로그인 401 · 차량 보기 직원 403(표식 0) · 꺼짐·연습 = 지시·알림 0 · 켬 = 매각 지시 + 감차 지시(담당 veh:·기한 +15일 · 지입 없음) · 다시·숨김 요청 = 그대로 · 운행으로 되돌림 = 상태 바뀜 → 같은 날 다시 매각 = 표시 뗌·새로 0 · 앞선 매각일 = 0(old) · 연습 요약 = 준비됨·참고 수(차번호 0) · 켜기 = 배정표 차량 줄 담당 없으면 400 ASSIGN_NEEDED·연습은 됨(검토 E)',
       S6.o.ok, JSON.stringify(S6.o.ok ? S6.o : S6));
     const MS6 = [["    if (om && !(tm && typeof tm === 'object' && tm.at === om.at) && nz(t.state) === nz(om.prev) && nz(o.state) !== nz(t.state)) {", '    if (false) {'],
       ['    else if (o && st === ost) nm = om;', '    else if (o && st === ost) nm = (tm && typeof tm === \'object\') ? tm : om;'], ['    if (nm) t.st_ev = nm; else delete t.st_ev;', '    if (nm) t.st_ev = nm;'],
       ["    else nm = { s: st, prev: ost, at: now };", "    else nm = (tm && typeof tm === 'object') ? tm : { s: st, prev: ost, at: now };"],
       ["    if (t.ev_date !== undefined && !(t.ev_date === '' || vehEvDay(t.ev_date))) {", '    if (false) {'], ['  if (vehEv.marks.length) okOut.veh_ev = vehEv.marks;', ''],
-      ["  if (col === 'vehicles' && Array.isArray(doc.items)) vehEv = vehEvGuard(oldItems, doc.items, Date.now());", '']];
+      ["  if (col === 'vehicles' && Array.isArray(doc.items)) vehEv = vehEvGuard(oldItems, doc.items, Date.now());", ''],
+      ['    if (!guarded && tAt !== (nm ? nm.at : undefined)', '    if (tAt !== (nm ? nm.at : undefined)'],
+      ['function vehEvDay(v) { return vehDueDate(v) !== null; }', "function vehEvDay(v) { return /^\\d{4}-\\d{2}-\\d{2}$/.test(v) && new Date(v + 'T00:00:00Z').toISOString().slice(0, 10) === v; }"],
+      ["  veh_event: { uses: ['veh:'], ", '  veh_event: { ']];
     const kS6 = [];
     for (const [a, b] of MS6) { let v; try { v = (await chkS6(gw6(mut6(SRC6.gw, a, b)))).o.ok; } catch (e) { v = 'err ' + e.message; } kS6.push(v); }
-    T('C224(C185 판6) ②③ 결함 사본 ' + kS6.length + '개(낡은 사본 가드 걷음 · 앱이 보낸 표식 받음(그대로) · 두 상태 밖에서 표식 안 지움 · 앱이 보낸 표식 받음(새로) · 사건일 꼴 검사 걷음 · 응답 veh_ev 걷음 · 차량 갈래 호출 걷음) = 모두 ✗', kS6.every((v) => v === false), JSON.stringify(kS6));
+    T('C224(C185 판6) ②③ 결함 사본 ' + kS6.length + '개(낡은 사본 가드 걷음 · 앱이 보낸 표식 받음(그대로) · 두 상태 밖에서 표식 안 지움 · 앱이 보낸 표식 받음(새로) · 사건일 꼴 검사 걷음 · 응답 veh_ev 걷음 · 차량 갈래 호출 걷음 · 검토 B 지킨 줄도 응답 표식 · 검토 F 연도 범위 걷음 · 검토 E 차량 줄 가드 걷음) = 모두 ✗', kS6.every((v) => v === false), JSON.stringify(kS6));
   } catch (e) { T('C224(C185 판6) 검사 실행', false, String(e && e.stack || e).slice(0, 500)); }
   finally { require.cache[rpEV6] = keepEV6; const s = JSON.parse(snap6); mem.gw_users = s.u; mem.gw_data = s.d; blobsMock.hooks.failGet = null; }
 }
