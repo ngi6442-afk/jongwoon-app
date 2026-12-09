@@ -14207,7 +14207,7 @@ try {
     R.logInfo = { la, la2, lc, le };
     R.arg = JSON.stringify(api.arg('B', '2027-09-10'));
     // ── 검토 반영 ⑦ 상태와 검사 만기를 함께 바꿈(운행 → 매각) = 바꾼 뒤 상태로 판정 → 기록 없음
-    fill('B', { vehInsp: '2027-09-10', vehState: '매각' }); api.save();
+    fill('B', { vehInsp: '2027-09-10', vehState: '매각', vehEvDate: '2026-11-13' }); api.save();   // C224(판6): 매각으로 바꾸는 저장 = 매각일 필수 — 표본에 매각일을 넣음(판정 대상은 그대로 기록 없음)
     R.stateLog = api.veh('B').state === '매각' && api.veh('B').insp_due === '2027-09-10' && !('insp_log' in api.veh('B'));
     // ── 검토 반영 ③ 말일·윤년 = 최초등록일에서 누적 개월 한 번에(이어 더하면 08-28로 밀림)
     const CB = { biz: '사업용', size: '대형', state: '운행' }, R6 = [{ id: 'm6', grade: '실측', cites: [{ law: '시험' }], cls: 'car', every_m: 6 }], R12 = [{ id: 'm12', grade: '실측', cites: [{ law: '시험' }], cls: 'car', every_m: 12 }];
@@ -22430,6 +22430,114 @@ try {
   const kK5 = MK5.map(([a, b]) => { try { return chkK5(mutK5u(a, b)).ok; } catch (e) { return 'err ' + e.message; } });
   T('C185 판5 ② 결함 사본 ' + kK5.length + '개(참고 수 글 걷음 · 켜기 줄 규칙별 글 걷음) = 모두 ✗', kK5.every((v) => v === false), JSON.stringify(kK5));
 } catch (e) { console.log('  (C185 판5 검사 생략 — ' + e.message + ')'); fails++; }
+// ---- C224(C185 판6) ⑥ 차량 매각·말소 — 화면: 차량 수정 창 매각일·말소 사유일 칸(시안 C185 사건일 칸 그대로 — 칸 1개) · 저장 규칙 · 응답 표식 맞춤 · 병합 묶음 · 지시함 구분 칸 · 콘솔 참고 수
+//   실행: 실제 openVehModal·saveVehFromModal·@veh-law 구간(vehEvTxt·vehEvSync·vehModalLawRefresh)·@date-field · date 칸은 badInput(덜 채운 날)까지 흉내 · 시험 자료는 지어낸 값
+try {
+  const f6 = (src, name) => { const i = src.search(new RegExp('\\n  function ' + name + '\\(')); if (i < 0) throw new Error('함수 없음: ' + name); let d = 0, st = false; for (let j = i + 1; j < src.length; j++) { const ch = src[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return src.slice(i + 1, j + 1); } } throw new Error('짝: ' + name); };
+  const b6 = (src, a, z) => { const i = src.indexOf(a), j = src.indexOf(z); if (i < 0 || j < i) throw new Error('구간 없음: ' + a); return src.slice(i, j); };
+  const s6 = (re, src) => { const m = src.match(re); if (!m) throw new Error('문장 없음: ' + re); return m[0]; };
+  const DT6 = new Set(['vehInsp', 'vehIns', 'vehRegDate', 'vehInspDone', 'vehInspExt', 'vehInspApply', 'vehEvDate']);
+  const ok6 = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(s + 'T00:00:00Z').toISOString().slice(0, 10) === s;
+  const mk6 = (src) => {
+    const els = {}, E = { vehicles: [], calls: [], saves: 0, base: {} };
+    const mk = (id) => { const cls = new Set(), el = { id, textContent: '', innerHTML: '', disabled: false, placeholder: '', style: {}, classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c) }, addEventListener() {}, focus() {} };
+      if (DT6.has(id)) { let val = '', bad = false; Object.defineProperty(el, 'value', { get: () => val, set: (x) => { const s = String(x == null ? '' : x); val = ok6(s) ? s : ''; bad = false; } }); Object.defineProperty(el, 'validity', { get: () => ({ badInput: bad }) }); el.type_ = (s) => { if (s === '#partial') { val = ''; bad = true; } else { val = s; bad = false; } }; } else el.value = '';
+      return el; };
+    const pre = [f6(src, 'esc'), f6(src, 'isDate'), f6(src, 'isGreyState'), (src.match(/var VEH_COLS = \[[\s\S]*?\n  \];/) || [''])[0], f6(src, 'openVehModal'), f6(src, 'closeVehModal'), f6(src, 'saveVehFromModal'), f6(src, 'vehEvApply'), f6(src, 'mgCopy'), f6(src, 'imSt'), f6(src, 'imBaseSet'), f6(src, 'imBaseAdvance'),
+      b6(src, '// @date-field-start', '// @date-field-end'), 'var vehicles = E.vehicles, editingVehId = null;',
+      'function todayStr(){ return "2026-11-19"; } function canDo(m){ return true; } function isAdmin(){ return false; }',
+      'function findVeh(id){ for (var i = 0; i < vehicles.length; i++){ if (vehicles[i].id === id) return vehicles[i]; } return null; } function liveVehicles(){ return vehicles.filter(function(v){ return v && v.del !== 1; }); }',
+      'function genId(p){ return p + "new"; } function alert(m){ E.calls.push(m); } function confirm(m){ return true; } function saveVehiclesCache(){} function renderVehicles(){} function renderDashboard(){} function scheduleVehSave(){ E.saves++; }',
+      'function apprToastShow(m){}'].join('\n');
+    const api = new Function('E', 'document', pre + '\n' + b6(src, '// @veh-law-start', '// @veh-law-end')
+      + '\nreturn { open: openVehModal, save: saveVehFromModal, refresh: vehModalLawRefresh, apply: vehEvApply, base: function(){ return imSt("vehicles").base; }, setBase: function(x){ imBaseSet("vehicles", x); } };')(E, { getElementById: (id) => els[id] || (els[id] = mk(id)) });
+    return { api, els, E };
+  };
+  const run6 = (src) => {
+    const { api, els, E } = mk6(src), R = {}, WHY = (/var DATE_FIELD_WHY = "([^"]+)"/.exec(src) || [])[1] || '?', D1 = '2026-11-17';
+    const CAR = (x) => Object.assign({ id: 'v1', no: '가짜1', state: '운행', own: '자차', size: '대형 화물' }, x || {});
+    const st = (s) => { els.vehState.value = s; api.refresh(); };
+    const M = (veh, steps) => { E.vehicles.length = 0; E.vehicles.push(veh); E.calls.length = 0; E.saves = 0; api.open('v1'); steps(); api.save(); return { al: E.calls.slice(), v: E.vehicles[0], n: E.saves }; };
+    // 칸 보이기·이름·안내(상태를 바꿀 때마다)
+    E.vehicles.length = 0; E.vehicles.push(CAR()); api.open('v1');
+    const h0 = els.vehEvBox.style.display; st('매각'); const h1 = [els.vehEvBox.style.display, els.vehEvLbl.textContent, els.vehEvHint.textContent];
+    st('말소예정'); const h2 = [els.vehEvBox.style.display, els.vehEvLbl.textContent, els.vehEvHint.textContent]; st('정비'); const h3 = els.vehEvBox.style.display;
+    R.show = h0 === 'none' && h1[0] === '' && h1[1] === '매각일' && h1[2] === '차를 판 날(매매한 날)입니다. 이 날부터 이전등록(건설기계는 변경신고) 확인 기한을 셉니다.'
+      && h2[0] === '' && h2[1] === '말소 사유일' && h2[2] === '폐차·멸실처럼 말소할 일이 생긴 날입니다. 아직 생기지 않았으면 비워 두고, 생긴 날 넣어 주세요.' && h3 === 'none';
+    // 매각으로 바꾸는 저장: 빈 날 = "매각일을 넣어 주세요." · 저장 0 · 차량 줄 그대로 / 날짜 = 저장(상태·매각일)
+    let a = M(CAR(), () => st('매각'));
+    R.need = a.al.length === 1 && a.al[0] === '매각일을 넣어 주세요.' && a.n === 0 && a.v.state === '운행' && !('ev_date' in a.v);
+    a = M(CAR(), () => { st('매각'); els.vehEvDate.type_(D1); });
+    R.sold = !a.al.length && a.n === 1 && a.v.state === '매각' && a.v.ev_date === D1;
+    // 지입 = 비워도 저장 · 말소예정 = 비워도 저장(키 안 만듦) · 새 차를 매각으로(빈 날) = 막음
+    a = M(CAR({ own: '지입' }), () => st('매각'));
+    const b = M(CAR(), () => st('말소예정'));
+    E.vehicles.length = 0; E.calls.length = 0; E.saves = 0; api.open(null); els.vehNo.value = '가짜9'; st('매각'); api.save(); const nw = [E.calls.slice(), E.vehicles.length];
+    R.opt = !a.al.length && a.v.state === '매각' && !('ev_date' in a.v) && !b.al.length && b.v.state === '말소예정' && !('ev_date' in b.v) && nw[0][0] === '매각일을 넣어 주세요.' && nw[1] === 0;
+    // 이미 매각인 차(옛 차 — 날짜 없음)의 메모만 = 막지 않음 · 매각 차를 운행으로 = 매각일 키째 지움 · 덜 채운 날 = 안내·저장 0
+    a = M(CAR({ state: '매각' }), () => { els.vehNote.value = '메모'; });
+    const c = M(CAR({ state: '매각', ev_date: D1 }), () => { R.fill = els.vehEvDate.value === D1 && els.vehEvBox.style.display === ''; st('운행'); });
+    const d = M(CAR(), () => { st('매각'); els.vehEvDate.type_('#partial'); }), d2 = M(CAR(), () => { st('말소예정'); els.vehEvDate.type_('#partial'); });
+    R.part2 = d2.al.length === 1 && d2.al[0] === '말소 사유일 — ' + WHY && d2.n === 0 && d2.v.state === '운행';
+    R.keep =!a.al.length && a.v.note === '메모' && !c.al.length && c.v.state === '운행' && !('ev_date' in c.v) && d.al.length === 1 && d.al[0] === '매각일 — ' + WHY && d.n === 0 && d.v.state === '운행';
+    // 숨긴 칸에 넣은 값 = 없는 것(창을 연 순간 값으로) · 말소 사유일 고침 = 그 칸만
+    const e = M(CAR(), () => { st('말소예정'); els.vehEvDate.type_(D1); st('운행'); });
+    const f = M(CAR({ state: '말소예정', ev_date: D1 }), () => { els.vehEvDate.type_('2026-11-18'); });
+    R.hide = !e.al.length && e.n === 0 && !('ev_date' in e.v) && f.v.ev_date === '2026-11-18' && f.v.state === '말소예정';
+    // 저장 응답 표식(veh_ev) = 그 차 줄과 받은 사본에 · null = 지움
+    E.vehicles.length = 0; E.vehicles.push(CAR({ state: '매각', ev_date: D1 })); api.setBase(E.vehicles);
+    api.apply([{ id: 'v1', st_ev: { s: '매각', prev: '운행', at: 5 } }, { id: 'zz', st_ev: null }]);
+    const g1 = JSON.stringify([E.vehicles[0].st_ev, api.base().v1.st_ev]);
+    api.apply([{ id: 'v1', st_ev: null }]);
+    R.apply = g1 === JSON.stringify([{ s: '매각', prev: '운행', at: 5 }, { s: '매각', prev: '운행', at: 5 }]) && !('st_ev' in E.vehicles[0]) && !('st_ev' in api.base().v1);
+    R.ok = Object.keys(R).every((k) => R[k] === true);
+    return R;
+  };
+  const R6 = run6(html);
+  T('C224(C185 판6) ① 차량 수정 창(실행 — 실제 openVehModal·saveVehFromModal·@veh-law·@date-field): 상태 매각 = "매각일" 칸·안내 · 말소예정 = "말소 사유일"·안내 · 그 밖 = 칸 없음 · 매각으로 바꾸는 저장 + 빈 날 = "매각일을 넣어 주세요."·저장 0(새 차도) · 날짜 = 상태·매각일 저장 · 지입·말소예정 = 비워도 저장(키 안 만듦) · 옛 매각 차 메모만 = 막지 않음 · 운행으로 = 매각일 키째 지움 · 덜 채운 날 = 안내 · 숨은 칸 값 = 없는 것 · 저장 응답 표식 = 차 줄·받은 사본에(null = 지움)',
+    R6.ok, JSON.stringify(R6));
+  const mu6 = (from, to) => { if (html.split(from).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + from.slice(0, 50)); return html.replace(from, () => to); };
+  const MU6 = [['evSt === "매각" && (isNew || ch("vehState"))', 'false'], ['    else if (ch("vehState")) vehSetOpt(v, "ev_date", "");', ''], ['vehModalVal("vehOwn").trim() !== "지입" && ', ''],
+    ['    if (!x){ if (el && (el.value !== was || (el.validity && el.validity.badInput === true))) el.value = was; return; }', '    if (!x) return;'], ['return { l: "말소 사유일", h: "폐차', 'return { l: "사유일", h: "폐차'],
+    ['      if (typeof imBaseAdvance === "function") imBaseAdvance("vehicles", x.id, { st_ev: m || undefined });', ''], ['["vehEvDate", (vehEvTxt(vehModalVal("vehState")) || { l: "매각일" }).l, 1]', '["vehEvDateX", "매각일"]']];
+  const kU6 = MU6.map(([x, y]) => { try { return run6(mu6(x, y)).ok; } catch (e) { return 'err ' + e.message; } });
+  T('C224(C185 판6) ① 결함 사본 ' + kU6.length + '개(매각일 필수 걷음 · 운행으로 바꿔도 매각일 남음 · 지입도 필수 · 숨은 칸 값 안 되돌림 · 말소 칸 이름 바뀜 · 받은 사본 안 맞춤 · 덜 채운 날 안 거름) = 모두 ✗', kU6.every((v) => v === false), JSON.stringify(kU6));
+  // ② 정적·작은 실행: 지시함 구분 칸 · 병합 묶음 · 공통 길 응답 칸 · doSaveVeh가 응답 표식을 맞춤 · 표/엑셀에 칸 더하지 않음 · 폰 16px 규칙 안
+  const chk62 = (src) => {
+    const o = {};
+    const k = new Function([s6(/var TASK_AUTO_SHORT = \{[^}]+\};/, src), s6(/var ASSIGN_PREFIX_TXT = \{[^}]+\};/, src), 'var RECUR_LABEL = {};', f6(src, 'taskSheetPrefix'), f6(src, 'taskSheetKind'), 'return taskSheetKind;'].join('\n'))();
+    const ke = k({ auto_key: 'veh:v1:ev:sold:2026-11-17:main' }), ki = k({ auto_key: 'veh:v1:insp:2026-12-01' }), kw = k({ auto_key: 'veh:v1:ev:dereg:2026-11-17:waste' });
+    o.kind = ke.h === '차량 등록' && ke.f === '자동 · 차량 등록' && kw.h === '차량 등록' && ki.h === '차량 만기' && ke.tip === ki.tip;
+    const mv = f6(src, 'mergeVeh');
+    o.merge = /grp: \[\["state", "ev_date"\]\]/.test(mv) && /ev_date: "매각일·말소 사유일"/.test(mv);
+    o.resp = /veh_ev: \(col === "vehicles" && !gStale && res\.body && Array\.isArray\(res\.body\.veh_ev\)\) \? res\.body\.veh_ev : null/.test(src) && /if \(json\.veh_ev\) vehEvApply\(json\.veh_ev\);/.test(f6(src, 'doSaveVeh'));
+    o.noCol = f6(src, 'vehExportXlsx').indexOf('ev_date') < 0 && (src.match(/var VEH_COLS = \[[\s\S]*?\n  \];/) || [''])[0].indexOf('ev_date') < 0;
+    const mkup = s6(/<select id="vehState">[\s\S]*?<input type="text" id="vehInsurer"/, src);
+    o.markup = (mkup.match(/<input /g) || []).length === 2 && /<input type="date" id="vehEvDate">/.test(mkup) && /<div id="vehEvBox" style="display:none;">/.test(mkup) && /#vehBackdrop \.modal input,#vehBackdrop \.modal select\{font-size:16px;\}/.test(src);
+    o.ok = Object.keys(o).every((x) => o[x] === true); return o;
+  };
+  const C62 = chk62(html);
+  T('C224(C185 판6) ② 지시함 구분 칸(실행 — 실제 taskSheetKind): 매각·말소 지시 = "차량 등록"(거르기 "자동 · 차량 등록") · 검사·보험 = "차량 만기" · 배정표 이름 그대로 · 병합 = 상태·사건일 한 묶음 + 이름표 · 공통 길이 응답 표식을 차량 저장에만 넘기고 doSaveVeh가 맞춤 · 차량 표·엑셀에 칸 없음 · 칸은 상태 칸과 보험사 칸 사이 날짜 1개(폰 16px 규칙 안)',
+    C62.ok, JSON.stringify(C62));
+  const MC62 = [['      if (p === "veh:" && String(t.auto_key).split(":")[2] === "ev") sh = "차량 등록";', ''], ['      grp: [["state", "ev_date"]],', ''], ['if (json.veh_ev) vehEvApply(json.veh_ev); ', '']];
+  const kC62 = MC62.map(([x, y]) => { try { return chk62(mu6(x, y)).ok; } catch (e) { return 'err ' + e.message; } });
+  T('C224(C185 판6) ② 결함 사본 ' + kC62.length + '개(구분 칸 걷음 · 병합 묶음 걷음 · 응답 표식 안 맞춤) = 모두 ✗', kC62.every((v) => v === false), JSON.stringify(kC62));
+  // ③ 콘솔 연습 결과 글(실행 — 실제 evrSumTxt): 참고 수(차 수 — 대)·차량 근거 미승격 글 · 내부 이름 0
+  const box63 = (src) => new Function([
+    'var pmconSeq = 1; function memberName(id){ return id === "uVE" ? "차량담당" : ""; }',
+    [/var EVR_STOP = \{[^}]+\};/, /EVR_STOP\.TEXT_LONG = "[^"]+";/, /var EVR_SKIP = \{[^}]+\};/].map((re) => s6(re, src)).join('\n'),
+    f6(src, 'evrSumTxt'), 'return evrSumTxt;'].join('\n'))();
+  const SV6 = (r) => ({ mode: 'dry', ready: true, win: 30, events: 1, found: 1, tasks: 2, who: [{ id: 'uVE', n: 2 }], no_who: 0, no_due: 1, old: 1, gone: 0, marked: 0, no_row: [], skip: '', ref: Object.assign({ veh_new: 4, veh_del: 1, veh_no_date: 1, veh_jiip: 1, veh_no_size: 0, veh_waste: 1, veh_sold: 2, veh_dereg: 2, veh_bg_off: 1 }, r || {}) });
+  const chk63 = (src) => { const s = box63(src), t1 = s(SV6()), t2 = s(SV6({ veh_del: 0, veh_no_date: 0, veh_jiip: 0, veh_waste: 0, veh_bg_off: 0, veh_no_size: 2 }));
+    return t1.indexOf('최근 30일 기준으로 켰다면 지시 2건(사건 1)') === 0 && t1.indexOf('켠 날보다 앞선 일이라 뺀 1건') > 0
+      && t1.indexOf('상태를 매각·말소예정으로 바꾼 차 4대(지운 차 1대 포함) · 날짜가 비어 아직 세지 않은 1대 · 지입이라 지시 없는 1대 · 폐기물 감차 신고를 더한 1대 · 차량 근거 승격 전이라 기한 없이 · 참고: 지금 매각 2대·말소예정 2대(켠 뒤 상태를 바꾼 차만 — 소급 없음)') > 0
+      && t2.indexOf('상태를 매각·말소예정으로 바꾼 차 4대 · 규모가 비어 기한 없이 2대 · 참고:') > 0 && !/veh_|ref\.|sold|dereg/.test(t1 + t2) && t1.indexOf('인사 근거') < 0; };
+  const MC63 = [['    if (vehEvSum){', '    if (false){'], ['      if (Number(rf.veh_jiip)) vq.push("지입이라 지시 없는 " + Number(rf.veh_jiip) + "대");', ''],['      if (Number(rf.veh_bg_off)) vq.push("차량 근거 승격 전이라 기한 없이");', '']];
+  const kC63 = MC63.map(([x, y]) => { try { return chk63(mu6(x, y)); } catch (e) { return 'err ' + e.message; } });
+  T('C224(C185 판6) ③ 콘솔 연습 결과 글(실행 — 실제 evrSumTxt): 상태를 바꾼 차 n대(지운 차 포함) · 날짜 없는 차 · 지입 · 규모 빈 차 · 감차 신고 더함 · 근거 미승격 = 기한 없이 · 지금 매각·말소예정(참고 — 소급 없음) · 앞선 일 n건(앞 판 고정 글 그대로) · 내부 칸 이름 0 · 결함 사본(참고 수 글 걷음 · 지입 줄 걷음 · 미승격 글 걷음)' + kC63.length + '개 모두 ✗',
+    chk63(html) === true && kC63.every((v) => v === false), JSON.stringify({ ok: chk63(html), kC63 }));
+} catch (e) { console.log('  (C224 판6 검사 생략 — ' + e.message + ')'); fails++; }
+
 
 
 // ── v523(C185 판3 — 퇴사 자동 지시 · 원장 C185): 실행 검사는 위 'C185 판3' 블록 · 여기는 문서·판 번호 정확 검사 + 고정 글 14줄(실행 검사가 못 지키는 고침 줄 — 빼면 ✗)
@@ -23484,7 +23592,7 @@ try {
     const MSG2 = '수검일·검사 신청일은 검사 만기를 새 날짜로 바꿀 때 같이 넣습니다.', PRV = '2026-10-01', DN = '2026-09-20', AP = '2026-09-15', EXV = '2026-12-15';
     const CAR = () => ({ id: 'v1', no: 'T1', kind: '시험', state: '운행', insp_due: PRV, reg_date: '2020-05-10', size: '중형 화물', biz: '사업용' });
     const CEQ = () => Object.assign(CAR(), { size: '건설기계', ceq_kind: '덤프트럭', ceq_year: '2015' });
-    const ty = (id, s) => els[id].type_(s), st = (s) => { els.vehState.value = s; api.refresh(); };
+    const ty = (id, s) => els[id].type_(s), st = (s) => { els.vehState.value = s; api.refresh(); if (s === '매각') els.vehEvDate.value = '2026-11-17'; };   // C224(판6): 매각으로 바꾸는 저장 = 매각일 필수 — 표본에 매각일을 넣음(이 시험의 판정 대상은 검사 기록 칸)
     // 수정 창 한 번: 차량 넣고 열고 steps → 저장 → { al: 알림, v: 저장 뒤 차량 줄(글), ln: 마지막 기록 줄, to: 끝 안내 }
     const M = (veh, steps) => { E.vehicles.length = 0; [].concat(veh).forEach((x) => E.vehicles.push(x)); E.calls.length = 0; E.toasts.length = 0; api.open('v1'); steps(); api.save(); const v = E.vehicles[0], lg = Array.isArray(v.insp_log) ? v.insp_log : []; return { al: E.calls.slice(), v: JSON.stringify(v), ln: lg.length ? lg[lg.length - 1] : null, to: E.toasts.join('|') }; };
     const same = (a, b) => JSON.stringify([a.al, a.v, a.to]) === JSON.stringify([b.al, b.v, b.to]);

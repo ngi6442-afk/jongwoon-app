@@ -14682,6 +14682,7 @@ function J91a(x) { return JSON.stringify(x); }
   };
   const evWith = (src, plan) => { const m = compC(EVP, src); if (plan) m.RULES.hr_join.plan = plan; return m; };
   const gwWith = (ev, gsrc) => { require.cache[rpEVC] = { id: rpEVC, filename: rpEVC, loaded: true, exports: ev }; try { return compC(GWPC, gsrc || SRCC.gw); } finally { require.cache[rpEVC] = keepEVC; } };
+  const nrC = (m) => { delete m.RULES.veh_event.plan; return m; }, EVNRC = nrC(compC(EVP, SRCC.ev));   // C224(판6): 규칙 다섯이 모두 준비됨 — 준비 안 된 표본은 매각·말소 계획 함수를 뺀 사본(실제 준비 여부는 판6 블록이 봄)
   // ① 순수
   const chkUC = (E, esrc) => {   // esrc = 그 사본의 원문(계획 함수를 끼운 사본도 같은 원문으로 — 결함 사본이 실행 표본까지 닿게)
     esrc = esrc || SRCC.ev;
@@ -14910,16 +14911,16 @@ function J91a(x) { return JSON.stringify(x); }
   try {
     pushMock.sendTo = async (ids, p) => { pushesC.push({ ids: ids.slice(), p: p }); return { sent: ids.length, removed: 0 }; };
     const EV0 = require(EVP);
-    const U = chkUC(EV0);
+    const U = chkUC(EVNRC);
     T('C185 판1 ① 순수(_lib/evrules): 새 키 꼴 4종(좋은 꼴 6·나쁜 꼴 8 · 넓은 꼴) · 규칙 5줄 전부 준비 안 됨 · 켠 시각 없음 = NO_SINCE · 연습 = 30일 · 준비 안 된 규칙 = {mode, ready false} · (시험 계획 함수) 만듦(담당 = 배정표·이름 0·켠 날보다 앞 = old) · 같은 키 다시 0 · 표시 A → B → A(머리 글자·까닭 줄 그대로 떨어짐) · 주체 못 찾음 = 그대로 · 사람이 고친 제목 = 안 뗌 · 지운 지시 = gone · 담당 없음·재직 아님 = no_who · 사건 10 = 만듦 · 11 = 0건 TOO_MANY · 끼워 넣은 값의 이름 = PII · 고정 문구 우연 겹침 = 만듦 · 전화 꼴 = PII · 연습 = 배열 그대로',
       U.ok, JSON.stringify(U));
     const MU = [["  if (plans.length > CAP) {", '  if (false) {'], ["      if (vals.some(function (v) {", '      if (false && vals.some(function (v) {'],
       ["      else if (mk) { sum.unmarked++; if (write) { unmarkTask(t, mk, ctx.today); changed++; } }", '      else if (mk) { sum.unmarked++; }'], ["      if (have[k]) { if (!alive(k)) sum.gone++; return; }", '      if (have[k] && alive(k)) return;'],
       ["      if (!who || !hasOwn(active, who)) { sum.no_who++; return; }", '      if (!who) { sum.no_who++; return; }'], ["    if (RULES[id] && RULES[id].since && !(isFinite(s) && s > 0)) return { skip: 'NO_SINCE' };", ''],
       ["      if (!hasOwn(p.subjects, s)) return;", "      if (!hasOwn(p.subjects, s) && false) return;"]];
-    const kU = MU.map(([a, b]) => { try { const ms = mutC(SRCC.ev, a, b); return chkUC(compC(EVP, ms), ms).ok; } catch (e) { return 'err ' + e.message; } });
+    const kU = MU.map(([a, b]) => { try { const ms = mutC(SRCC.ev, a, b); return chkUC(nrC(compC(EVP, ms)), ms).ok; } catch (e) { return 'err ' + e.message; } });
     T('C185 판1 ① 결함 사본 ' + MU.length + '개(사건 막이 걷음 · 이름 대조 걷음 · 표시 안 뗌 · 지운 지시 되살림 · 퇴사 담당에게도 · 켠 시각 없이 셈 · 주체 못 찾아도 표시) = 모두 ✗', kU.every((v) => v === false), JSON.stringify(kU));
-    const R0 = await chkRC(gwd);
+    const R0 = await chkRC(gwWith(EVNRC));
     T('C185 판1 ② 실제 서버(규칙 5줄 준비 중): autotask_get meta_srv 6(새 5 ready false·라벨에 id 없음) · meta 3 그대로 · 스위치 기본 연습 · since {} · live = 400 RULE_NOT_READY(관리자 길·PM 콘솔 길 둘 다 · 기록 0) · 꺼짐·연습은 됨 · 켠 시각 = live로 바뀔 때만·연습으로 = 지움·직전 판에 같이·되돌림 = 새로 켠 시각·다른 규칙 바꿔도 그대로 · 재해 복원 = 지금 since만(낮춘 규칙·백업 값 버림 · 없으면 칸 없음) · 연습 요약 = 5줄 "준비 중"(봇이 보낸 칸 버림·꺼짐 = 없음) · ingest 표식 lic_duty·srv·없음 = 지시 글자째 그대로·srv 칸 없음·표식 srv = 항목·숨김 안 돎 · 새 꼴 5개를 봇이 보내면 unknown · 앱 저장 = 새 꼴 키 못 닮·서버 키 못 바꿈·못 뺌·못 읽은 저장 500',
       R0.o.ok, JSON.stringify(R0.o.ok ? R0.o : R0));
     const MR = [["  if (mode === 'live' && !autotaskReady(rule)) return jr(400, { status: 'REJECTED', error_code: 'RULE_NOT_READY', request_id: R });", ''],
@@ -14931,7 +14932,7 @@ function J91a(x) { return JSON.stringify(x); }
       ["    if (prevReadFailed && doc.items.some(function (t) { return !!t && typeof t === 'object' && EV.isEvLike(t.auto_key); })) return", '    if (false) return', C225_SAVE_GUARD],   // C225 판 A: 저장 첫머리 가드도 함께 걷음
       ["  const quiet = only || d.only === 'srv';", '  const quiet = only;']];
     const kR = [];
-    for (const [a, b, c2] of MR) { let v; try { v = (await chkRC(compC(GWPC, c2 ? mutC(mutC(SRCC.gw, a, b), c2[0], c2[1]) : mutC(SRCC.gw, a, b)))).o.ok; } catch (e) { v = 'err ' + e.message; } kR.push(v); }
+    for (const [a, b, c2] of MR) { let v; try { v = (await chkRC(gwWith(EVNRC, c2 ? mutC(mutC(SRCC.gw, a, b), c2[0], c2[1]) : mutC(SRCC.gw, a, b)))).o.ok; } catch (e) { v = 'err ' + e.message; } kR.push(v); }
     T('C185 판1 ② 결함 사본 ' + MR.length + '개(준비 안 된 규칙 live 받음 · 연습으로 내려도 켠 시각 남김 · 복원이 낮춘 규칙 켠 시각 지킴 · 봇이 보낸 요약 칸 통과 · 서버 키 바꾸기 허용 · 새 꼴 키 달기 허용 · 못 읽은 저장 통과 · 표식 srv 무시) = 모두 ✗', kR.every((v) => v === false), JSON.stringify(kR));
     const EVF = evWith(SRCC.ev, fakePlanC), GWF = gwWith(EVF);
     const E0 = await chkEC(GWF);
@@ -14981,6 +14982,7 @@ function J91a(x) { return JSON.stringify(x); }
   };
   const evWithK = (src) => { const m = compK(EVPK, src || SRCK.ev); m.RULES.hr_join.plan = planK('x_join', 'join'); m.RULES.hr_leave.plan = planK('x_leave', 'leave'); m.RULES.veh_ceq31.plan = () => ({ events: [] }); return m; };
   const gwWithK = (ev, gsrc) => { require.cache[rpEVK] = { id: rpEVK, filename: rpEVK, loaded: true, exports: ev }; try { return compK(GWPK, gsrc || SRCK.gw); } finally { require.cache[rpEVK] = keepEVK; } };
+  const EVNRK = (() => { const m = compK(EVPK, SRCK.ev); delete m.RULES.veh_event.plan; return m; })();   // C224(판6): 규칙 다섯이 모두 준비됨 — 준비 안 된 표본은 매각·말소 계획 함수를 뺀 사본(실제 준비 여부는 판6 블록이 봄)
   const seedK = (o) => { o = o || {}; const s = JSON.parse(snapK); mem.gw_users = s.u; mem.gw_data = s.d; blobsMock.hooks.failGet = null; blobsMock.hooks.failSet = null; pushMock.loadMembers = loadSaveK;
     ['settings:autotask', 'it:autotask:dry', 'settings:assign', 'settings:notify', 'col:vehicles', 'col:licenses', 'bg:lic:law:v1'].forEach((k) => { delete mem.gw_data[k]; });
     Object.keys(mem.gw_data).filter((k) => k.indexOf('ver:') === 0 || k.indexOf('veridx:') === 0).forEach((k) => { delete mem.gw_data[k]; });
@@ -15172,7 +15174,7 @@ function J91a(x) { return JSON.stringify(x); }
       ["filter(function (s) { return s.length >= 2; })", 'filter(function (s) { return s.length >= 1; })']];
     const kP = MP.map(([a, b]) => { try { return chkPK(mutK(SRCK.ev, a, b)).ok; } catch (e) { return 'err ' + e.message; } });
     T('C185 판1 검토 ① 결함 사본 ' + MP.length + '개(제목 120자 자르기 걷음 · 퇴사 키를 입사 규칙으로 · 닫힌·지운 지시에도 표시 · 공개 범위 걷음 · 봇 요약에 담당 id · 1글자 이름도 대조) = 모두 ✗', kP.every((v) => v === false), JSON.stringify(kP));
-    const R0 = await chkRK(gwd);
+    const R0 = await chkRK(gwWithK(EVNRK));   // C224(판6): 규칙 다섯이 모두 준비됨 — 준비 안 된 표본은 매각·말소 계획 함수를 뺀 사본(실제 준비 여부는 판6 블록이 봄)
     T('C185 판1 검토 ② 실제 서버: 서버 규칙 id 여섯 고정(J) · 봇 키 설정 적용의 새 3줄 = 400 BAD_PREFIX·저장 안 됨(B — 종전 줄·관리자 화면 길은 받음) · 지시 문서 못 읽음 = 500 TASKS_READ_FAILED·안 씀(C — 표식 호출도) · 없는 문서 = 빈 문서로 · 숨김 요청의 새 키 꼴 = 안 숨김(F) · 준비 안 된 규칙 live 문서 = get·facts·ingest 유효 값 연습·문서 그대로·복원도 낮춤(I) · 되돌림 결과 준비 안 된 live = 400(G03) · 되돌림 켠 시각 = 되돌림 직전 이후(G04) · 켠 시각 칸 거름(G05) · 조용한 호출 srv·lic_duty = 차량 다시 지시·배정 채움·일반 알림 0·지시 그대로(G12·G13 — 표식 없는 대조는 돎)',
       R0.o.ok, JSON.stringify(R0.o.ok ? R0.o : R0));
     const MR = [["      if (own(ASSIGN_HUMAN_ONLY, k)) return", '      if (false) return'],
@@ -15185,7 +15187,7 @@ function J91a(x) { return JSON.stringify(x); }
       ["if (autotaskRuleTbl(k) && isFinite(v) && v > 0) out[k] = v;", 'out[k] = o[k];'],
       ["  const quiet = only || d.only === 'srv';", "  const quiet = d.only === 'srv' ? false : only;"]];
     const kR = [];
-    for (const [a, b] of MR) { let v; try { v = (await chkRK(compK(GWPK, mutK(SRCK.gw, a, b)))).o.ok; } catch (e) { v = 'err ' + e.message; } kR.push(v); }
+    for (const [a, b] of MR) { let v; try { v = (await chkRK(gwWithK(EVNRK, mutK(SRCK.gw, a, b)))).o.ok; } catch (e) { v = 'err ' + e.message; } kR.push(v); }
     T('C185 판1 검토 ② 결함 사본 ' + MR.length + '개(봇 키 새 3줄 받음 · 못 읽은 지시 문서 덮음 · 새 꼴 숨김 · 준비 안 된 live 그대로 읽음 · 복원 낮춤 걷음 · 되돌림 준비 검사 걷음 · 되돌림이 옛 켠 시각 되살림 · 켠 시각 칸 안 거름 · 표식 srv 무시) = 모두 ✗', kR.every((v) => v === false), JSON.stringify(kR));
     const GWK = gwWithK(evWithK());
     const E0 = await chkEK(GWK);
@@ -15216,6 +15218,7 @@ function J91a(x) { return JSON.stringify(x); }
   const mutJ = (src, from, to) => { if (src.split(from).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + from.slice(0, 60)); return src.replace(from, () => to); };
   const clJ = (mod) => async (body, tok, dev) => { const r = await mod.handler({ httpMethod: 'POST', headers: Object.assign({ authorization: tok ? 'Bearer ' + tok : '' }, dev ? { 'x-device-id': dev } : {}), body: JSON.stringify(body) }); return { code: r.statusCode, body: JSON.parse(r.body || '{}') }; };
   const gwWithJ = (ev, gsrc) => { require.cache[rpEVJ] = { id: rpEVJ, filename: rpEVJ, loaded: true, exports: ev }; try { return compJ(GWPJ, gsrc || SRCJ.gw); } finally { require.cache[rpEVJ] = keepEVJ; } };
+  const EVNRJ = (() => { const m = compJ(EVPJ, SRCJ.ev); delete m.RULES.veh_event.plan; return m; })();   // C224(판6): 규칙 다섯이 모두 준비됨 — 준비 안 된 표본은 매각·말소 계획 함수를 뺀 사본(실제 준비 여부는 판6 블록이 봄)
   const snapJ = JSON.stringify({ u: mem.gw_users, d: mem.gw_data });
   const KEYJ = 'test-ingest-key', TDJ = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   const addJ = (n, base) => new Date(Date.parse((base || TDJ) + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
@@ -15433,7 +15436,7 @@ function J91a(x) { return JSON.stringify(x); }
       ["    if (m.del !== 1) out.subjects[m.id] = hireOk ?", '    if (false) out.subjects[m.id] = hireOk ?']];
     const kP = MP.map(([a, b]) => { try { return chkPJ(compJ(EVPJ, mutJ(SRCJ.ev, a, b))).ok; } catch (e) { return 'err ' + e.message; } });
     T('C185 판2 ① 결함 사본 ' + MP.length + '개(켠 날보다 앞도 셈 · 켜기 전 등록도 셈 · 시험 계정·지입차주·삭제·퇴사 안 거름 · 공개 범위 걷음 · +14일 걷음 · 근거 행 확인 걷음 · 달력 검사 느슨 · 표시 주체 걷음) = 모두 ✗', kP.every((v) => v === false), JSON.stringify(kP));
-    const R0 = await chkEJ(gwd);
+    const R0 = await chkEJ(gwWithJ(EVNRJ));   // C224(판6): 규칙 다섯이 모두 준비됨 — 준비 안 된 표본은 매각·말소 계획 함수를 뺀 사본(실제 준비 여부는 판6 블록이 봄)
     T('C185 판2 ② e2e(실제 서버): 연습(기본) = 요약만(입사 1명·8건·칸 목록 고정·이름·회원 id 0)·ingest 지시 0·알림 0 · 켬 → 새 직원 등록 + 입사일 → 8건(인사 담당 7·계정 담당 1·담당만 공개·글에 이름 0)·made 0·알림 담당 둘 각 1발(auto-srv 꼬리표·이름 0) · 비관리자 읽기: 기성 "보기" 직원 0건·인사 담당 자기 7건만 · 인사 담당 [완료]·메모 뒤 보기 직원이 다른 지시 저장 = 서버 8건·완료·메모 그대로 · 직전 문서 못 읽은 비관리자 저장 500 · 다음 실행 0·알림 0 · (ⓙ 1) 같은 날 일반 + 실행기 알림 = 꼬리표 둘·응답 사람 수 한 번씩 · (ⓙ 2) 문서엔 live인 준비 안 된 규칙 연습 저장 = 200 · (ⓙ 7) 깨진 지시 문서 = 500·안 씀 · (ⓙ 8) 되돌림 = 준비 안 된 live만 연습으로',
       R0.o.ok, JSON.stringify(R0.o.ok ? R0.o : R0));
     // C248 검토: 숨김 판정 본문은 _lib/taskhide.js로 옮김 — 셋째 칸 'th' = 그 파일을 바꾼 사본을 require 자리에 끼워 gw-data를 다시 읽음
@@ -15447,7 +15450,7 @@ function J91a(x) { return JSON.stringify(x); }
       ["  if (r.ok && r.data && !Array.isArray(r.data.items)) return jr(500, { status: 'ERROR', error_code: 'TASKS_READ_FAILED', request_id: R });", ''],
       ["  Object.keys(rules).forEach(function (rk) { if (rules[rk] === 'live' && !autotaskReady(rk)) rules[rk] = 'dry'; });", '']];
     const kR = [];
-    for (const [a, b, w] of MR) { let v; try { if (w === 'th') { require.cache[rpTHJ] = { id: rpTHJ, filename: rpTHJ, loaded: true, exports: compJ(THPJ, mutJ(srcTHJ, a, b)) }; v = (await chkEJ(compJ(GWPJ, SRCJ.gw))).o.ok; } else v = (await chkEJ(compJ(GWPJ, mutJ(SRCJ.gw, a, b)))).o.ok; } catch (e) { v = 'err ' + e.message; } finally { require.cache[rpTHJ] = keepTHJ; } kR.push(v); }
+    for (const [a, b, w] of MR) { let v; try { if (w === 'th') { require.cache[rpTHJ] = { id: rpTHJ, filename: rpTHJ, loaded: true, exports: compJ(THPJ, mutJ(srcTHJ, a, b)) }; v = (await chkEJ(gwWithJ(EVNRJ, SRCJ.gw))).o.ok; } else v = (await chkEJ(gwWithJ(EVNRJ, mutJ(SRCJ.gw, a, b)))).o.ok; } catch (e) { v = 'err ' + e.message; } finally { require.cache[rpTHJ] = keepTHJ; } kR.push(v); }
     T('C185 판2 ② 결함 사본 ' + MR.length + '개(입·퇴사 거름 걷음 · 저장 이월을 기성 숨김 직원만 · 읽기 거름을 기성만 · 계정 키 거름 빠짐 · 실행기 알림 꼬리표 같음 · 사람 두 번 셈 · 문서 live 잔존 연습 저장 막음 · 깨진 지시 문서 덮음 · 되돌림 낮춤 걷음) = 모두 ✗', kR.every((v) => v === false), JSON.stringify(kR));
     const D0 = await chkDJ(require(DIPJ), require(CRPJ));
     T('C185 판2 ③ 완료 신호: 키 읽기(acct = 기기 · hr = 사람 [완료] · 꼴 어긋남 = 없음 · 인허가 기한 갈래 그대로) · 계정 = 그 직원 승인 기기 1대 이상(대기·남의 기기·못 읽음·퇴사 계정 = 아님) · 크론 = 매 시 첫 회차만 기기 읽음(분 15 = 그대로 · 분 3 = 승인 대기·앱 기준·acct.device 1) · 체크 항목 그대로', D0.ok, JSON.stringify(D0));
@@ -15457,7 +15460,7 @@ function J91a(x) { return JSON.stringify(x); }
     for (const [a, b] of MD) { let v; try { require.cache[rpDIJ] = { id: rpDIJ, filename: rpDIJ, loaded: true, exports: compJ(DIPJ, mutJ(SRCJ.di, a, b)) }; v = (await chkDJ(require.cache[rpDIJ].exports, compJ(CRPJ, SRCJ.cr))).ok; } catch (e) { v = 'err ' + e.message; } finally { require.cache[rpDIJ] = keepDIJ; } kD.push(v); }
     { let v; try { v = (await chkDJ(require(DIPJ), compJ(CRPJ, mutJ(SRCJ.cr, 'if (new Date(nowMs).getUTCMinutes() < 10) {', 'if (true) {')))).ok; } catch (e) { v = 'err ' + e.message; } kD.push(v); }
     T('C185 판2 ③ 결함 사본 ' + kD.length + '개(기기 0대도 신호 · 대기 기기도 · 퇴사 계정도 기기 신호 · 꼴 어긋난 키 받음 · 매 회차 기기 읽음) = 모두 ✗', kD.every((v) => v === false), JSON.stringify(kD));
-    const X0 = await chkXJ(gwd, gwWithJ(evThrowJ()), gwWithJ(evMarkJ()));
+    const X0 = await chkXJ(gwWithJ(EVNRJ), gwWithJ(evThrowJ()), gwWithJ(evMarkJ()));
     T('C185 판2 ④ 판1 재확인 빈 검사(ⓙ 9): 실제 꼴 없음(ok·null) = 빈 문서로 만듦 · 읽기 실패 확인이 판 스냅샷 앞(ver 키 안 남김) · 봇 키 acct: 넣기·hr: 빈 값 = 400 · 숨김 요청 넓은 꼴(hr:loose) 안 숨김 · 복원 낮춤 목록에 준비 안 된 규칙 · ingest 바깥 감싸기(실행기 전체 예외 = 200·ERROR·다른 지시 그대로) · 표시 붙인 뒤 예외 = 그 규칙 표시 되돌림·안 씀', X0.ok, JSON.stringify(X0));
     const MX = [["  if (!r.ok && r.code !== 'NOT_FOUND') return jr(500, { status: 'ERROR', error_code: 'TASKS_READ_FAILED', request_id: R });", "  if (!(r.ok && r.data) && r.code !== 'NOT_FOUND') return jr(500, { status: 'ERROR', error_code: 'TASKS_READ_FAILED', request_id: R });"],
       ["const ASSIGN_HUMAN_ONLY = { 'hr:': 1, 'acct:': 1, 'ks:': 1 };", "const ASSIGN_HUMAN_ONLY = { 'hr:': 1, 'ks:': 1 };"], ['      if (own(ASSIGN_HUMAN_ONLY, k)) return', '      if (own(ASSIGN_HUMAN_ONLY, k) && who) return'],
@@ -15465,8 +15468,8 @@ function J91a(x) { return JSON.stringify(x); }
       ["    catch (e) { srv = {}; srvIds.forEach(function (k) { srv[k] = EV.skipSum('live', 'ERROR'); }); srvTxt = ' · 서버 규칙 건너뜀(ERROR)'; }", '    catch (e) { throw e; }'],
       [' back.forEach(function (b) { b[0].title = b[1]; b[0].detail = b[2]; b[0].updated = b[3]; });', '']];
     const kX = [];
-    for (const [a, b] of MX) { let v; try { const ms = mutJ(SRCJ.gw, a, b); v = (await chkXJ(compJ(GWPJ, ms), gwWithJ(evThrowJ(), ms), gwWithJ(evMarkJ(), ms))).ok; } catch (e) { v = 'err ' + e.message; } kX.push(v); }
-    { let v; try { const ms = mutJ(SRCJ.gw, "  if (!r.ok && r.code !== 'NOT_FOUND') return jr(500, { status: 'ERROR', error_code: 'TASKS_READ_FAILED', request_id: R });", '').replace("  await verSnapshot('tasks', doc, '정기봇', true);\n", "  await verSnapshot('tasks', doc, '정기봇', true);\n  if (!r.ok && r.code !== 'NOT_FOUND') return jr(500, { status: 'ERROR', error_code: 'TASKS_READ_FAILED', request_id: R });\n"); v = (await chkXJ(compJ(GWPJ, ms), gwWithJ(evThrowJ(), ms), gwWithJ(evMarkJ(), ms))).ok; } catch (e) { v = 'err ' + e.message; } kX.push(v); }
+    for (const [a, b] of MX) { let v; try { const ms = mutJ(SRCJ.gw, a, b); v = (await chkXJ(gwWithJ(EVNRJ, ms), gwWithJ(evThrowJ(), ms), gwWithJ(evMarkJ(), ms))).ok; } catch (e) { v = 'err ' + e.message; } kX.push(v); }
+    { let v; try { const ms = mutJ(SRCJ.gw, "  if (!r.ok && r.code !== 'NOT_FOUND') return jr(500, { status: 'ERROR', error_code: 'TASKS_READ_FAILED', request_id: R });", '').replace("  await verSnapshot('tasks', doc, '정기봇', true);\n", "  await verSnapshot('tasks', doc, '정기봇', true);\n  if (!r.ok && r.code !== 'NOT_FOUND') return jr(500, { status: 'ERROR', error_code: 'TASKS_READ_FAILED', request_id: R });\n"); v = (await chkXJ(gwWithJ(EVNRJ, ms), gwWithJ(evThrowJ(), ms), gwWithJ(evMarkJ(), ms))).ok; } catch (e) { v = 'err ' + e.message; } kX.push(v); }
     T('C185 판2 ④ 결함 사본 ' + kX.length + '개(실제 꼴 없음을 500 · 봇 키 acct: 받음 · hr: 빈 값 받음 · 숨김 가드 정확한 꼴만 · 복원 낮춤 목록 빠짐 · 바깥 감싸기 걷음 · 표시 되살리기 걷음 · 읽기 실패 확인을 스냅샷 뒤로) = 모두 ✗', kX.every((v) => v === false), JSON.stringify(kX));
   } catch (e) { T('C185 판2 검사 실행', false, String(e && e.stack || e).slice(0, 500)); }
   finally { pushMock.sendTo = sendSaveJ; pushMock.loadMembers = loadSaveJ; require.cache[rpEVJ] = keepEVJ; require.cache[rpDIJ] = keepDIJ; const s = JSON.parse(snapJ); mem.gw_users = s.u; mem.gw_data = s.d; blobsMock.hooks.failGet = null; blobsMock.hooks.failSet = null; }
@@ -17661,6 +17664,184 @@ function J91a(x) { return JSON.stringify(x); }
   finally { require.cache[rpAR5] = keepAR5; require.cache[rpDI5] = keepDI5; require.cache[rpEV5] = keepEV5; const s = JSON.parse(snapK5); mem.gw_users = s.u; mem.gw_data = s.d; blobsMock.hooks.failGet = null; }
 }
 
+{ // ---- C224(C185 판6) ⑥ 차량 매각·말소(착수계획 판6 · ⓒ ⑥ · ⓔ 차량 행 · 운영책임자 11/19 승인: 확인 2곳 · 여유 0일) ----
+  //   ① 순수(실제 evrules planVehEvent·run·addMonthK · doneif) ② 표식(실제 서버 save vehicles — vehEvGuard) ③ 실제 서버 실행기(켜짐/꺼짐·연습 요약·중복·되돌리기·날짜 바뀜·숨김 요청·담당) ④ 권한(비로그인 401·권한 없는 직원) · 결함 사본
+  //   시험 자료는 지어낸 값(차번호 '가짜…' · 회원 'uVE'·'uNV')
+  const fs6 = require('fs'), Mod6 = require('module');
+  const EVP6 = join(FN, '_lib', 'evrules.js'), GWP6 = join(FN, 'gw-data.js'), DIP6 = join(FN, '_lib', 'doneif.js');
+  const rd6 = (p) => fs6.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
+  const SRC6 = { ev: rd6(EVP6), gw: rd6(GWP6), di: rd6(DIP6) };
+  const rpEV6 = require.resolve(EVP6), keepEV6 = require.cache[rpEV6];
+  const comp6 = (file, src) => { const m = new Mod6(file); m.filename = file; m.paths = Mod6._nodeModulePaths(dirname(file)); m._compile(src, file); return m.exports; };
+  const mut6 = (src, from, to) => { if (src.split(from).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + from.slice(0, 60)); return src.replace(from, () => to); };
+  const cl6 = (mod) => async (body, tok, dev) => { const r = await mod.handler({ httpMethod: 'POST', headers: Object.assign({ authorization: tok ? 'Bearer ' + tok : '' }, dev ? { 'x-device-id': dev } : {}), body: JSON.stringify(body) }); return { code: r.statusCode, body: JSON.parse(r.body || '{}') }; };
+  const ev6 = (esrc) => comp6(EVP6, esrc || SRC6.ev);
+  const gw6 = (gsrc, ev) => { if (ev) require.cache[rpEV6] = { id: rpEV6, filename: rpEV6, loaded: true, exports: ev }; try { return comp6(GWP6, gsrc || SRC6.gw); } finally { require.cache[rpEV6] = keepEV6; } };
+  const snap6 = JSON.stringify({ u: mem.gw_users, d: mem.gw_data });
+  const KEY6 = 'test-ingest-key', TD6 = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const add6 = (n, base) => new Date(Date.parse((base || TD6) + 'T00:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+  const VE = { id: 'uVE', name: '차량가짜E', admin: false, perms: { tasks: 'do', veh: 'do' } }, NV = { id: 'uNV', name: '보기가짜N', admin: false, perms: { tasks: 'do', veh: 'view' } };
+  const tokVE = issueSession(VE).token, tokNV = issueSession(NV).token;
+  const K6 = (id, ty, d, it) => 'veh:' + id + ':ev:' + ty + ':' + d + ':' + (it || 'main');
+  // ① 순수
+  const chkP6 = (esrc, dsrc) => {
+    const o = {}, E = ev6(esrc), DI = comp6(DIP6, dsrc || SRC6.di), NOW = Date.parse(TD6 + 'T03:00:00Z');
+    o.month = E.addMonthK('2026-01-31', 1) === '2026-02-28' && E.addMonthK('2028-01-31', 1) === '2028-02-29' && E.addMonthK('2026-12-15', 1) === '2027-01-15' && E.addMonthK('2026-03-31', 1) === '2026-04-30';
+    const ctx = { mode: 'live', today: TD6, since: NOW - 1000, since_day: E.kstDay(NOW - 1000), win: 0 };
+    const MK = (s, prev, at) => ({ s: s, prev: prev, at: at === undefined ? NOW : at });
+    const V = (id, x) => Object.assign({ id: id, no: '가짜' + id, state: '매각', own: '자차', size: '대형 화물', permit: '사업장', ev_date: TD6, st_ev: MK('매각', '운행') }, x || {});
+    const vs = [V('a'), V('b', { state: '말소예정', st_ev: MK('말소예정', '운행'), permit: '제품운반 (BCT)' }), V('c', { size: '건설기계', permit: '미허가 차량' }), V('d', { own: '지입' }),
+      V('e', { ev_date: add6(-1) }), V('f', { ev_date: '' }), V('g', { st_ev: null }), V('h', { st_ev: MK('매각', '운행', NOW - 5000) }), V('i', { del: 1, permit: '' }), V('j', { size: '' , permit: '' }),
+      V('k', { st_ev: MK('말소예정', '운행') }), V('l', { state: '운행', st_ev: null }), V('m', { state: '말소예정', st_ev: MK('말소예정', '운행'), size: '건설기계', permit: '' }), V('n', { ev_date: '2026-02-31' })];
+    const ON = { on: true, bg: { rows: [{ id: 'ref.reg.car' }, { id: 'ref.reg.ceq' }] } };
+    const opt = () => ({ rules: { 'veh:': { who_id: 'uVE' } }, active: { uVE: '차량' }, names: ['차량가짜E', '보기가짜N'], mkId: (() => { let n = 0; return () => 'x' + (++n); })() });
+    const t1 = [], r1 = E.run('veh_event', { vehicles: vs, vehbg: ON }, ctx, t1, opt(), true);
+    const by = {}; t1.forEach((t) => { by[t.auto_key] = t; });
+    const want = [K6('a', 'sold', TD6), K6('a', 'sold', TD6, 'waste'), K6('b', 'dereg', TD6), K6('c', 'sold', TD6), K6('i', 'sold', TD6), K6('j', 'sold', TD6), K6('m', 'dereg', TD6)];
+    o.made = r1.sum.tasks === 7 && want.every((k) => by[k]) && t1.length === 7 && r1.sum.old === 1 && r1.sum.events === 6;
+    o.due = by[K6('a', 'sold', TD6)].due === add6(15) && by[K6('b', 'dereg', TD6)].due === E.addMonthK(TD6, 1) && by[K6('c', 'sold', TD6)].due === add6(30) && by[K6('m', 'dereg', TD6)].due === add6(30)
+      && by[K6('a', 'sold', TD6, 'waste')].due === '' && by[K6('j', 'sold', TD6)].due === '' && r1.sum.no_due === 2;
+    o.text = by[K6('a', 'sold', TD6)].title === '가짜a 매각 — 이전(변경)등록 확인' && by[K6('b', 'dereg', TD6)].title === '가짜b 말소등록 신청' && by[K6('a', 'sold', TD6, 'waste')].title === '가짜a 폐기물 변경신고(감차) — 감차 전에'
+      && by[K6('a', 'sold', TD6)].who_id === 'uVE' && JSON.stringify(by[K6('a', 'sold', TD6)].scope) === '[]' && t1.every((t) => t.title.length <= 100 && t.detail.length <= 430 && t.detail.indexOf('차량가짜') < 0);
+    o.ref = JSON.stringify(r1.sum.ref) === JSON.stringify({ veh_new: 10, veh_del: 1, veh_no_date: 2, veh_jiip: 1, veh_no_size: 1, veh_waste: 1, veh_sold: 10, veh_dereg: 2, veh_bg_off: 0 });
+    // 다시 = 0(중복 없음) · 미승격 = 기한 빈칸(만들기는 함) · 행 없음 = 빈칸 + no_row
+    const r2 = E.run('veh_event', { vehicles: vs, vehbg: ON }, ctx, t1, opt(), true);
+    const t3 = [], r3 = E.run('veh_event', { vehicles: vs, vehbg: { on: false, why: 'NOT_PROMOTED' } }, ctx, t3, opt(), true);
+    const t4 = [], r4 = E.run('veh_event', { vehicles: vs, vehbg: { on: true, bg: { rows: [{ id: 'ref.reg.car' }] } } }, ctx, t4, opt(), true);
+    o.again = r2.sum.tasks === 0 && t1.length === 7 && r3.sum.tasks === 7 && t3.every((t) => t.due === '') && r3.sum.ref.veh_bg_off === 1
+      && r4.sum.tasks === 7 && JSON.stringify(r4.sum.no_row) === '["ref.reg.ceq"]' && t4.find((t) => t.auto_key === K6('c', 'sold', TD6)).due === '' && t4.find((t) => t.auto_key === K6('a', 'sold', TD6)).due === add6(15);
+    // 규모를 채우면 빈 기한만 채움(run filled)
+    const vj = vs.map((v) => (v.id === 'j' ? Object.assign({}, v, { size: '대형 화물' }) : v)), r5 = E.run('veh_event', { vehicles: vj, vehbg: ON }, ctx, t1, opt(), true);
+    o.fill = r5.sum.tasks === 0 && r5.sum.filled === 1 && t1.find((t) => t.auto_key === K6('j', 'sold', TD6)).due === add6(15);
+    // 표시: 운행으로 되돌림 = '상태 바뀜' · 사건일 바뀜 = '날짜 바뀜' + 새 키 · 같은 날로 다시 = 표시 떨어짐(새로 안 만듦)
+    const back = vs.map((v) => (v.id === 'a' ? Object.assign({}, v, { state: '운행', st_ev: null, ev_date: undefined }) : (v.id === 'b' ? Object.assign({}, v, { ev_date: add6(2), st_ev: MK('말소예정', '운행') }) : v)));
+    const r6 = E.run('veh_event', { vehicles: back, vehbg: ON }, ctx, t1, opt(), true);
+    const ta = t1.find((t) => t.auto_key === K6('a', 'sold', TD6)), tb = t1.find((t) => t.auto_key === K6('b', 'dereg', TD6));
+    o.mark = ta.title.indexOf('[상태 바뀜') === 0 && tb.title.indexOf('[날짜 바뀜') === 0 && !!t1.find((t) => t.auto_key === K6('b', 'dereg', add6(2))) && r6.sum.tasks === 1;
+    const r7 = E.run('veh_event', { vehicles: vs, vehbg: ON }, ctx, t1, opt(), true);
+    o.unmark = ta.title === '가짜a 매각 — 이전(변경)등록 확인' && tb.title === '가짜b 말소등록 신청' && r7.sum.tasks === 0 && r7.sum.unmarked >= 2 && t1.find((t) => t.auto_key === K6('b', 'dereg', add6(2))).title.indexOf('[날짜 바뀜') === 0;
+    // 꺼짐·준비: ready · 켠 시각 없음 = NO_SINCE · 연습 = 최근 30일 창
+    const cx = E.ctxFor('veh_event', 'live', 0, NOW, TD6);
+    o.frame = E.ready('veh_event') === true && cx.skip === 'NO_SINCE' && E.RULES.veh_event.since === true && E.isEvKey(K6('a', 'sold', TD6)) && E.ruleOfKey(K6('a', 'sold', TD6, 'waste')) === 'veh_event';
+    // doneif: ev 키 = 사람 [완료](신호 없음 · 차량 문서 안 읽음)
+    const pk = DI.parseKey(K6('a', 'sold', TD6)), sg = DI.signalFor({ auto_key: K6('a', 'sold', TD6) }, { vehicles: { a: { insp_due: '2099-01-01' } } });
+    o.doneif = !!pk && pk.dom === 'vehev' && pk.col === '__none' && sg.ok === false && sg.why === 'manual' && DI.parseKey('veh:a:insp:2026-12-01').dom === 'veh';
+    o.ok = ['month', 'made', 'due', 'text', 'ref', 'again', 'fill', 'mark', 'unmark', 'frame', 'doneif'].every((k) => o[k] === true);
+    if (!o.ok) o.I = { sum: r1.sum, keys: Object.keys(by), r6: r6.sum, r7: r7.sum, ta: ta.title, tb: tb.title };
+    return o;
+  };
+  // ② ③ ④ 실제 서버
+  const BG6 = () => ({ schema: 1, ver: 'v-ev', sha: 'abcdef0123456789', rows: [{ id: 'ref.reg.car', grade: '실측' }, { id: 'ref.reg.ceq', grade: '실측' }], attr: { size: ['대형 화물', '건설기계'] } });
+  const seed6 = (o) => { o = o || {}; const s = JSON.parse(snap6); mem.gw_users = s.u; mem.gw_data = s.d; blobsMock.hooks.failGet = null;
+    ['settings:autotask', 'it:autotask:dry', 'settings:assign', 'settings:notify', 'bg:veh:law:v1', 'settings:veh'].forEach((k) => { delete mem.gw_data[k]; });
+    mem.gw_users['member:uVE'] = VE; mem.gw_users['member:uNV'] = NV;
+    mem.gw_data['settings:assign'] = { schema: 1, rules: { 'veh:': { who_id: 'uVE' } }, approver_id: '', prev: null, updated_at: 5, updated_by: 'x' };
+    mem.gw_data['col:tasks'] = { schema: 1, items: [], updated_at: 3 };
+    mem.gw_data['col:vehicles'] = { schema: 1, items: [{ id: 'v1', no: '가짜1', state: '운행', own: '자차', size: '대형 화물', permit: '사업장' }, { id: 'v2', no: '가짜2', state: '운행', own: '지입', size: '대형 화물' }], updated_at: 2 };
+    mem.gw_data['bg:veh:law:v1'] = BG6(); mem.gw_data['settings:veh'] = { bg_ver: 'v-ev', bg_sha: 'abcdef0123456789' };
+    mem.gw_data['settings:autotask'] = { schema: 1, rules: Object.assign({}, o.rules || {}), since: o.since || {}, updated_at: 9, updated_by: 'x' };
+  };
+  const vehOf6 = (id) => (mem.gw_data['col:vehicles'].items || []).find((v) => v.id === id) || {};
+  const tasks6 = () => mem.gw_data['col:tasks'].items;
+  const save6 = (c, items, tok) => c({ action: 'save', collection: 'vehicles', base: mem.gw_data['col:vehicles'].updated_at, doc: { schema: 1, items: items } }, tok || tokVE, 'dev1');
+  const cur6 = () => JSON.parse(JSON.stringify(mem.gw_data['col:vehicles'].items));
+  const chkS6 = async (gw) => {
+    const c = cl6(gw), o = {}, I = {};
+    try {
+      // ② 표식: 운행 → 매각 저장 = 서버가 찍음(앱이 보낸 표식은 버림) · 응답 veh_ev
+      seed6(); const t0 = Date.now();
+      const a1 = await save6(c, [{ id: 'v1', no: '가짜1', state: '매각', own: '자차', size: '대형 화물', permit: '사업장', ev_date: TD6, st_ev: { s: '매각', prev: '정비', at: 1 } }, { id: 'v2', no: '가짜2', state: '운행', own: '지입', size: '대형 화물' }]);
+      const m1 = vehOf6('v1').st_ev || {};
+      o.stamp = a1.code === 200 && m1.s === '매각' && m1.prev === '운행' && m1.at >= t0 && vehOf6('v1').ev_date === TD6 && Array.isArray(a1.body.veh_ev) && a1.body.veh_ev.length === 1 && a1.body.veh_ev[0].id === 'v1' && a1.body.veh_ev[0].st_ev.at === m1.at && !('st_ev' in vehOf6('v2'));
+      I.stamp = [a1.code, m1, a1.body.veh_ev];
+      // 새 줄을 말소예정으로 = 전 상태 빈칸 · 상태 그대로(메모만) = 서버 표식 이어 감(앱이 표식 없이 보내도)
+      const it2 = cur6(); it2.push({ id: 'v3', no: '가짜3', state: '말소예정', own: '자차', st_ev: { s: '말소예정', prev: '운행', at: 5 } });
+      const a2 = await save6(c, it2); const m3 = vehOf6('v3').st_ev || {};
+      const it3 = cur6().map((v) => { const x = Object.assign({}, v); delete x.st_ev; if (x.id === 'v1') { x.note = '메모'; x.st_ev = { s: '매각', prev: '정비', at: 7 }; } return x; });   // v1 = 앱이 꾸민 표식(버려야 함)
+      const a3 = await save6(c, it3);
+      o.carry = a2.code === 200 && m3.s === '말소예정' && m3.prev === '' && m3.at > 5 && a3.code === 200 && JSON.stringify(vehOf6('v1').st_ev) === JSON.stringify(m1) && vehOf6('v1').note === '메모' && JSON.stringify(vehOf6('v3').st_ev) === JSON.stringify(m3)
+        && Array.isArray(a3.body.veh_ev) && a3.body.veh_ev.length === 2;   // 앱이 모르는 표식 2대를 알려 줌
+      // 낡은 사본(표식 모름 · 상태 = 표식 prev) = 서버의 상태·사건일 지킴 + 감사 '상태 보호' / 사건일 꼴 틀림 = 서버 값
+      const au0 = auditMock.logs.length;
+      const it4 = cur6().map((v) => { const x = Object.assign({}, v); if (x.id === 'v1') { delete x.st_ev; x.state = '운행'; delete x.ev_date; } if (x.id === 'v3') x.ev_date = '2026-02-31'; return x; });
+      const a4 = await save6(c, it4);
+      o.stale = a4.code === 200 && vehOf6('v1').state === '매각' && vehOf6('v1').ev_date === TD6 && JSON.stringify(vehOf6('v1').st_ev) === JSON.stringify(m1) && !('ev_date' in vehOf6('v3'))
+        && JSON.stringify(auditMock.logs.slice(au0)).indexOf('상태 보호') >= 0;
+      I.stale = [vehOf6('v1'), vehOf6('v3')];
+      // 표식을 아는 사본의 되돌림 = 받음 · 표식 지움(veh_ev에 null)
+      const it5 = cur6().map((v) => { const x = Object.assign({}, v); if (x.id === 'v1') { x.state = '운행'; delete x.ev_date; } return x; });
+      const a5 = await save6(c, it5);
+      o.revert = a5.code === 200 && vehOf6('v1').state === '운행' && !('st_ev' in vehOf6('v1')) && !('ev_date' in vehOf6('v1')) && a5.body.veh_ev.some((x) => x.id === 'v1' && x.st_ev === null);
+      // ④ 비로그인 401 · 권한 없는 직원(차량 보기) = 403 · 표식 안 생김
+      const a6 = await c({ action: 'save', collection: 'vehicles', base: mem.gw_data['col:vehicles'].updated_at, doc: { schema: 1, items: [] } }, null);
+      const it7 = cur6().map((v) => (v.id === 'v1' ? Object.assign({}, v, { state: '매각', ev_date: TD6 }) : v)), a7 = await save6(c, it7, tokNV);
+      o.auth = a6.code === 401 && a7.code === 403 && vehOf6('v1').state === '운행' && !('st_ev' in vehOf6('v1'));
+      I.auth = [a6.code, a7.code, a7.body.error_code];
+      // ③ 실행기 — 꺼짐(규칙 없음)·연습 = 지시 0 · 켬 = 만듦(담당 veh:·기한 15일·감차 더함 · 지입 없음) · 다시 = 0 · 숨김 요청에 이 키 = 숨기지 않음
+      const sinceMs = Date.now() - 1000;
+      for (const mode of ['off', 'dry']) {
+        seed6({ rules: { veh_event: mode } }); await save6(c, cur6().map((v) => Object.assign({}, v, { state: '매각', ev_date: TD6 })));
+        const pz = pushMock.calls.length, z1 = await c({ action: 'autotask_ingest', key: KEY6, items: [], only: 'srv' }), z2 = await c({ action: 'autotask_ingest', key: KEY6, items: [] });
+        o['zero_' + mode] = z1.code === 200 && z2.code === 200 && tasks6().length === 0 && pushMock.calls.length === pz && !!vehOf6('v1').st_ev;   // 표식은 찍히지만 지시·알림 0
+      }
+      seed6({ rules: { veh_event: 'live' }, since: { veh_event: sinceMs } });
+      await save6(c, cur6().map((v) => Object.assign({}, v, { state: '매각', ev_date: TD6 })));
+      const p0 = pushMock.calls.length, i1 = await c({ action: 'autotask_ingest', key: KEY6, items: [], only: 'srv' });
+      const mk = tasks6().filter((t) => /:ev:/.test(t.auto_key)), main = mk.find((t) => t.auto_key === K6('v1', 'sold', TD6));
+      o.live = i1.code === 200 && i1.body.srv.veh_event.tasks === 2 && mk.length === 2 && !!main && main.who_id === 'uVE' && main.due === add6(15) && main.title === '가짜1 매각 — 이전(변경)등록 확인'
+        && !!mk.find((t) => t.auto_key === K6('v1', 'sold', TD6, 'waste')) && !mk.some((t) => t.auto_key.indexOf('veh:v2:') === 0);
+      I.push = pushMock.calls.length - p0;
+      I.live = [i1.body.srv && i1.body.srv.veh_event, mk.map((t) => [t.auto_key, t.due])];
+      const i2 = await c({ action: 'autotask_ingest', key: KEY6, items: [], hide_keys: [K6('v1', 'sold', TD6)] });
+      o.dupHide = i2.code === 200 && tasks6().filter((t) => /:ev:/.test(t.auto_key)).length === 2 && main.del !== 1 && tasks6().find((t) => t.auto_key === K6('v1', 'sold', TD6)).del !== 1;
+      // 되돌리기: 운행으로(표식 아는 사본) → 다음 실행 '상태 바뀜' · 같은 매각일로 다시 매각 → 표시 떨어짐 · 새로 안 만듦
+      await save6(c, cur6().map((v) => (v.id === 'v1' ? Object.assign({}, v, { state: '운행', ev_date: undefined }) : v)));
+      await c({ action: 'autotask_ingest', key: KEY6, items: [], only: 'srv' });
+      const mkd = tasks6().find((t) => t.auto_key === K6('v1', 'sold', TD6)).title;
+      await save6(c, cur6().map((v) => (v.id === 'v1' ? Object.assign({}, v, { state: '매각', ev_date: TD6 }) : v)));
+      const i3 = await c({ action: 'autotask_ingest', key: KEY6, items: [], only: 'srv' });
+      const un = tasks6().find((t) => t.auto_key === K6('v1', 'sold', TD6)).title;
+      o.undo = mkd.indexOf('[상태 바뀜') === 0 && un === '가짜1 매각 — 이전(변경)등록 확인' && i3.body.srv.veh_event.tasks === 0 && tasks6().filter((t) => /:ev:/.test(t.auto_key)).length === 2;
+      I.undo = [mkd, un, i3.body.srv && i3.body.srv.veh_event];
+      // 매각일이 켠 날보다 앞 = 0(old) · 연습 요약 = 준비됨·참고 수(이름·차번호 0)
+      seed6({ rules: { veh_event: 'live' }, since: { veh_event: Date.now() - 1000 } });
+      await save6(c, cur6().map((v) => Object.assign({}, v, { state: '매각', ev_date: add6(-1) })));
+      const i4 = await c({ action: 'autotask_ingest', key: KEY6, items: [], only: 'srv' });
+      o.old = i4.body.srv.veh_event.tasks === 0 && i4.body.srv.veh_event.old === 1 && tasks6().length === 0;
+      seed6({ rules: { veh_event: 'dry' } }); await save6(c, cur6().map((v) => Object.assign({}, v, { state: '매각', ev_date: TD6 })));
+      const d1 = await c({ action: 'autotask_dry_put', key: KEY6, day: TD6, run: 'p6', dry: {} }); const sd = ((mem.gw_data['it:autotask:dry'] || {}).rules || {}).veh_event || {};
+      o.dry = d1.code === 200 && sd.ready === true && sd.tasks === 2 && sd.win === 30 && sd.ref && sd.ref.veh_new === 2 && sd.ref.veh_jiip === 1 && JSON.stringify(sd).indexOf('가짜') < 0 && tasks6().length === 0;
+      I.dry = sd;
+    } catch (e) { o.err = String((e && e.stack) || e).slice(0, 400); blobsMock.hooks.failGet = null; }
+    o.ok = ['stamp', 'carry', 'stale', 'revert', 'auth', 'zero_off', 'zero_dry', 'live', 'dupHide', 'undo', 'old', 'dry'].every((k) => o[k] === true);
+    return { o, I };
+  };
+  try {
+    const P6 = chkP6();
+    T('C224(C185 판6) ① 순수(실제 planVehEvent·run·addMonthK·doneif — 지어낸 차 14대): 만듦 = 매각·말소예정 ∧ 표식 상태 같음 ∧ 표식 시각 ≥ 켠 시각 ∧ 사건일 ≥ 켠 날(여유 0일) · 지운 차도 셈 · 지입·날짜 없음·달력에 없는 날·표식 없음·켜기 전 표식·표식 상태 다름 = 0 · 앞선 날 = old · 기한(승격 ∧ 규모 ∧ 짝 행): 자동차 매각 +15일·말소 +1개월(말일 맞춤·윤년)·건설기계 +30일 · 규모 빈칸·미승격 = 빈칸 · 행 없음 = no_row · 허가(사업장 등) = 감차 지시 더함(제품운반·미허가 안 더함) · 다시 = 0 · 규모를 채우면 빈 기한만 · 되돌림 = 상태 바뀜 · 사건일 바뀜 = 날짜 바뀜 + 새 키 · 같은 날로 다시 = 표시 뗌 · 켠 시각 없음 = NO_SINCE · doneif = 사람 [완료]',
+      P6.ok, JSON.stringify(P6));
+    const MP6 = [["    if (v.own === '지입') { out.ref.veh_jiip++; return; }", "    if (false) { out.ref.veh_jiip++; return; }"], ['    if (day < ctx.since_day) { out.old++; return; }', ''],
+      ["mk.s !== state || ", ''], ["!(Number(mk.at) >= ctx.since)", 'false'], ['    if (v.del === 1) out.ref.veh_del++;', '    if (v.del === 1) { out.ref.veh_del++; return; }'],
+      ['Math.min(d, last)', 'd'], ['const VEH_EV_PERMIT_RE = /사업장|지정|건설|비배출/;', 'const VEH_EV_PERMIT_RE = /./;'], ["    return (c && c.type === m[2]) ? 'date' : 'state';", "    return 'state';"],
+      ["      else due = ceq ? addDaysK(day, 30) : (type === 'sold' ? addDaysK(day, 15) : addMonthK(day, 1));", "      else due = addDaysK(day, 15);"], ['      if (!rowOk[row]) noRow[row] = 1;\n      else due', '      due'],
+      ["typeof p.markKind === 'function' && hasOwn(MARK, p.markKind(t.auto_key)) ? p.markKind(t.auto_key) : R.mark", 'R.mark']];
+    const kP6 = MP6.map(([a, b]) => { try { return chkP6(mut6(SRC6.ev, a, b)).ok; } catch (e) { return 'err ' + e.message; } });
+    try { kP6.push(chkP6(null, mut6(SRC6.di, "  if (p[0] === 'veh' && p[2] === 'ev' && p.length >= 4) return { dom: 'vehev', col: '__none', id: p[1], kind: 'ev' };", '')).ok); } catch (e) { kP6.push('err ' + e.message); }
+    T('C224(C185 판6) ① 결함 사본 ' + kP6.length + '개(지입 안 거름 · 앞선 날 안 거름 · 표식 상태 안 봄 · 켠 시각 안 봄 · 지운 차 뺌 · 말일 안 맞춤 · 허가 판정 느슨 · 날짜 바뀜 표시 없음 · 기한 한 가지 · 행 없음 안 봄 · 틀 표시 종류 걷음 · doneif 갈래 걷음) = 모두 ✗', kP6.every((v) => v === false), JSON.stringify(kP6));
+    const S6 = await chkS6(gwd);
+    T('C224(C185 판6) ②③④ 실제 서버: 표식 = 상태를 매각·말소예정으로 바꾼 저장만(앱이 보낸 표식 버림 · 새 줄 = 전 상태 빈칸 · 상태 그대로 = 서버 값 이어 감 · 응답 veh_ev) · 낡은 사본(표식 모름·상태 = 전 상태) = 서버의 상태·사건일 지킴 + 감사 · 사건일 꼴 틀림 = 서버 값 · 표식 아는 되돌림 = 받음·표식 지움 · 비로그인 401 · 차량 보기 직원 403(표식 0) · 꺼짐·연습 = 지시·알림 0 · 켬 = 매각 지시 + 감차 지시(담당 veh:·기한 +15일 · 지입 없음) · 다시·숨김 요청 = 그대로 · 운행으로 되돌림 = 상태 바뀜 → 같은 날 다시 매각 = 표시 뗌·새로 0 · 앞선 매각일 = 0(old) · 연습 요약 = 준비됨·참고 수(차번호 0)',
+      S6.o.ok, JSON.stringify(S6.o.ok ? S6.o : S6));
+    const MS6 = [["    if (om && !(tm && typeof tm === 'object' && tm.at === om.at) && nz(t.state) === nz(om.prev) && nz(o.state) !== nz(t.state)) {", '    if (false) {'],
+      ['    else if (o && st === ost) nm = om;', '    else if (o && st === ost) nm = (tm && typeof tm === \'object\') ? tm : om;'], ['    if (nm) t.st_ev = nm; else delete t.st_ev;', '    if (nm) t.st_ev = nm;'],
+      ["    else nm = { s: st, prev: ost, at: now };", "    else nm = (tm && typeof tm === 'object') ? tm : { s: st, prev: ost, at: now };"],
+      ["    if (t.ev_date !== undefined && !(t.ev_date === '' || vehEvDay(t.ev_date))) {", '    if (false) {'], ['  if (vehEv.marks.length) okOut.veh_ev = vehEv.marks;', ''],
+      ["  if (col === 'vehicles' && Array.isArray(doc.items)) vehEv = vehEvGuard(oldItems, doc.items, Date.now());", '']];
+    const kS6 = [];
+    for (const [a, b] of MS6) { let v; try { v = (await chkS6(gw6(mut6(SRC6.gw, a, b)))).o.ok; } catch (e) { v = 'err ' + e.message; } kS6.push(v); }
+    T('C224(C185 판6) ②③ 결함 사본 ' + kS6.length + '개(낡은 사본 가드 걷음 · 앱이 보낸 표식 받음(그대로) · 두 상태 밖에서 표식 안 지움 · 앱이 보낸 표식 받음(새로) · 사건일 꼴 검사 걷음 · 응답 veh_ev 걷음 · 차량 갈래 호출 걷음) = 모두 ✗', kS6.every((v) => v === false), JSON.stringify(kS6));
+  } catch (e) { T('C224(C185 판6) 검사 실행', false, String(e && e.stack || e).slice(0, 500)); }
+  finally { require.cache[rpEV6] = keepEV6; const s = JSON.parse(snap6); mem.gw_users = s.u; mem.gw_data = s.d; blobsMock.hooks.failGet = null; }
+}
 { // ---- 66 급여 백업 암호화(PM 11/24 'ㄱ' — A안) gw-data backup_list·backup_get·backup_put + _lib/sealbox.js — 열쇠 PAY_BACKUP_KEY(시험은 매번 새로 만든 가짜 열쇠)
   const fsK = require('fs'), ModK = require('module'), cryptoK = require('crypto');
   const FILEK = join(FN, 'gw-data.js'), SRCK = fsK.readFileSync(FILEK, 'utf8').replace(/\r\n/g, '\n'), PCK = require(join(FN, '_lib', 'sealbox.js'));
