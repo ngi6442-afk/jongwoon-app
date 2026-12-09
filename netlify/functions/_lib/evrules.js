@@ -174,7 +174,8 @@ function run(id, input, ctx, tasks, opt, write) {
       const s = subjOf(t.auto_key);
       if (!hasOwn(p.subjects, s)) return;   // 주체를 못 찾음(영구삭제 등) = 붙이지도 떼지도 않음
       const ok = (Array.isArray(p.subjects[s]) ? p.subjects[s] : []).indexOf(t.auto_key) >= 0, mk = markedKind(t);
-      if (!ok) { sum.marked++; if (!mk && write) { markTask(t, R.mark, ctx.today); changed++; } }
+      const kind = typeof p.markKind === 'function' && hasOwn(MARK, p.markKind(t.auto_key)) ? p.markKind(t.auto_key) : R.mark;   // C224(C185 판6): 계획 함수가 키마다 표시 종류를 고를 수 있음(차량 = 사건일만 바뀜 '날짜' · 상태 바뀜 '상태') · 없으면 규칙 기본
+      if (!ok) { sum.marked++; if (!mk && write) { markTask(t, kind, ctx.today); changed++; } }
       else if (mk) { sum.unmarked++; if (write) { unmarkTask(t, mk, ctx.today); changed++; } }
     });
   }
@@ -331,5 +332,70 @@ function planKsReport(input, ctx) {
   return out;
 }
 RULES.ks_report.plan = planKsReport;
+// ---- C224(C185 판6) ⑥ 차량 매각·말소(veh_event) — 계획 함수(착수계획 ⓒ ⑥ · 판6 행 · 운영책임자 11/19 승인: 확인 2곳 · 여유 0일) ----
+//   사건 = 소유 '지입' 아님 ∧ 상태 매각·말소예정 ∧ 표식 st_ev.s = 지금 상태 ∧ st_ev.at ≥ 켠 시각 ∧ 사건일 ev_date가 달력 날짜 ∧ ev_date ≥ 켠 날(KST — 여유 0일) · 지운 차(del 1)도 셈(검토 6)
+//   표식 st_ev는 서버 gw-data vehEvGuard(차량 저장)만 찍는다 — 표식 없는 지금 매각·말소예정 차는 사건 아님(소급 없음)
+//   지시 = main 1건(매각 = 이전(변경)등록 확인 · 말소예정 = 말소등록 신청) + 허가 차량(허가 종류에 사업장·지정·건설·비배출)이면 waste 1건(폐기물 변경신고(감차) — 기한 없음)
+//   main 기한 = 차량 근거 승격 ∧ 규모 있음 ∧ 짝 행(자동차 ref.reg.car · 건설기계 ref.reg.ceq)이 승격본에 있을 때만 — 행 없음 = 빈칸 + no_row · 미승격·규모 빈칸 = 빈칸(규모를 채우면 run이 빈 기한만 채움)
+//     자동차 매각 = 매각일 + 15일(자동차등록령 26조①1호) · 자동차 말소 = 사유일 + 1개월(31조① · 민법 157·160조 — 다음 달 같은 날, 없으면 그 달 말일) · 건설기계 매각·말소 = + 30일(건설기계관리법 시행령 5조① · 법 6조②1호)
+//   옛 지시 표시: 같은 종류(매각·말소)에서 사건일만 바뀜 = '날짜 바뀜' · 상태가 두 상태 밖·다른 쪽으로 바뀜 = '상태 바뀜'(markKind) · 같은 사건일로 다시 오면 같은 키라 표시가 떨어짐
+//   글에 직원 이름 없음 · 끼워 넣는 값 = 차번호·사건일(지금 차량 지시 제목과 같은 관례)
+const VEH_EV_TYPE = { '매각': 'sold', '말소예정': 'dereg' };
+const VEH_EV_ROW = { car: 'ref.reg.car', ceq: 'ref.reg.ceq' };
+const VEH_EV_PERMIT_RE = /사업장|지정|건설|비배출/;   // 시안 ③ '확인 2' — 제품운반·미허가·기계 이름은 걸리지 않음
+function addMonthK(s, n) {   // 민법 160조②③: n개월 뒤 같은 날(초일 불산입 157조 — 사유일 다음 날부터 세면 만료일 = 다음 달 같은 날) · 그 달에 그날이 없으면 말일
+  const y = Number(s.slice(0, 4)), m = Number(s.slice(5, 7)) - 1 + n, d = Number(s.slice(8, 10));
+  const yy = y + Math.floor(m / 12), mm = ((m % 12) + 12) % 12, last = new Date(Date.UTC(yy, mm + 1, 0)).getUTCDate();
+  return new Date(Date.UTC(yy, mm, Math.min(d, last))).toISOString().slice(0, 10);
+}
+function vehEvKey(id, type, day, item) { return 'veh:' + id + ':ev:' + type + ':' + day + ':' + item; }
+const VEH_EV_TXT = {
+  sold: { t: ' 매각 — 이전(변경)등록 확인', d: '매각일(DAY)부터 매수인의 이전등록(자동차 — 15일 안)·등록사항 변경신고(건설기계 — 30일 안)가 됐는지 확인합니다. 건설기계는 매수인이 신고하지 않으면 매도인이 대신 신고할 수 있습니다. 확인한 날 [완료]를 눌러 주세요.' },
+  dereg: { t: ' 말소등록 신청', d: '말소 사유일(DAY)부터 말소등록을 신청합니다(자동차 — 1개월 안 · 건설기계 — 30일 안, 도난은 2개월 · 수출은 수출 전). 신청한 날 [완료]를 눌러 주세요.' },
+};
+const VEH_EV_WASTE = { t: ' 폐기물 변경신고(감차) — 감차 전에', d: '폐기물 수집·운반 허가에 오른 차량입니다(DAY). 운반차량 감차는 변경 전에 허가 관청에 변경신고를 합니다. 신고한 날 [완료]를 눌러 주세요.' };
+function vehEvMarkKind(cur) {   // cur = { id: { type, day } } → 키마다 표시 종류
+  return function (k) {
+    const m = KEY_RE.vehEv.exec(String(k || '')); if (!m) return '';
+    const c = cur[m[1]];
+    return (c && c.type === m[2]) ? 'date' : 'state';
+  };
+}
+function planVehEvent(input, ctx) {
+  const vs = Array.isArray(input.vehicles) ? input.vehicles : [], vb = input.vehbg || null, bgOn = !!(vb && vb.on === true);
+  const rowOk = {};
+  if (bgOn && vb.bg && Array.isArray(vb.bg.rows)) vb.bg.rows.forEach(function (r) { if (r && typeof r.id === 'string') rowOk[r.id] = 1; });
+  const out = { events: [], subjects: {}, old: 0, no_row: [], ref: { veh_new: 0, veh_del: 0, veh_no_date: 0, veh_jiip: 0, veh_no_size: 0, veh_waste: 0, veh_sold: 0, veh_dereg: 0, veh_bg_off: bgOn ? 0 : 1 } };
+  const noRow = {}, cur = {};
+  vs.forEach(function (v) {
+    if (!v || typeof v.id !== 'string' || !v.id) return;
+    const state = String(v.state || ''), type = VEH_EV_TYPE[state] || '', day = String(v.ev_date || ''), dayOk = realDate(day);
+    if (type && v.del !== 1) out.ref[type === 'sold' ? 'veh_sold' : 'veh_dereg']++;   // 참고: 지금 매각·말소예정(표식 없는 차 포함)
+    cur[v.id] = type ? { type: type, day: dayOk ? day : '' } : null;
+    out.subjects[v.id] = (type && dayOk) ? [vehEvKey(v.id, type, day, 'main'), vehEvKey(v.id, type, day, 'waste')] : [];
+    const mk = v.st_ev;
+    if (!type || !mk || typeof mk !== 'object' || mk.s !== state || !(Number(mk.at) >= ctx.since)) return;
+    out.ref.veh_new++;
+    if (v.del === 1) out.ref.veh_del++;
+    if (v.own === '지입') { out.ref.veh_jiip++; return; }
+    if (!dayOk) { out.ref.veh_no_date++; return; }
+    if (day < ctx.since_day) { out.old++; return; }
+    const no = String(v.no || '') || '차량', size = String(v.size || ''), ceq = AR.isCeq(v), md = day;
+    let due = '';
+    if (!size) out.ref.veh_no_size++;
+    else if (bgOn) {
+      const row = ceq ? VEH_EV_ROW.ceq : VEH_EV_ROW.car;
+      if (!rowOk[row]) noRow[row] = 1;
+      else due = ceq ? addDaysK(day, 30) : (type === 'sold' ? addDaysK(day, 15) : addMonthK(day, 1));
+    }
+    const tx = VEH_EV_TXT[type], tasks = [{ key: vehEvKey(v.id, type, day, 'main'), title: no + tx.t, detail: tx.d.replace('DAY', md), due: due, vals: [no, md] }];
+    if (VEH_EV_PERMIT_RE.test(String(v.permit || ''))) { out.ref.veh_waste++; tasks.push({ key: vehEvKey(v.id, type, day, 'waste'), title: no + VEH_EV_WASTE.t, detail: VEH_EV_WASTE.d.replace('DAY', md + ' ' + (type === 'sold' ? '매각' : '말소')), due: '', vals: [no, md] }); }
+    out.events.push({ subj: v.id, tasks: tasks });
+  });
+  out.no_row = Object.keys(noRow);
+  out.markKind = vehEvMarkKind(cur);
+  return out;
+}
+RULES.veh_event.plan = planVehEvent;
 
-module.exports = { KEY_RE, isEvKey, isEvLike, ruleOfKey, subjOf, RULES, RULE_IDS, BASE_NEEDS, CAP, DRY_WIN, ready, needsOf, kstDay, ctxFor, emptySum, skipSum, notReadySum, MARK, MARK_WHY, markedKind, markTask, unmarkTask, run, botSum, TITLE_MAX, PLAN_TITLE_MAX, PLAN_DETAIL_MAX, HR_JOIN_ITEMS, hrJoinKey, planHrJoin, HR_LEAVE_ITEMS, hrLeaveKey, planHrLeave, CEQ_ROW, planVehCeq31, planKsReport };
+module.exports = { KEY_RE, isEvKey, isEvLike, ruleOfKey, subjOf, RULES, RULE_IDS, BASE_NEEDS, CAP, DRY_WIN, ready, needsOf, kstDay, ctxFor, emptySum, skipSum, notReadySum, MARK, MARK_WHY, markedKind, markTask, unmarkTask, run, botSum, TITLE_MAX, PLAN_TITLE_MAX, PLAN_DETAIL_MAX, HR_JOIN_ITEMS, hrJoinKey, planHrJoin, HR_LEAVE_ITEMS, hrLeaveKey, planHrLeave, CEQ_ROW, planVehCeq31, planKsReport, VEH_EV_ROW, VEH_EV_PERMIT_RE, addMonthK, vehEvKey, planVehEvent };

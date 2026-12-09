@@ -825,6 +825,8 @@ async function handleSave(event, d, R) {
   let vehDueKept = 0;
   if (col === 'vehicles' && Array.isArray(doc.items)) vehDueKept = vehDueGuard(oldItems, doc.items);
   if (col === 'vehicles' && Array.isArray(doc.items)) vehLogKeep(oldItems, doc.items);   // P1 판27 검토: 검사 갱신 기록 합집합(낡은 사본이 지우지 않게)
+  let vehEv = { kept: 0, marks: [] };   // C224(C185 판6): 사건일 꼴·상태 표식 st_ev(서버만 찍음)·낡은 사본 가드
+  if (col === 'vehicles' && Array.isArray(doc.items)) vehEv = vehEvGuard(oldItems, doc.items, Date.now());
   // 차량 관리자 전용 필드 보존 — 비관리자는 값을 받은 적이 없으므로(get에서 제거) 저장 시 기존값 복원
   if (col === 'vehicles' && !c.member.admin && Array.isArray(doc.items)) {
     const oldById = {};
@@ -907,6 +909,7 @@ async function handleSave(event, d, R) {
     if (recDelKept) ev.push({ op: '삭제 보호', id: '-', t: '비관리자 저장이 처리된(입금·발행·검수) 기성 ' + recDelKept + '건을 지우려 해 서버가 원본을 남겼습니다(v464 — 지우기는 관리자만)' });
     if (obPurged) ev.push({ op: '정리', id: '', t: '부동산 정리 ' + obPurged + '건(마감 ' + BIDS_KEEP_DAYS + '일 경과 신규·패스 — 저장 때)' });   // v444
     if (vehDueKept) ev.push({ op: '만기일 보호', id: '-', t: '낡은 사본이 지시 완료 창 만기일 ' + vehDueKept + '칸을 바꾸기 전 날짜로 되돌리려 해 서버 값을 지켰습니다 — 그 사람의 앱 화면이 낡은 사본입니다' });   // P1 판2 검토(S1)
+    if (vehEv.kept) ev.push({ op: '상태 보호', id: '-', t: '낡은 사본이 매각·말소예정으로 바꾼 차 ' + vehEv.kept + '대를 바꾸기 전 상태로 되돌리려 해 서버의 상태·사건일을 지켰습니다 — 그 사람의 앱 화면이 낡은 사본입니다' });   // C224(C185 판6)
     if (conKept.length) ev.push({ op: '낡은 사본의 승인 차수 이월', id: conKept.slice(0, 10).map(function (x) { return x.cid + '|' + x.pipe + '|' + x.i; }).join(',').slice(0, 200), t: '승인된 변경계약 ' + conKept.length + '차수를 승인 전 사본(같은 상신 번호·같은 사본)으로 보낸 저장 — 그 단계는 서버 승인 값을 지키고 나머지 고침은 저장(그 사람의 앱 화면이 낡은 사본입니다)' });   // P1 판24 5차
     conOrig.slice(0, 20).forEach(function (x) { ev.push({ op: '원계약 칸 바뀜', id: x.cid, t: '승인된 변경계약이 있는 계약의 원계약 ' + x.f.map(function (k) { return k === 'amount' ? '금액' : '준공일'; }).join('·') + ' 칸이 바뀜(값은 적지 않음 — 유효 금액·종료일은 승인된 변경계약 값)' }); });   // P1 판24-③ 3차 재검토 B1
     if (ev.length && (await appendAudit({ ts: Date.now(), by: c.member.name, bid: c.member.id, col: col, ev: ev })) === false) saveAuFail = true;
@@ -936,6 +939,7 @@ async function handleSave(event, d, R) {
   const okOut = { status: 'OK', updated_at: doc.updated_at, request_id: R };
   if (regWarn) okOut.register_warn = regWarn;
   if (licKept.length) okOut.lic_kept = licKept;
+  if (vehEv.marks.length) okOut.veh_ev = vehEv.marks;   // C224(C185 판6): 앱 줄이 서버 표식과 다른 차(찍음·지움) — 앱이 그 줄·받은 사본을 맞춤(정상 저장엔 칸 없음)
   if (conKept.length) okOut.con_kept = conKept;   // P1 판24 5차: 앱이 그 계약을 서버 값으로 다시 읽음
   if (leaveKept.length) okOut.leave_kept = leaveKept.slice(0, 50);
   if (taskKept.length) okOut.task_kept = taskKept.slice(0, 50);   // C240 A-2b: 받지 않은 지시 줄 — 앱이 지시를 다시 읽고 알림(정상 저장엔 칸 없음)   // C240 A-2a: 받지 않은 휴가 줄 — 앱이 휴가를 다시 읽고 알림(정상 저장엔 칸 없음)
@@ -2383,6 +2387,37 @@ function vehDueGuard(oldItems, items) {
     t.due_set = ds;
   });
   return n;
+}
+// C224(C185 판6 · 착수계획 ⓒ ⑥ 표식·낡은 사본 가드): 차량 저장(save vehicles)의 사건일 칸 ev_date·상태 표식 st_ev = { s: 새 상태, prev: 전 상태, at: ms } — 표식을 쓰는 곳은 여기 한 곳
+//   ① 낡은 사본: 들어온 줄이 서버 표식을 모르고(표식 없음·at 다름) 상태가 표식의 prev 그대로면(= 바꾸기 전 사본) 서버의 상태·사건일을 지킴(vehDueGuard와 같은 규칙 · 알려진 한계도 같음)
+//   ② 사건일 꼴: 빈 글자 또는 달력 날짜(2000~2099 — vehDueDate)만 받음 · 그 밖은 서버 값(없으면 키째 뺌)
+//   ③ 표식: 상태가 매각·말소예정으로 바뀐 저장(새 줄 = 전 상태 빈칸)에서 찍음 · 그대로면 서버 표식을 이어 감 · 두 상태 밖이면 지움 — 앱이 보낸 표식 값은 늘 버림
+//   반환 { kept: 지킨 줄 수, marks: [{ id, st_ev }] — 이 저장이 찍거나 지운 줄(응답 veh_ev — 앱이 그 줄·받은 사본을 맞춤: 같은 화면의 다음 되돌림 저장이 ①에 걸리지 않게) }
+const VEH_EV_STATES = { '매각': 1, '말소예정': 1 };
+function vehEvDay(v) { if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; const t = new Date(v + 'T00:00:00Z'); return !isNaN(t.getTime()) && t.toISOString().slice(0, 10) === v; }   // 달력에 있는 날(앱 dateFieldRead와 같은 꼴 — 연도 네 자리)
+function vehEvGuard(oldItems, items, now) {
+  const oldById = {};
+  (oldItems || []).forEach(function (o) { if (o && o.id) oldById[o.id] = o; });
+  const nz = function (s) { return s == null ? '' : String(s); };
+  const isMk = function (m) { return !!m && typeof m === 'object' && typeof m.s === 'string' && Number(m.at) > 0; };
+  let kept = 0; const marks = [];
+  (items || []).forEach(function (t) {
+    if (!t || typeof t !== 'object' || !t.id) return;
+    const o = oldById[t.id] || null, om = (o && isMk(o.st_ev)) ? o.st_ev : null, tm = t.st_ev;
+    if (om && !(tm && typeof tm === 'object' && tm.at === om.at) && nz(t.state) === nz(om.prev) && nz(o.state) !== nz(t.state)) {
+      t.state = o.state; if (o.ev_date === undefined) delete t.ev_date; else t.ev_date = o.ev_date; kept++;
+    }
+    if (t.ev_date !== undefined && !(t.ev_date === '' || vehEvDay(t.ev_date))) { if (o && o.ev_date !== undefined) t.ev_date = o.ev_date; else delete t.ev_date; }
+    const st = nz(t.state), ost = o ? nz(o.state) : '';
+    let nm;
+    if (!VEH_EV_STATES[st]) nm = null;
+    else if (o && st === ost) nm = om;
+    else nm = { s: st, prev: ost, at: now };
+    if (nm) t.st_ev = nm; else delete t.st_ev;
+    const tAt = (tm && typeof tm === 'object') ? tm.at : undefined;
+    if (tAt !== (nm ? nm.at : undefined) && marks.length < 200) marks.push({ id: String(t.id), st_ev: nm });   // 앱 줄이 서버 표식과 다를 때만(찍음·지움·앱이 모르는 표식)
+  });
+  return { kept: kept, marks: marks };
 }
 function vehDueDate(v) {   // 'YYYY-MM-DD'(달력에 있음 · 2000~2099) → 그 글 · 아니면 null
   if (typeof v !== 'string' || !/^20\d{2}-\d{2}-\d{2}$/.test(v)) return null;
