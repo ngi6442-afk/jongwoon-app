@@ -27388,9 +27388,9 @@ try {
     const FT = ['`MP3_KEEP_DAYS = 7`', '`mp3Prune`', '`CAP_ELEVEN_CHARS = 8000`', '`eleven_chars`', '원장 38-T326'];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const src = /const MP3_KEEP_DAYS = 7;/.test(d.bj) && /const CAP_ELEVEN_CHARS = 8000;/.test(d.bj) && d.bj.indexOf('const pr = await mp3Prune(st, today, log);') > 0;
-    const ok = /기준: v600 \(2026\-12\-09\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 1 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 600 && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 1 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**38-T326(v600') > 0 && src
-      && /SHELL_CACHE = 'jw-shell-v600'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 600;
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, src } };
   };
   const r600 = chk600(D600);
@@ -27403,6 +27403,37 @@ try {
   T('v600 문서·판 번호(정확 검사): FEATURES 기준 v600 (2026\-12\-09)·v600 절(38-T326) · TESTLIST v600 칸 3(운영 확인 1 · 게이트 [x] 1 · 시험 [x] 1) · CLAUDE.md 한 줄 · sw jw-shell-v600 · brief.js 보관 7일·ElevenLabs 8천·정리 부름 · 결함 사본 모두 ✗',
     r600.ok && M600.every((v) => v === false), JSON.stringify({ r: r600.info, mut: M600 }));
 } catch (e) { console.log('  (v600 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v601(C185 판6 — 차량 매각·말소 · 원장 C224): 실행 검사는 위 'C185 판6' 블록 · 여기는 문서·판 번호 정확 검사 + 고정 글 4줄(실행 검사가 못 지키는 고침 줄 — 빼면 ✗)
+try {
+  const rd601 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D601 = { ft: rd601('FEATURES.md'), tl: rd601('TESTLIST.md'), sw: rd601('sw.js'), man: rd601('MANUAL.html'), cl: rd601('CLAUDE.md'), ix: rd601('index.html') };
+  const FIX601 = ["alert(\"매각일을 넣어 주세요.\")", "return { l: \"말소 사유일\", h: \"폐차·멸실처럼 말소할 일이 생긴 날입니다. 아직 생기지 않았으면 비워 두고, 생긴 날 넣어 주세요.\" };", "if (el && (el.evk === undefined || el.evk === null ? k0 : el.evk) !== k){ el.value = k === k0 ? was : \"\"; el.evk = k; }", "grp: [[\"state\", \"ev_date\"]]"];
+  const MANA601 = "(2026-12 v601) 차량 매각·말소 지시의 담당은 '차량 만기' ";
+  const chk601 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v601 (12/9)', '\n### '), tlv = cut(d.tl, '\n## v601 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ["`veh_event`", "원장 C224", "`planVehEvent`"];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const MAN = "<li>(2026-12 v601) 차를 팔았거나 말소할 일이 생기면 수정 창의 <b>상태</b>를 매각 또는", MAN2 = "<li><b>범위 밖 자동 지시 — 차량 매각·말소</b> (2026-12 v601) — 차량 매각·말소 지", MAN3 = "(2026-12 v601) 차량 매각·말소 지시의 담당은 '차량 만기' ";
+    const ok = /기준: v601 \(2026-12-09\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 12 && gate.length === 2 && scr.length === 10 && !cb.some((l) => /\(PM/.test(l))
+      && d.man.indexOf(MAN) > 0 && !/veh_event|evrules|planVehEvent|vehEv|st_ev|ev_date|ASSIGN_NEEDED|autotask|AUTOTASK|gwCall|veh:|PM|srv|markKind|mergeVeh/.test(cut(d.man, MAN, '\n')) && d.man.indexOf(MAN2) > 0 && !/veh_event|evrules|planVehEvent|vehEv|st_ev|ev_date|ASSIGN_NEEDED|autotask|AUTOTASK|gwCall|veh:|PM|srv|markKind|mergeVeh/.test(cut(d.man, MAN2, '\n')) && d.man.indexOf(MAN3) > 0
+      && d.cl.indexOf('**C185 판6(v601') > 0
+      && FIX601.every((x) => d.ix.split(x).length === 2)
+      && /SHELL_CACHE = 'jw-shell-v601'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, fix: FIX601.map((x) => d.ix.split(x).length - 1) } };
+  };
+  const r601 = chk601(D601);
+  const mu601 = (k, f) => chk601(Object.assign({}, D601, { [k]: f(D601[k]) })).ok;
+  const M601 = [mu601('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v600 (')), mu601('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v600'")),
+    mu601('ft', (s) => s.split('`veh_event`').join('veh_event')),
+    mu601('man', (s) => s.replace('<li>(2026-12 v601) ', '<li>')), mu601('man', (s) => s.replace('매각·말소</b> (2026-12 v601) ', '매각·말소</b> ')), mu601('man', (s) => s.replace(MANA601, '')), mu601('cl', (s) => s.replace('**C185 판6(v601', 'C185 판6(')),
+    mu601('tl', (s) => s.replace('\n- [x] (AI) `uismoke` \'C224(C185 판6)\'', '\n- (AI) `uismoke` \'C224(C185 판6)\''))]
+    .concat(FIX601.map((x) => mu601('ix', (s) => s.replace(x, ''))));
+  T('v601 문서·판 번호(정확 검사): FEATURES 기준 v601 (2026-12-09)·v601 절(C185 판6) · TESTLIST v601 칸 12(화면·운영 확인 10 · 게이트 [x] 2) · MANUAL 점검 카드 줄·배정표 문장·차량 담당 안내(내부 이름 0) · CLAUDE.md 한 줄 · 고정 글 4줄 한 번씩 · sw jw-shell-v601 · 결함 사본(기준 줄·sw·FEATURES 낱말·MANUAL 셋·CLAUDE.md·게이트 칸·고정 글마다) 모두 ✗',
+    r601.ok && M601.every((v) => v === false), JSON.stringify({ r: r601.info, mut: M601 }));
+} catch (e) { console.log('  (v601 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);
