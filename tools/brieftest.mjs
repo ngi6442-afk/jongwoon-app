@@ -84,6 +84,12 @@ T('C355 회차 기록 셈: 문장 수(소수점 제외)·자리표시 수·토�
 T('C355 문장 수 지시: 있음 수 = 11항목 + 운반일지(f 12 · f0 0) · 상한 = 있음 + 4(인사·날짜·없음 묶음·맺음), 최소 6 · system에 "n문장 이하" · 김 재요청에도', B.hasCount(f) === 12 && B.sentMax(f) === 16 && B.hasCount(f0) === 0 && B.sentMax(f0) === 6
   && B.claudeBody(f).system.indexOf('모두 16문장 이하') >= 0 && B.claudeBody(f0).system.indexOf('모두 6문장 이하') >= 0
   && String(B.retryBody(f, good, { n: 400, dir: 'long' }).messages[2].content).indexOf('16문장 이하') >= 0 && String(B.retryBody(f, good, { n: 100, dir: 'short' }).messages[2].content).indexOf('문장 이하') < 0);
+// 38-T326(v600) mp3 7일 보관 · ElevenLabs 월 상한
+const mk = ['brief:mp3:2026-12-02', 'brief:mp3:2026-12-03', 'brief:mp3:2026-12-09', 'brief:mp3:2026-11-03', 'brief:mp3:bad', 'brief:mp3:2026-12-02x', 'brief:day:2026-11-01'];
+T('T326 지난 mp3: 오늘 12/9 포함 7일(12/3~) 남기고 12/2·11/3만 · 꼴 다른 키·day 키 안 건드림', JSON.stringify(B.mp3Expired(mk, '2026-12-09')) === JSON.stringify(['brief:mp3:2026-11-03', 'brief:mp3:2026-12-02']) && B.MP3_KEEP_DAYS === 7
+  && B.mp3Expired(['brief:mp3:2026-12-31'], '2027-01-06').length === 0 && B.mp3Expired(['brief:mp3:2026-12-30'], '2027-01-06').length === 1, JSON.stringify(B.mp3Expired(mk, '2026-12-09')));
+const ce = B.capState({ azure_chars: 0, claude_tokens: 0, eleven_chars: 8000 });
+T('T326 ElevenLabs 월 상한 8천 자(무료 1만의 80%) · capState eleven_over·pct', B.CAP_ELEVEN_CHARS === 8000 && ce.eleven_over === true && ce.eleven_pct === 100 && B.capState({ eleven_chars: 4000 }).eleven_over === false);
 const t355 = Date.now(), lsh = B.numShape('1'.repeat(34), ['1', '11', '111']), msh = B.numShape('1'.repeat(24), ['1', '11', '111']);
 T('C355 꼴 셈이 길게 안 걸림: 34자리 = other(24자 넘음 바로) · 24자리 = joined(기억으로 셈) · 합쳐 1초 안', lsh === 'other' && msh === 'joined' && Date.now() - t355 < 1000, lsh + ' ' + msh + ' ' + (Date.now() - t355) + 'ms');
 

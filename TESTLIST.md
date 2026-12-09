@@ -2256,3 +2256,8 @@
 - [ ] (AI 운영 확인 — 38-C355) 배포 뒤 14일(12/10~12/23) 운영 기록: 재요청 날 수 · 틀 문장 날 수 · 첫 시도 글 길이와 문장 수(att[0].len·sents)를 v475 뒤 19일(재요청 6 · 틀 문장 2)과 나란히 — 판정은 운영책임자 결정 몫(상한 300/400/470·재요청 2회)의 자료로만
 - [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` · `brieftest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 25_사용자인식AI\38C355_게이트_배포전_1209.txt
 - [x] (AI) brieftest C355 6(숫자 묶음 끝 문장부호 통과 · 꼴 joined·joined_punct·other · 길이 먼저 · 문장 수·자리표시 수·토큰 나눔(캐시 둘 다) · 문장 상한 있음 + 4·최소 6 · 꼴 셈 1초 안) · servertest 'C355' ①~⑥(결함 사본 8 모두 깨짐) · 'P1 판11' 그대로 · 좁은 독립 확인 1회
+
+## v600 — 38-T326 — 아침 브리핑 보관 mp3 7일 정리 · ElevenLabs 길 월 상한
+- [ ] (AI 운영 확인 — 38-T326) 배포 다음 날 아침 생성 뒤 운영 `brief:log` 마지막 줄에 `mp3_pruned`·`mp3_prune_ok`가 있고, `brief:mp3:` 목록이 오늘 포함 7일치 이하 · `brief:day:` 글 문서는 그대로
+- [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` · `brieftest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 25_사용자인식AI\38T326_게이트_배포전_1209.txt
+- [x] (AI) brieftest T326 2(지난 mp3 고르기·월 넘김 · ElevenLabs 상한 8천 capState) · servertest 'T326' ①~④(결함 사본 4 모두 깨짐) · 좁은 독립 확인 1회

@@ -27228,9 +27228,9 @@ try {
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const vf = cut(d.bj, 'function verifyFilled(', '\n}');
     const src = d.bj.indexOf('const RE_NUM_GROUP = /\\d+(?:[.,]\\d+)*/g;') >= 0 && vf.indexOf("code: 'LENGTH'") > 0 && vf.indexOf("code: 'LENGTH'") < vf.indexOf('RE_NUM_GROUP') && /function sentMax\(f\) \{ return Math\.max\(6, hasCount\(f\) \+ 4\); \}/.test(d.bj);
-    const ok = /기준: v599 \(2026\-12\-09\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 1 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 599 && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 1 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**38-C355(v599') > 0 && src
-      && /SHELL_CACHE = 'jw-shell-v599'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 599;   // v600(38-T326)부터 이상 비교
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, src } };
   };
   const r599 = chk599(D599);
@@ -27243,6 +27243,33 @@ try {
   T('v599 문서·판 번호(정확 검사): FEATURES 기준 v599 (2026\-12\-09)·v599 절(38-C355) · TESTLIST v599 칸 4(운영 확인 2 · 게이트 [x] 1 · 시험 [x] 1) · CLAUDE.md 한 줄 · sw jw-shell-v599 · brief.js 정규식·길이 먼저·문장 상한 · 결함 사본 모두 ✗',
     r599.ok && M599.every((v) => v === false), JSON.stringify({ r: r599.info, mut: M599 }));
 } catch (e) { console.log('  (v599 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v600(38-T326 브리핑 mp3 7일 보관 · ElevenLabs 월 상한): 실행 검사는 brieftest T326 · servertest 'T326' · 여기는 문서·판 번호 정확 검사 + brief.js 원천 두 곳
+try {
+  const rd600 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D600 = { ft: rd600('FEATURES.md'), tl: rd600('TESTLIST.md'), sw: rd600('sw.js'), cl: rd600('CLAUDE.md'), bj: rd600('netlify/functions/_lib/brief.js') };
+  const chk600 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v600 (12/9)', '\n### '), tlv = cut(d.tl, '\n## v600 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ['`MP3_KEEP_DAYS = 7`', '`mp3Prune`', '`CAP_ELEVEN_CHARS = 8000`', '`eleven_chars`', '원장 38-T326'];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const src = /const MP3_KEEP_DAYS = 7;/.test(d.bj) && /const CAP_ELEVEN_CHARS = 8000;/.test(d.bj) && d.bj.indexOf('const pr = await mp3Prune(st, today, log);') > 0;
+    const ok = /기준: v600 \(2026\-12\-09\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 1 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**38-T326(v600') > 0 && src
+      && /SHELL_CACHE = 'jw-shell-v600'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, src } };
+  };
+  const r600 = chk600(D600);
+  const mu600 = (k, f) => chk600(Object.assign({}, D600, { [k]: f(D600[k]) })).ok;
+  const M600 = [mu600('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v599 (')), mu600('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v599'")),
+    mu600('ft', (s) => s.split('`mp3Prune`').join('mp3Prune')),
+    mu600('cl', (s) => s.replace('**38-T326(v600', '38-T326(')),
+    mu600('bj', (s) => s.replace('const pr = await mp3Prune(st, today, log);', 'const pr = { ok: true, deleted: 0 };')),
+    mu600('tl', (s) => s.replace('\n- [x] (AI) brieftest T326', '\n- (AI) brieftest T326'))];
+  T('v600 문서·판 번호(정확 검사): FEATURES 기준 v600 (2026\-12\-09)·v600 절(38-T326) · TESTLIST v600 칸 3(운영 확인 1 · 게이트 [x] 1 · 시험 [x] 1) · CLAUDE.md 한 줄 · sw jw-shell-v600 · brief.js 보관 7일·ElevenLabs 8천·정리 부름 · 결함 사본 모두 ✗',
+    r600.ok && M600.every((v) => v === false), JSON.stringify({ r: r600.info, mut: M600 }));
+} catch (e) { console.log('  (v600 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);

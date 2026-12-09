@@ -11785,6 +11785,50 @@ function J91a(x) { return JSON.stringify(x); }
       try { k = !(await chk355(B)).ok; } catch (e) { k = true; }
       if (k !== true) kill355.push(from.trim().slice(0, 60) + ' 안 깨짐');
     }
+    // ---- 38-T326(v600) mp3 7일 보관 · ElevenLabs 월 상한 — 생성 흐름 전체(가짜 모델 응답 · 음성은 Azure 키 없음 또는 ElevenLabs 상한) ----
+    const chk326 = async (B) => {
+      const o = {};
+      const old = [7, 8, 20, 36].map((n) => 'brief:mp3:' + B.shiftDay(day11, -n)), keep = [1, 6].map((n) => 'brief:mp3:' + B.shiftDay(day11, -n));
+      const seed = () => { old.concat(keep).forEach((k) => { mem.gw_data[k] = { b64: 'x' }; }); mem.gw_data['brief:mp3:2026-11-01.bak'] = { b64: 'x' }; mem.gw_data['brief:day:' + B.shiftDay(day11, -30)] = { text: 'x' }; };
+      let x = await run11(B, [ok11(GOOD)], seed);
+      o.a = x.doc.mode === 'claude' && old.every((k) => !mem.gw_data[k]) && keep.every((k) => !!mem.gw_data[k]) && !!mem.gw_data['brief:mp3:2026-11-01.bak'] && !!mem.gw_data['brief:day:' + B.shiftDay(day11, -30)]
+        && x.lg.mp3_pruned === 4 && x.lg.mp3_prune_ok === true;
+      // 목록 실패 = 정리 건너뜀 · 생성은 그대로
+      blobsMock.hooks.failList = true;
+      try { x = await run11(B, [ok11(GOOD)], seed); } finally { blobsMock.hooks.failList = false; }
+      o.b = x.r.ok === true && x.doc.mode === 'claude' && old.every((k) => !!mem.gw_data[k]) && x.lg.mp3_pruned === 0 && x.lg.mp3_prune_ok === false;
+      // ElevenLabs 상한: 쓴 글자 + 이번 글이 8천 넘음 = 부르지 않고 ELEVENLABS_CAP · 바깥 호출 0 · 사용량에 eleven 칸
+      const envE = process.env.ELEVENLABS_API_KEY, o0 = other11;
+      process.env.ELEVENLABS_API_KEY = 'test-eleven';
+      try {
+        x = await run11(B, [ok11(GOOD)], () => {
+          mem.gw_data['settings:brief'] = { values: { on: true, provider: 'elevenlabs', voice_elevenlabs: 'abcVoice', voice_azure: 'ko-KR-SunHiNeural', rate: '0%' } };
+          mem.gw_data['brief:usage:' + day11.slice(0, 7)] = { azure_chars: 0, claude_tokens: 0, eleven_chars: B.CAP_ELEVEN_CHARS - 10, runs: 0 };
+        });
+      } finally { if (envE === undefined) delete process.env.ELEVENLABS_API_KEY; else process.env.ELEVENLABS_API_KEY = envE; }
+      const u = mem.gw_data['brief:usage:' + day11.slice(0, 7)] || {};
+      o.c = x.doc.mp3 && x.doc.mp3.reason === 'ELEVENLABS_CAP' && other11 === o0 && x.doc.log.some((l) => /ElevenLabs 월 상한/.test(l)) && u.eleven_chars === B.CAP_ELEVEN_CHARS - 10 && u.cap_eleven === 8000 && u.azure_chars === 0;
+      o.ok = o.a && o.b && o.c;
+      return o;
+    };
+    const R326 = await chk326(B0);
+    T('T326 ① 생성 끝에 7일 넘은 mp3만 정리(7·8·20·36일 전 지움 · 1·6일 전 남김 · 꼴 다른 키·글 문서 그대로) · 로그 mp3_pruned 4', R326.a, JSON.stringify(R326));
+    T('T326 ② mp3 목록 실패 = 정리 건너뜀 · 생성은 그대로(로그 mp3_prune_ok false)', R326.b, JSON.stringify(R326));
+    T('T326 ③ ElevenLabs 월 상한(8천 자): 넘으면 부르지 않고 ELEVENLABS_CAP · 바깥 호출 0 · 사용량 eleven_chars 칸·cap_eleven', R326.c, JSON.stringify(R326));
+    const MUT326 = [
+      ["  const keepFrom = shiftDay(today, -(MP3_KEEP_DAYS - 1));", "  const keepFrom = shiftDay(today, -(MP3_KEEP_DAYS - 3));"],   // 보관 날 수 줄어듦
+      ["  const pr = await mp3Prune(st, today, log);", "  const pr = { ok: true, deleted: 0 };"],                                 // 정리 안 부름
+      ["/^brief:mp3:(\\d{4}-\\d{2}-\\d{2})$/", "/^brief:mp3:(.*)$/"],                                                              // 꼴 다른 키도 지움
+      ["    if ((usage.eleven_chars || 0) + String(text).length > CAP_ELEVEN_CHARS) { out.reason = 'ELEVENLABS_CAP'; log.push('[음성] ElevenLabs 월 상한 → 글 카드'); return out; }", ""],   // 상한 검사 걷음
+    ];
+    const kill326 = [];
+    for (const [from, to] of MUT326) {
+      let k, B;
+      try { B = comp11(mut11(SB11, from, to)); } catch (e) { kill326.push(from.trim().slice(0, 60) + ' 결함 자리 ' + e.message); continue; }
+      try { k = !(await chk326(B)).ok; } catch (e) { k = true; }
+      if (k !== true) kill326.push(from.trim().slice(0, 60) + ' 안 깨짐');
+    }
+    T('T326 ④ 결함 사본 ' + MUT326.length + '개(보관 날 수 줄어듦·정리 안 부름·꼴 다른 키도 지움·ElevenLabs 상한 검사 걷음)가 위 검사에서 깨짐', kill326.length === 0, kill326.join(' | '));
     T('C355 ⑥ 결함 사본 ' + MUT355.length + '개(종전 정규식·길이 검사 빼기·숫자 먼저·꼴 안 남김·회차 기록 빠짐·토큰 안 나눔·문장 수 지시 걷음·김 재요청 문장 수 걷음)가 위 검사에서 깨짐', kill355.length === 0, kill355.join(' | '));
   } catch (e) { T('P1 판11 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
   finally {

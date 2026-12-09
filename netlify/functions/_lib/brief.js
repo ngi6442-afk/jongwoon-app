@@ -2,9 +2,9 @@
 // 아침 음성 브리핑(체크 38 D1, v416 — 25_사용자인식AI/D1_착수브리핑_20261102.md §3 D1, PM 11/3 "ㄱ").
 // 흐름: 집계(숫자는 코드가) → 문장(Claude 자리표시 글 또는 템플릿) → 숫자 자기검증 → SSML → Azure mp3 → 보관(brief:day·brief:mp3) → 사용량·로그.
 // 규칙: ① 금액·업체명·제목은 Anthropic에 가지 않는다(자리표시 — 모델은 {{이름}}만 쓰고 코드가 채움, 전송 직전 scrubPayload) ② 숫자는 전부 facts에서만
-//       ③ 키(GW_ANTHROPIC_KEY·AZURE_SPEECH_KEY·ELEVENLABS_API_KEY)는 호출 헤더로만 — 응답·로그·블롭에 값 0 ④ 월 상한 가드(고정값: Azure 40만 자·Claude 100만 토큰)를
+//       ③ 키(GW_ANTHROPIC_KEY·AZURE_SPEECH_KEY·ELEVENLABS_API_KEY)는 호출 헤더로만 — 응답·로그·블롭에 값 0 ④ 월 상한 가드(고정값: Azure 40만 자·Claude 100만 토큰·ElevenLabs 8천 자 — v600)를
 //       넘으면 글 카드·템플릿 ⑤ 같은 날 생성본이 있으면 예약은 다시 만들지 않는다(force는 관리자 카드만) ⑥ 실호출 없는 순수 함수는 tools/brieftest.mjs가 검증.
-const { blobGet, blobSet } = require('./blobs');
+const { blobGet, blobSet, blobDelete, blobList } = require('./blobs');
 const { callApi, responseText, scrubPayload, usageTokens } = require('./claude');
 
 const SETTINGS_KEY = 'settings:brief';
@@ -13,6 +13,8 @@ const RATES = ['-10%', '0%', '+10%'];
 const DEFAULTS = { on: true, provider: 'azure', voice_azure: 'ko-KR-SunHiNeural', voice_elevenlabs: '', rate: '0%' };
 const CAP_AZURE_CHARS = 400000;     // F0 월 50만 자의 80% — 보낸 SSML 전체 글자 수(공백·태그 포함)로 센다
 const CAP_CLAUDE_TOKENS = 1000000;  // 입력+출력+캐시 합(usageTokens)
+const CAP_ELEVEN_CHARS = 8000;      // ElevenLabs 길(키를 넣어야 쓰는 길) — 무료 월 10,000 크레딧(multilingual v2 = 1글자 1크레딧, elevenlabs.io/pricing 12/9 확인)의 80%. 보낸 글 글자 수로 센다(38-T326)
+const MP3_KEEP_DAYS = 7;            // 보관 mp3 = 오늘 포함 7일(설계 §3 D4 '보관 mp3 7일') — 생성 때마다 그보다 오래된 brief:mp3:<날짜>를 지운다(38-T326). 글(brief:day)·로그는 그대로
 const ADMIN_RUNS_PER_DAY = 5;       // [지금 1회 생성] 하루 상한 — 유료 호출 반복 방지
 const MODEL = 'claude-haiku-5-5';
 const MAX_TOKENS = 4000;            // 생각 몫까지 — 모자라면 글 없이 max_tokens로 끝나 템플릿으로 넘어간다
@@ -330,18 +332,38 @@ async function elevenTts(text, voiceId) {
 // ---------- 사용량·로그 ----------
 function usageKey(day) { return 'brief:usage:' + monthOf(day); }
 async function usageRead(st, day) {
-  try { const r = await blobGet(st, usageKey(day)); if (r.ok && r.data) return { azure_chars: Number(r.data.azure_chars) || 0, claude_tokens: Number(r.data.claude_tokens) || 0, runs: Number(r.data.runs) || 0 }; } catch (e) {}
-  return { azure_chars: 0, claude_tokens: 0, runs: 0 };
+  try { const r = await blobGet(st, usageKey(day)); if (r.ok && r.data) return { azure_chars: Number(r.data.azure_chars) || 0, claude_tokens: Number(r.data.claude_tokens) || 0, eleven_chars: Number(r.data.eleven_chars) || 0, runs: Number(r.data.runs) || 0 }; } catch (e) {}
+  return { azure_chars: 0, claude_tokens: 0, eleven_chars: 0, runs: 0 };
 }
 async function usageAdd(st, day, add) {
   const u = await usageRead(st, day);
-  u.azure_chars += Number(add.azure_chars) || 0; u.claude_tokens += Number(add.claude_tokens) || 0; u.runs += Number(add.runs) || 0;
-  u.month = monthOf(day); u.ts = Date.now(); u.cap_azure = CAP_AZURE_CHARS; u.cap_claude = CAP_CLAUDE_TOKENS;
+  u.azure_chars += Number(add.azure_chars) || 0; u.claude_tokens += Number(add.claude_tokens) || 0; u.eleven_chars += Number(add.eleven_chars) || 0; u.runs += Number(add.runs) || 0;
+  u.month = monthOf(day); u.ts = Date.now(); u.cap_azure = CAP_AZURE_CHARS; u.cap_claude = CAP_CLAUDE_TOKENS; u.cap_eleven = CAP_ELEVEN_CHARS;
   try { await blobSet(st, usageKey(day), u); } catch (e) {}
   return u;
 }
 function capState(u) {
-  return { azure_over: (u.azure_chars || 0) >= CAP_AZURE_CHARS, claude_over: (u.claude_tokens || 0) >= CAP_CLAUDE_TOKENS, azure_pct: Math.round(100 * (u.azure_chars || 0) / CAP_AZURE_CHARS), claude_pct: Math.round(100 * (u.claude_tokens || 0) / CAP_CLAUDE_TOKENS) };
+  return { azure_over: (u.azure_chars || 0) >= CAP_AZURE_CHARS, claude_over: (u.claude_tokens || 0) >= CAP_CLAUDE_TOKENS, azure_pct: Math.round(100 * (u.azure_chars || 0) / CAP_AZURE_CHARS), claude_pct: Math.round(100 * (u.claude_tokens || 0) / CAP_CLAUDE_TOKENS),
+    eleven_over: (u.eleven_chars || 0) >= CAP_ELEVEN_CHARS, eleven_pct: Math.round(100 * (u.eleven_chars || 0) / CAP_ELEVEN_CHARS) };
+}
+// 지난 mp3(순수 — tools/brieftest.mjs): 키 목록 중 'brief:mp3:YYYY-MM-DD'이고 날짜가 오늘 포함 MP3_KEEP_DAYS일보다 앞선 것만. 꼴이 다른 키는 건드리지 않는다.
+function mp3Expired(keys, today) {
+  const keepFrom = shiftDay(today, -(MP3_KEEP_DAYS - 1));
+  return (Array.isArray(keys) ? keys : []).filter(function (k) { const m = /^brief:mp3:(\d{4}-\d{2}-\d{2})$/.exec(String(k)); return !!m && m[1] < keepFrom; }).sort();
+}
+// 생성 끝에 한 번: 목록 → 지난 것 지우기(한 번에 최대 40 — 처음 쌓인 31일치도 한 번에). 실패는 로그 한 줄뿐(생성 결과를 막지 않음).
+async function mp3Prune(st, today, log) {
+  try { return await mp3PruneRun(st, today, log); }
+  catch (e) { log.push('[보관] mp3 정리 예외 ' + String((e && e.message) || e).slice(0, 40)); return { ok: false, deleted: 0 }; }   // 정리가 던져도 생성 기록(logAppend)은 남게
+}
+async function mp3PruneRun(st, today, log) {
+  const ls = await blobList(st, 'brief:mp3:');
+  if (!ls.ok) { log.push('[보관] mp3 목록 실패 ' + (ls.code || '') + ' — 정리 건너뜀'); return { ok: false, deleted: 0 }; }
+  const old = mp3Expired(ls.keys, today).slice(0, 40);
+  let n = 0, bad = 0;
+  for (const k of old) { const r = await blobDelete(st, k); if (r && r.ok) n++; else bad++; }
+  if (old.length) log.push('[보관] ' + MP3_KEEP_DAYS + '일 넘은 mp3 ' + n + '개 정리' + (bad ? ' · 실패 ' + bad : ''));
+  return { ok: bad === 0, deleted: n };
 }
 async function logAppend(st, entry) {
   let doc = { schema: 1, items: [] };
@@ -457,6 +479,7 @@ async function voiceOf(st, s, text, today, log) {
   if (s.values.provider === 'elevenlabs') {
     out.voice = s.values.voice_elevenlabs;
     if (!String(process.env.ELEVENLABS_API_KEY || '').trim()) { out.reason = 'ELEVENLABS_NO_KEY'; return out; }
+    if ((usage.eleven_chars || 0) + String(text).length > CAP_ELEVEN_CHARS) { out.reason = 'ELEVENLABS_CAP'; log.push('[음성] ElevenLabs 월 상한 → 글 카드'); return out; }   // 38-T326: 부르기 전에(Azure 길과 같은 꼴)
     try { const buf = await elevenTts(text, s.values.voice_elevenlabs); out.ok = true; out.bytes = buf.length; out.chars = String(text).length; out.b64 = buf.toString('base64'); }
     catch (e) { out.reason = String((e && e.message) || e).slice(0, 40); log.push('[음성] ' + out.reason); }
     return out;
@@ -494,8 +517,11 @@ async function generate(st, opts) {
   const w = await blobSet(st, dayKey, doc);
   if (!w.ok) return { ok: false, code: w.code, doc: doc };
   if (vo.ok && vo.b64) { await blobSet(st, 'brief:mp3:' + today, { schema: 1, date: today, ts: doc.ts, fmt: 'audio/mpeg', bytes: vo.bytes, b64: vo.b64 }); }
-  await usageAdd(st, today, { azure_chars: vo.ok ? vo.chars : 0, claude_tokens: sen.tokens, runs: 1 });
-  await logAppend(st, { ts: doc.ts, date: today, by: doc.by, mode: sen.mode, reason: sen.reason, len: doc.len, tokens: sen.tokens, retry: sen.retry || 0, len_fail: sen.len_fail || [], has: hasCount(f), att: sen.att || [], chars: vo.ok ? vo.chars : 0, mp3: vo.ok, mp3_reason: vo.reason, ms: doc.ms });
+  // 음성 글자는 제공자별 칸에(38-T326 — 종전엔 ElevenLabs 글자도 azure_chars에 셌다)
+  const eleven = vo.provider === 'elevenlabs';
+  await usageAdd(st, today, { azure_chars: vo.ok && !eleven ? vo.chars : 0, eleven_chars: vo.ok && eleven ? vo.chars : 0, claude_tokens: sen.tokens, runs: 1 });
+  const pr = await mp3Prune(st, today, log);   // 보관 mp3 7일(38-T326) — 기록은 아래 로그 한 줄(day 문서는 이미 썼음)
+  await logAppend(st, { ts: doc.ts, date: today, by: doc.by, mode: sen.mode, reason: sen.reason, len: doc.len, tokens: sen.tokens, retry: sen.retry || 0, len_fail: sen.len_fail || [], has: hasCount(f), att: sen.att || [], chars: vo.ok ? vo.chars : 0, mp3: vo.ok, mp3_reason: vo.reason, ms: doc.ms, mp3_pruned: pr.deleted, mp3_prune_ok: pr.ok });
   return { ok: true, doc: doc };
 }
 
@@ -531,5 +557,6 @@ module.exports = { PAIR_TTL_MS, PAIR_MAX, DEV_MAX, PLAYLOG_KEEP, PLAY_KINDS, hOk
   SETTINGS_KEY, PROVIDERS, RATES, CAP_AZURE_CHARS, CAP_CLAUDE_TOKENS, ADMIN_RUNS_PER_DAY, MODEL, LEN_MIN, LEN_MAX,
   kstToday, kstDate, hhmm, dayDiff, shiftDay, prevWeekday, koDate, fmtWon, computeFacts, fillsOf, templateText, claudeBody, retryBody, bareRange, fillChars, LEN_AIM, verifyModelText, fillText, verifyFilled, xmlEsc, ssmlOf,
   HAS_KEYS, hasCount, sentMax, RE_NUM_GROUP, numShape, tokenSplit, sentCount, phCount,
+  CAP_ELEVEN_CHARS, MP3_KEEP_DAYS, mp3Expired, mp3Prune,
   settingsDefaults, settingsValid, settingsNormalize, settingsRead, settingsPublic, azureEnv, azureVoices, azureTts, elevenTts, ensureVoices,
   usageRead, usageAdd, capState, logAppend, logRead, generate };
