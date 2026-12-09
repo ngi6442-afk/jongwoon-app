@@ -27201,9 +27201,9 @@ try {
     const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
     const FT = ['`partner_contract`', '`TPL_ADMIN`', '원장 31-C360', 'jongwoon-docs#8', '협력업체_표준계약서_양식.docx'];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
-    const ok = /기준: v598 \(2026\-12\-07\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 5 && gate.length === 2 && scr.length === 3 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 598 && ftv.length > 0 && mF.length === 0 && cb.length === 5 && gate.length === 2 && scr.length === 3 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**31-C360(v598') > 0
-      && /SHELL_CACHE = 'jw-shell-v598'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 598;   // v599(38-C355)부터 이상 비교
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
   };
   const rV = chkV(DV);
@@ -27215,6 +27215,34 @@ try {
   T('v598 문서·판 번호(정확 검사): FEATURES 기준 v598 (2026\-12\-07)·v598 절(31-C360) · TESTLIST v598 칸 5(화면·운영 확인 3 · 게이트 [x] 2) · CLAUDE.md 한 줄 · sw jw-shell-v598 · 결함 사본 모두 ✗',
     rV.ok && MV.every((v) => v === false), JSON.stringify({ r: rV.info, mut: MV }));
 } catch (e) { console.log('  (v598 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v599(38-C355 아침 브리핑 글 김 수리 · 원장 38-C355): 실행 검사는 brieftest C355 · servertest 'C355' · 여기는 문서·판 번호 정확 검사 + brief.js 원천 세 곳
+try {
+  const rd599 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D599 = { ft: rd599('FEATURES.md'), tl: rd599('TESTLIST.md'), sw: rd599('sw.js'), cl: rd599('CLAUDE.md'), bj: rd599('netlify/functions/_lib/brief.js') };
+  const chk599 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v599 (12/9)', '\n### '), tlv = cut(d.tl, '\n## v599 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ['`RE_NUM_GROUP = ', '`sentMax`', '`claude.att`', '원장 38-C355', 'C348_6_반박_글김.md'];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const vf = cut(d.bj, 'function verifyFilled(', '\n}');
+    const src = d.bj.indexOf('const RE_NUM_GROUP = /\\d+(?:[.,]\\d+)*/g;') >= 0 && vf.indexOf("code: 'LENGTH'") > 0 && vf.indexOf("code: 'LENGTH'") < vf.indexOf('RE_NUM_GROUP') && /function sentMax\(f\) \{ return Math\.max\(6, hasCount\(f\) \+ 4\); \}/.test(d.bj);
+    const ok = /기준: v599 \(2026\-12\-09\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 1 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**38-C355(v599') > 0 && src
+      && /SHELL_CACHE = 'jw-shell-v599'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, src } };
+  };
+  const r599 = chk599(D599);
+  const mu599 = (k, f) => chk599(Object.assign({}, D599, { [k]: f(D599[k]) })).ok;
+  const M599 = [mu599('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v598 (')), mu599('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v598'")),
+    mu599('ft', (s) => s.split('`sentMax`').join('sentMax')),
+    mu599('cl', (s) => s.replace('**38-C355(v599', '38-C355(')),
+    mu599('bj', (s) => s.replace('const RE_NUM_GROUP = /\\d+(?:[.,]\\d+)*/g;', 'const RE_NUM_GROUP = /\\d[\\d,.]*/g;')),
+    mu599('tl', (s) => s.replace('\n- [x] (AI) brieftest C355', '\n- (AI) brieftest C355'))];
+  T('v599 문서·판 번호(정확 검사): FEATURES 기준 v599 (2026\-12\-09)·v599 절(38-C355) · TESTLIST v599 칸 4(운영 확인 2 · 게이트 [x] 1 · 시험 [x] 1) · CLAUDE.md 한 줄 · sw jw-shell-v599 · brief.js 정규식·길이 먼저·문장 상한 · 결함 사본 모두 ✗',
+    r599.ok && M599.every((v) => v === false), JSON.stringify({ r: r599.info, mut: M599 }));
+} catch (e) { console.log('  (v599 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);

@@ -2250,3 +2250,9 @@
 - [ ] (AI 운영 확인 — 31-C360) 배포 뒤 운영 index.html에 `partner_contract:".docx"` 있음 · 인라인 스크립트 파싱 오류 0 · gw-data 비로그인 401
 - [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 C360_게이트_v598_1207.txt
 - [x] (AI) `uismoke` C360 블록(결함 사본 4 모두 ✗) · servertest 'C360' · 좁은 독립 확인
+
+## v599 — 38-C355 — 아침 브리핑 글 김 수리(숫자 묶음·길이 먼저·문장 수 지시·회차 기록)
+- [ ] (AI 운영 확인 — 38-C355) 배포 다음 날 아침부터 운영 `brief:day:<날짜>`·`brief:log`: `claude.att`에 회차마다 in·out·sents·ph·len·code(NUMBER면 shape)가 있고, 글·금액·제목·건수 값은 기록에 없음 · `claude.has`·`sent_max` 있음
+- [ ] (AI 운영 확인 — 38-C355) 배포 뒤 14일(12/10~12/23) 운영 기록: 재요청 날 수 · 틀 문장 날 수 · 첫 시도 글 길이와 문장 수(att[0].len·sents)를 v475 뒤 19일(재요청 6 · 틀 문장 2)과 나란히 — 판정은 운영책임자 결정 몫(상한 300/400/470·재요청 2회)의 자료로만
+- [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` · `brieftest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 25_사용자인식AI\38C355_게이트_배포전_1209.txt
+- [x] (AI) brieftest C355 6(숫자 묶음 끝 문장부호 통과 · 꼴 joined·joined_punct·other · 길이 먼저 · 문장 수·자리표시 수·토큰 나눔(캐시 둘 다) · 문장 상한 있음 + 4·최소 6 · 꼴 셈 1초 안) · servertest 'C355' ①~⑥(결함 사본 8 모두 깨짐) · 'P1 판11' 그대로 · 좁은 독립 확인 1회

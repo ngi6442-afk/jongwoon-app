@@ -11733,6 +11733,59 @@ function J91a(x) { return JSON.stringify(x); }
       if (k !== true) kill11.push(from.trim().slice(0, 60) + ' 안 깨짐');
     }
     T('P1 판11 ⑧ 결함 사본 ' + MUT11.length + '개(재요청 없음·다른 이유 재요청·상한 무시·방향 뒤집힘·길이 안 남김·기록 빠짐·두 번째 실패 통과·재요청 2회·방향 안 적음·종전 프롬프트·원문 기록·재요청 금칙 검사 걷음)가 위 검사에서 깨짐', kill11.length === 0, kill11.join(' | '));
+
+    // ---- C355(12/9) 아침 브리핑 글 김 수리 — 생성 흐름 전체(가짜 모델 응답) ----
+    //   ① 값 바로 뒤 마침표(단위 없음) = 통과(종전 NUMBER) ② 길면서 facts 밖 숫자 = LENGTH → 재요청 → 통과 ③ 회차 기록(입력·출력 토큰·문장 수·자리표시 수·코드) day·log 둘 다, 글 0
+    //   ④ 값끼리 붙음 = NUMBER 꼴 joined(로그 '(꼴 joined)' · 회차 shape) ⑤ 문장 수 지시(system·김 재요청) ⑥ 결함 사본
+    const GOOD355 = GOOD.replace('결재는 내 차례와 대표님 차례 모두 기다리는 건이 없습니다.', '결재는 내 차례가 {{appr_pm}}.');
+    const LONGBAD355 = LONG.replace('이상입니다.', '') + '결재는 {{appr_pm}}{{appr_boss}}건 더 있습니다. 이상입니다.';   // 모델 글엔 숫자 0(DIGIT 통과) · 채우면 '00' = facts 밖
+    const JOIN355 = GOOD.replace('결재는 내 차례와 대표님 차례 모두 기다리는 건이 없습니다.', '결재는 {{appr_pm}}{{appr_boss}}건입니다.');
+    const tk355 = (text, inT, outT) => ({ content: [{ type: 'text', text }], stop_reason: 'end_turn', usage: { input_tokens: inT, output_tokens: outT, cache_read_input_tokens: 5, cache_creation_input_tokens: 3 } });
+    const chk355 = async (B) => {
+      const o = {};
+      const f0 = B.computeFacts({}, null, day11);
+      o.pre = B.verifyFilled(B.fillText(GOOD355, f0), f0).ok && B.fillText(LONGBAD355, f0).length > 300 && B.verifyModelText(LONGBAD355, f0).ok && B.verifyFilled(B.fillText(JOIN355, f0), f0).code === 'NUMBER_NOT_IN_FACTS';
+      let x = await run11(B, [tk355(GOOD355, 1000, 300)]);
+      o.a = x.doc.mode === 'claude' && x.sent.length === 1 && x.doc.claude.retry === 0;
+      x = await run11(B, [tk355(LONGBAD355, 1100, 700), tk355(GOOD, 1500, 400)]);
+      const ask = String(((x.sent[1] || { messages: [] }).messages[2] || {}).content || '');
+      o.b = x.doc.mode === 'claude' && x.sent.length === 2 && x.doc.claude.retry === 1 && x.lg.len_fail.length === 1 && x.lg.len_fail[0].dir === 'long' && ask.indexOf(B.sentMax(f0) + '문장 이하') >= 0;
+      const at = x.doc.claude.att || [], la = x.lg.att || [];
+      o.c = at.length === 2 && JSON.stringify(at) === JSON.stringify(la) && at[0].in === 1108 && at[0].out === 700 && at[0].code === 'LENGTH' && at[0].sents === B.sentCount(LONGBAD355) && at[0].ph === B.phCount(LONGBAD355)
+        && at[0].len === B.fillText(LONGBAD355, f0).length && at[1].in === 1508 && at[1].out === 400 && at[1].code === 'OK' && x.doc.claude.tokens === 1108 + 700 + 1508 + 400
+        && x.doc.claude.has === B.hasCount(f0) && x.doc.claude.sent_max === B.sentMax(f0) && x.lg.has === B.hasCount(f0)
+        && JSON.stringify({ at, la, log: x.doc.log }).indexOf('보호구') < 0 && at.every((e) => Object.keys(e).every((k) => ['in', 'out', 'sents', 'ph', 'len', 'code', 'shape'].indexOf(k) >= 0));
+      x = await run11(B, [tk355(JOIN355, 900, 300), tk355(GOOD, 900, 300)]);
+      o.d = x.doc.mode === 'template' && x.doc.reason === 'VERIFY_NUMBER_NOT_IN_FACTS' && x.sent.length === 1 && x.doc.log.some((l) => /NUMBER_NOT_IN_FACTS\(꼴 joined\)/.test(l))
+        && (x.doc.claude.att || [])[0] && x.doc.claude.att[0].shape === 'joined' && x.lg.att[0].shape === 'joined';
+      o.e = B.claudeBody(f0).system.indexOf('모두 ' + B.sentMax(f0) + '문장 이하') >= 0 && other11 === 0;
+      o.ok = o.pre && o.a && o.b && o.c && o.d && o.e;
+      return o;
+    };
+    const R355 = await chk355(B0);
+    T('C355 ① 값 바로 뒤 마침표(단위 없는 "{{appr_pm}}.") = 숫자 검사 통과 → AI 글(종전엔 NUMBER로 틀 문장)', R355.pre && R355.a, JSON.stringify(R355));
+    T('C355 ② 길면서 facts 밖 숫자 = 길이 먼저(LENGTH long) → 재요청("n문장 이하" 포함) → 통과', R355.b, JSON.stringify(R355));
+    T('C355 ③ 회차 기록 day·log 같음: 입력(입력+캐시)·출력 토큰 나눔 · 문장 수 · 자리표시 수 · 채운 뒤 길이 · 코드 · 있음 수·문장 상한 — 칸은 수·코드만, 모델 글 0', R355.c, JSON.stringify(R355));
+    T('C355 ④ 값끼리 붙음 = NUMBER_NOT_IN_FACTS · 로그 "(꼴 joined)" · 회차 shape joined · 재요청 0', R355.d, JSON.stringify(R355));
+    T('C355 ⑤ 문장 수 지시 system "모두 n문장 이하" · 바깥 호출 0', R355.e, JSON.stringify(R355));
+    const MUT355 = [
+      ["const RE_NUM_GROUP = /\\d+(?:[.,]\\d+)*/g;", "const RE_NUM_GROUP = /\\d[\\d,.]*/g;"],                                                              // 종전 정규식
+      ["  if (t.length < LEN_MIN || t.length > LEN_MAX) return { ok: false, code: 'LENGTH', len: t.length, dir: t.length < LEN_MIN ? 'short' : 'long' };", "  if (false) return 0;"],   // 길이 검사 빼기(→ 숫자 먼저)
+      ["  // 길이 먼저(C355)", "  const pre9 = fillsOf(f), pv9 = Object.keys(pre9).map(function (k) { return pre9[k]; }).concat(ALLOWED_LITERALS).join(' | '); if ((t.match(RE_NUM_GROUP) || []).some(function (g) { return pv9.indexOf(g) < 0; })) return { ok: false, code: 'NUMBER_NOT_IN_FACTS', shape: 'other' };\n  // 길이 먼저(C355)"],   // 숫자 먼저(순서만 되돌림)
+      ["if (v2.shape) a1.shape = v2.shape;", ""],                                                                                                          // 꼴 안 남김
+      ["    att.push(a1);\n", ""],                                                                                                                         // 회차 기록 빠짐
+      ["  return { in: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), out: u.output_tokens || 0 };", "  return { in: 0, out: 0 };"],   // 토큰 안 나눔
+      ["문장 수는 인사·날짜·없음 묶음·맺음까지 모두 ' + sentMax(f) + '문장 이하로", "문장 수는 알아서"],                                                                  // 문장 수 지시 걷음
+      ["(없음 항목은 생략하고, 문장은 모두 ' + sentMax(f) + '문장 이하).'", "(없음 항목은 생략한다).'"],                                                     // 김 재요청 문장 수 걷음
+    ];
+    const kill355 = [];
+    for (const [from, to] of MUT355) {
+      let k, B;
+      try { B = comp11(mut11(SB11, from, to)); } catch (e) { kill355.push(from.trim().slice(0, 60) + ' 결함 자리 ' + e.message); continue; }
+      try { k = !(await chk355(B)).ok; } catch (e) { k = true; }
+      if (k !== true) kill355.push(from.trim().slice(0, 60) + ' 안 깨짐');
+    }
+    T('C355 ⑥ 결함 사본 ' + MUT355.length + '개(종전 정규식·길이 검사 빼기·숫자 먼저·꼴 안 남김·회차 기록 빠짐·토큰 안 나눔·문장 수 지시 걷음·김 재요청 문장 수 걷음)가 위 검사에서 깨짐', kill355.length === 0, kill355.join(' | '));
   } catch (e) { T('P1 판11 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
   finally {
     global.fetch = realFetch11; mem.gw_data = JSON.parse(snap11);

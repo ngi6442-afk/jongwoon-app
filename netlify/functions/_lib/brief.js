@@ -176,12 +176,19 @@ function bareRange(f) {               // 자리표시를 뺀 본문 목표 범�
   const lo = Math.max(80, LEN_MIN + 20 - fc), hi = Math.max(lo + 40, LEN_MAX - 30 - fc);
   return { lo: lo, hi: hi, fill: fc };
 }
+// 문장 수로 길이 잡기(C355, 12/9 — C348 반박6 P2): 같은 요청이 날마다 통과·재요청을 다 내므로(출력 흔들림) 글자 수를 세게 하는 대신 세지 않아도 지킬 수 있는 문장 수를 준다.
+//   상한 = 있음 항목 수 + 4(인사·날짜·없음 묶음·맺음 각 한 문장) — 지난 AI 최종 글 23일은 모두 있음 + 3 안이라 부딪치지 않고, 지시 안에서 셈이 맞는다
+//   (+3이면 '없음 한 문장'을 허용하는 ④와 1문장 어긋남 — 독립 확인 12/9). 있음이 적은 날도 150자를 채울 수 있게 최소 6. 지시만 — 검사는 길이 그대로.
+const HAS_KEYS = ['appr_pm', 'appr_boss', 'appr_amt', 'task_open', 'task_due', 'task_review', 'bid_soon', 'bid_new', 'veh_30', 'veh_over', 'lic_30'];
+function hasCount(f) { return HAS_KEYS.filter(function (k) { return hasFlag(f, k); }).length + (f && f.ab ? 1 : 0); }
+function sentMax(f) { return Math.max(6, hasCount(f) + 4); }
 function systemOf(f) {
   const r = bareRange(f);
   return '너는 회사 그룹웨어의 아침 음성 브리핑 작가다. 입력은 항목 목록이고 항목마다 자리표시({{이름}})와 있음/없음 표시가 있다.\n'
   + '규칙: ① 숫자·금액·업체명·제목을 절대 쓰지 말고 반드시 자리표시 {{이름}}을 그대로 쓴다(값은 프로그램이 채운다). ② "한 건·세 곳·네 대" 같은 한글 수사도 쓰지 않는다. '
-  + '③ 건수 자리표시 뒤에는 단위(건·대)를 붙이고, {{date}}·{{appr_amt}}·{{ab_ton}}·{{ab_day}}·{{appr_title}}에는 단위를 붙이지 않는다(들어 있음). 기간은 "한 달 안"처럼 숫자 없이 쓴다. ④ "없음" 항목은 짧게 없다고 하거나 생략한다. '
-  + '⑤ 자리표시는 주어진 것만, 각각 최대 1회. ⑥ 존댓말, 소리 내어 읽기 좋은 짧은 문장. 길이는 자리표시({{…}})를 뺀 나머지 글자만 공백 포함 ' + r.lo + '~' + r.hi + '자로 쓴다'
+  + '③ 건수 자리표시 뒤에는 단위(건·대)를 붙이고, {{date}}·{{appr_amt}}·{{ab_ton}}·{{ab_day}}·{{appr_title}}에는 단위를 붙이지 않는다(들어 있음). 기간은 "한 달 안"처럼 숫자 없이 쓴다. ④ "없음" 항목은 생략하거나 한 문장으로 묶어 짧게 없다고 한다. '
+  + '⑤ 자리표시는 주어진 것만, 각각 최대 1회. ⑥ 존댓말, 소리 내어 읽기 좋은 짧은 문장. 문장 수는 인사·날짜·없음 묶음·맺음까지 모두 ' + sentMax(f) + '문장 이하로, "있음" 항목은 한 항목에 한 문장 이하로 쓴다(같은 갈래는 한 문장에 묶어도 된다). '
+  + '길이는 자리표시({{…}})를 뺀 나머지 글자만 공백 포함 ' + r.lo + '~' + r.hi + '자로 쓴다'
   + '(자리표시는 채우면 값이 짧아진다 — 자리표시 이름 글자는 세지 않는다. 채운 뒤 전체가 ' + LEN_MIN + '~' + LEN_MAX + '자여야 한다). ⑦ "좋은 아침입니다"로 시작하고 "이상입니다"로 끝낸다. ⑧ "그만"이라는 말은 쓰지 않는다. ⑨ 출력은 본문만.';
 }
 // 길이 재요청(P1 판11) — 첫 글이 채운 뒤 길이(LENGTH)로만 떨어졌을 때 한 번. 첫 글(자리표시만 든 모델 글)을 assistant로 돌려주고 방향·목표를 적어 다시 쓰게 한다.
@@ -192,7 +199,7 @@ function retryBody(f, raw, lenFail) {
   const need = Math.max(20, Math.abs(LEN_AIM - lenFail.n));
   const ask = '방금 글은 자리표시를 채우면 ' + lenFail.n + '자라 기준 ' + LEN_MIN + '~' + LEN_MAX + '자보다 ' + (short ? '짧다' : '길다') + '. '
     + '같은 규칙으로 다시 쓰되 ' + (short ? '더 길게' : '더 짧게') + ' 써라: 자리표시를 뺀 나머지 글을 지금보다 약 ' + need + '자 ' + (short ? '늘려' : '줄여') + ' '
-    + r.lo + '~' + r.hi + '자로 맞춘다' + (short ? '(없음 항목도 짧게 없다고 말해도 된다).' : '(없음 항목은 생략한다).') + ' 출력은 본문만.';
+    + r.lo + '~' + r.hi + '자로 맞춘다' + (short ? '(없음 항목도 짧게 없다고 말해도 된다).' : '(없음 항목은 생략하고, 문장은 모두 ' + sentMax(f) + '문장 이하).') + ' 출력은 본문만.';
   b.messages = [b.messages[0], { role: 'assistant', content: String(raw) }, { role: 'user', content: ask }];
   return b;
 }
@@ -235,17 +242,48 @@ function fillText(text, f) {
   const fills = fillsOf(f);
   return String(text || '').replace(/\{\{(\w+)\}\}/g, function (_, k) { return Object.prototype.hasOwnProperty.call(fills, k) ? fills[k] : ''; }).replace(/[ \t]+/g, ' ').trim();
 }
+// 숫자 묶음(C355): 숫자 사이의 쉼표·점만 묶음에 넣는다 — 종전 /\d[\d,.]*/는 '{{appr_pm}}건.' 대신 '{{appr_pm}}.'처럼 값 바로 뒤 문장부호까지 묶어
+//   facts에 없는 '7.'로 떨어뜨렸다(12/3·11/14 NUMBER 2일의 후보 — 꼴은 기록이 없어 못 가림 → 이번부터 shape로 남김). 값끼리 붙은 '74'·'3,5'는 그대로 걸린다.
+const RE_NUM_GROUP = /\d+(?:[.,]\d+)*/g;
+// 걸린 묶음의 꼴만(값 0): joined = 값 둘 이상이 바로 붙음 · joined_punct = 값끼리 쉼표·점으로 붙음 · other = 그 밖(facts에 없는 숫자)
+function numShape(group, vals) {
+  const nums = {}; (vals || []).forEach(function (v) { const s = String(v); if (/^\d+$/.test(s)) nums[s] = 1; });
+  const memo = {};
+  const pieces = function (s) {   // s를 값(숫자만인 값)으로 끊을 수 있는 가장 많은 조각 수, 못 끊으면 0 — 끝 조각 위치로 기억(같은 꼬리 다시 안 셈)
+    if (Object.prototype.hasOwnProperty.call(memo, s)) return memo[s];
+    let best = 0;
+    for (let i = 1; i <= s.length; i++) {
+      if (!nums[s.slice(0, i)]) continue;
+      if (i === s.length) best = Math.max(best, 1); else { const r = pieces(s.slice(i)); if (r) best = Math.max(best, 1 + r); }
+    }
+    memo[s] = best;
+    return best;
+  };
+  const g = String(group || '');
+  if (g.length > 24) return 'other';   // 값끼리 붙여 이만큼 길어질 일은 없다 — 셈을 짧게 끊는다
+  if (/[.,]/.test(g)) return g.split(/[.,]/).every(function (p) { return nums[p]; }) ? 'joined_punct' : 'other';
+  return pieces(g) >= 2 ? 'joined' : 'other';   // '10'처럼 값 '1'·'0'이 다 있으면 붙음으로 본다(꼴 후보일 뿐 — 판정은 사람이)
+}
 function verifyFilled(text, f) {
   const t = String(text || '');
   if (/\{\{/.test(t)) return { ok: false, code: 'PLACEHOLDER_LEFT' };
-  const fl = fillsOf(f);
-  const allowed = Object.keys(fl).map(function (k) { return fl[k]; }).concat(ALLOWED_LITERALS).join(' | ');
-  const groups = t.match(/\d[\d,.]*/g) || [];
-  for (let i = 0; i < groups.length; i++) { if (allowed.indexOf(groups[i]) < 0) return { ok: false, code: 'NUMBER_NOT_IN_FACTS' }; }
+  // 길이 먼저(C355): 길면서 숫자도 걸린 글이 NUMBER로 떨어져 재요청 기회 없이 틀 문장으로 가던 것을 막는다(재요청 글은 다시 이 검사를 다 거친다).
   if (t.length < LEN_MIN || t.length > LEN_MAX) return { ok: false, code: 'LENGTH', len: t.length, dir: t.length < LEN_MIN ? 'short' : 'long' };   // 길이·방향만(글은 안 남김 — 제목·금액이 들어 있음)
+  const fl = fillsOf(f);
+  const vals = Object.keys(fl).map(function (k) { return fl[k]; }).concat(ALLOWED_LITERALS);
+  const allowed = vals.join(' | ');
+  const groups = t.match(RE_NUM_GROUP) || [];
+  for (let i = 0; i < groups.length; i++) { if (allowed.indexOf(groups[i]) < 0) return { ok: false, code: 'NUMBER_NOT_IN_FACTS', shape: numShape(groups[i], vals) }; }
   if (/그만/.test(t)) return { ok: false, code: 'STOP_WORD' };
   return { ok: true, code: '' };
 }
+// 회차 기록(C355 — 값 0): 입력·출력 토큰 나눔 · 모델 글(채우기 전)의 문장 수·자리표시 수.
+function tokenSplit(json) {
+  const u = (json && json.usage) || {};
+  return { in: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), out: u.output_tokens || 0 };
+}
+function sentCount(raw) { return String(raw || '').split(/(?<!\d)[.?!](?!\d)/).map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 0; }).length; }
+function phCount(raw) { return (String(raw || '').match(/\{\{\w+\}\}/g) || []).length; }
 
 // ---------- 음성 ----------
 function xmlEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;'); }
@@ -343,24 +381,33 @@ async function sentence(st, f, today, log) {
   const sc = scrubPayload(body, forb);
   if (!sc.ok) { log.push('[문장] scrub 걸림 → 템플릿'); return { mode: 'template', reason: 'SCRUB_HIT', text: templateText(f), tokens: 0 }; }
   const lenFail = [];   // 길이로 떨어진 회차마다 {n: 채운 뒤 자 수, dir: short|long} — 글은 남기지 않는다(P1 판11)
+  const att = [];       // 회차마다 {in, out, sents, ph, len, code, shape?} — 수만(C355, 값·글 0)
   let retried = false;
-  const tpl = function (reason, tokens) { return { mode: 'template', reason: reason, text: templateText(f), tokens: tokens, retry: retried ? 1 : 0, len_fail: lenFail.slice() }; };
+  const tpl = function (reason, tokens) { return { mode: 'template', reason: reason, text: templateText(f), tokens: tokens, retry: retried ? 1 : 0, len_fail: lenFail.slice(), att: att.slice() }; };
   // 한 회차: 호출 → stop_reason → 채우기 전 검증 → 채움 → 채운 뒤 검증. 반환 {ok, text} 또는 {ok:false, reason, lenFail?, raw?}
   const once = async function (b, tag) {
     let json;
     try { json = await callApi(apiKey, b, TIMEOUT_MS); }
     catch (e) {
       // detail은 API 오류 문구(키 값 없음 — claude.js가 상태·메시지만 담는다). 400은 요청 형태 문제라 문구가 있어야 고친다.
+      att.push({ in: 0, out: 0, sents: 0, ph: 0, len: 0, code: 'CALL_FAIL' });
       log.push('[문장' + tag + '] Claude 실패 ' + String((e && e.code) || e).slice(0, 40) + (e && e.detail ? ' — ' + String(e.detail).slice(0, 160) : '') + ' → 템플릿');
       return { ok: false, reason: 'CLAUDE_' + String((e && e.code) || 'FAIL').slice(0, 20), tokens: 0 };
     }
     const tokens = usageTokens(json);
-    if (json.stop_reason !== 'end_turn') { log.push('[문장' + tag + '] stop_reason ' + json.stop_reason + ' → 템플릿'); return { ok: false, reason: 'STOP_' + String(json.stop_reason || '').slice(0, 20), tokens: tokens }; }
+    const ts2 = tokenSplit(json);
+    const a1 = { in: ts2.in, out: ts2.out, sents: 0, ph: 0, len: 0, code: '' };
+    att.push(a1);
+    if (json.stop_reason !== 'end_turn') { a1.code = 'STOP'; log.push('[문장' + tag + '] stop_reason ' + json.stop_reason + ' → 템플릿'); return { ok: false, reason: 'STOP_' + String(json.stop_reason || '').slice(0, 20), tokens: tokens }; }
     const raw = responseText(json);
+    a1.sents = sentCount(raw); a1.ph = phCount(raw);
     const v1 = verifyModelText(raw, f);
-    if (!v1.ok) { log.push('[문장' + tag + '] 자기검증(채우기 전) ' + v1.code + ' → 템플릿'); return { ok: false, reason: 'VERIFY_' + v1.code, tokens: tokens }; }
+    if (!v1.ok) { a1.code = v1.code; log.push('[문장' + tag + '] 자기검증(채우기 전) ' + v1.code + ' → 템플릿'); return { ok: false, reason: 'VERIFY_' + v1.code, tokens: tokens }; }
     const filled = fillText(raw, f);
+    a1.len = filled.length;
     const v2 = verifyFilled(filled, f);
+    a1.code = v2.ok ? 'OK' : v2.code;
+    if (v2.shape) a1.shape = v2.shape;
     if (!v2.ok) {
       if (v2.code === 'LENGTH') {
         const lf = { n: v2.len, dir: v2.dir };
@@ -368,13 +415,13 @@ async function sentence(st, f, today, log) {
         log.push('[문장' + tag + '] 자기검증(채운 뒤) LENGTH ' + (lf.dir === 'short' ? '짧음' : '김') + ' ' + lf.n + '자(기준 ' + LEN_MIN + '~' + LEN_MAX + ')');
         return { ok: false, reason: 'VERIFY_LENGTH', tokens: tokens, lenFail: lf, raw: raw };
       }
-      log.push('[문장' + tag + '] 자기검증(채운 뒤) ' + v2.code + ' → 템플릿');
+      log.push('[문장' + tag + '] 자기검증(채운 뒤) ' + v2.code + (v2.shape ? '(꼴 ' + v2.shape + ')' : '') + ' → 템플릿');
       return { ok: false, reason: 'VERIFY_' + v2.code, tokens: tokens };
     }
     return { ok: true, text: filled, tokens: tokens };
   };
   const a = await once(body, '');
-  if (a.ok) return { mode: 'claude', reason: '', text: a.text, tokens: a.tokens, retry: 0, len_fail: [] };
+  if (a.ok) return { mode: 'claude', reason: '', text: a.text, tokens: a.tokens, retry: 0, len_fail: [], att: att.slice() };
   if (!a.lenFail) return tpl(a.reason, a.tokens);
   // 길이로만 떨어졌을 때 한 번 다시 — 월 상한(CAP_CLAUDE_TOKENS) 안에서만(첫 호출 토큰까지 더해 넘으면 재요청 없이 템플릿). 상한 값은 그대로.
   if ((usage.claude_tokens || 0) + a.tokens >= CAP_CLAUDE_TOKENS) { log.push('[문장] 월 상한 — 재요청 없이 템플릿'); return tpl('VERIFY_LENGTH', a.tokens); }
@@ -385,7 +432,7 @@ async function sentence(st, f, today, log) {
   log.push('[문장] 길이 재요청 1회(' + (a.lenFail.dir === 'short' ? '더 길게' : '더 짧게') + ')');
   const b2 = await once(rb, ' 재요청');
   const tok = a.tokens + (b2.tokens || 0);
-  if (b2.ok) return { mode: 'claude', reason: '', text: b2.text, tokens: tok, retry: 1, len_fail: lenFail.slice() };
+  if (b2.ok) return { mode: 'claude', reason: '', text: b2.text, tokens: tok, retry: 1, len_fail: lenFail.slice(), att: att.slice() };
   if (b2.lenFail) log.push('[문장 재요청] 길이 또 벗어남 → 템플릿');
   return tpl(b2.reason, tok);
 }
@@ -443,12 +490,12 @@ async function generate(st, opts) {
   const facts = { appr_pm: f.appr_pm, appr_boss: f.appr_boss, appr_amt: f.appr_amt, task_open: f.task_open, task_due: f.task_due, task_review: f.task_review, bid_soon: f.bid_soon, bid_new: f.bid_new,
     veh_30: f.veh_30, veh_over: f.veh_over, lic_30: f.lic_30, ab: f.ab ? { day: f.ab.day, cnt: f.ab.cnt, ton: f.ab.ton, prov: f.ab.prov, src_ts: f.ab.src_ts } : null };
   const doc = { schema: 1, date: today, ts: Date.now(), by: String(o.by || 'cron'), mode: sen.mode, reason: sen.reason, text: sen.text, len: sen.text.length, facts: facts, cols_missing: missing,
-    provider: vo.provider, voice: vo.voice, rate: s.values.rate, mp3: { ok: vo.ok, bytes: vo.bytes, chars: vo.chars, reason: vo.reason }, claude: { model: MODEL, tokens: sen.tokens, retry: sen.retry || 0, len_fail: sen.len_fail || [] }, ms: Date.now() - t0, log: log.slice(0, 20) };
+    provider: vo.provider, voice: vo.voice, rate: s.values.rate, mp3: { ok: vo.ok, bytes: vo.bytes, chars: vo.chars, reason: vo.reason }, claude: { model: MODEL, tokens: sen.tokens, retry: sen.retry || 0, len_fail: sen.len_fail || [], has: hasCount(f), sent_max: sentMax(f), att: sen.att || [] }, ms: Date.now() - t0, log: log.slice(0, 20) };
   const w = await blobSet(st, dayKey, doc);
   if (!w.ok) return { ok: false, code: w.code, doc: doc };
   if (vo.ok && vo.b64) { await blobSet(st, 'brief:mp3:' + today, { schema: 1, date: today, ts: doc.ts, fmt: 'audio/mpeg', bytes: vo.bytes, b64: vo.b64 }); }
   await usageAdd(st, today, { azure_chars: vo.ok ? vo.chars : 0, claude_tokens: sen.tokens, runs: 1 });
-  await logAppend(st, { ts: doc.ts, date: today, by: doc.by, mode: sen.mode, reason: sen.reason, len: doc.len, tokens: sen.tokens, retry: sen.retry || 0, len_fail: sen.len_fail || [], chars: vo.ok ? vo.chars : 0, mp3: vo.ok, mp3_reason: vo.reason, ms: doc.ms });
+  await logAppend(st, { ts: doc.ts, date: today, by: doc.by, mode: sen.mode, reason: sen.reason, len: doc.len, tokens: sen.tokens, retry: sen.retry || 0, len_fail: sen.len_fail || [], has: hasCount(f), att: sen.att || [], chars: vo.ok ? vo.chars : 0, mp3: vo.ok, mp3_reason: vo.reason, ms: doc.ms });
   return { ok: true, doc: doc };
 }
 
@@ -483,5 +530,6 @@ function playlogPush(items, entry) { const a = (Array.isArray(items) ? items : [
 module.exports = { PAIR_TTL_MS, PAIR_MAX, DEV_MAX, PLAYLOG_KEEP, PLAY_KINDS, hOk, secretOk, secretHash, playCodeOk, pairLive, pairNewCode, quietAt, devPublic, hEq, playlogPush,
   SETTINGS_KEY, PROVIDERS, RATES, CAP_AZURE_CHARS, CAP_CLAUDE_TOKENS, ADMIN_RUNS_PER_DAY, MODEL, LEN_MIN, LEN_MAX,
   kstToday, kstDate, hhmm, dayDiff, shiftDay, prevWeekday, koDate, fmtWon, computeFacts, fillsOf, templateText, claudeBody, retryBody, bareRange, fillChars, LEN_AIM, verifyModelText, fillText, verifyFilled, xmlEsc, ssmlOf,
+  HAS_KEYS, hasCount, sentMax, RE_NUM_GROUP, numShape, tokenSplit, sentCount, phCount,
   settingsDefaults, settingsValid, settingsNormalize, settingsRead, settingsPublic, azureEnv, azureVoices, azureTts, elevenTts, ensureVoices,
   usageRead, usageAdd, capState, logAppend, logRead, generate };

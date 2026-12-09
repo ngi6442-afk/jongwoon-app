@@ -71,6 +71,21 @@ T('자기검증: 같은 자리표시 3회 → PLACEHOLDER_REPEAT', B.verifyModel
 T('자기검증: "그만" → STOP_WORD', B.verifyModelText(good.replace('이상입니다.', '브리핑 그만.'), f).code === 'STOP_WORD');
 T('자기검증(채운 뒤): 짧은 글 → LENGTH · facts 밖 숫자 → NUMBER_NOT_IN_FACTS · "30일 안"은 허용', B.verifyFilled('좋은 아침입니다. 이상입니다.', f).code === 'LENGTH' && B.verifyFilled(filled.replace('2건', '7건'), f).code === 'NUMBER_NOT_IN_FACTS' && B.verifyFilled(filled.replace('한 달 안', '30일 안'), f).ok);
 T('채우기: 값 없는 자리표시는 빈칸(ab 없음)', B.fillText('운반 {{ab_cnt}}건', f0) === '운반 건');
+// C355(12/9) 글 김 수리 — 숫자 묶음·검사 순서·꼴·회차 기록·문장 수 지시
+T('C355 숫자 묶음: 값 바로 뒤 마침표·쉼표(단위 없음)는 통과 — "차례 2," · "차례 1."', B.verifyFilled(filled.replace('내 차례 2건,', '내 차례 2,'), f).ok && B.verifyFilled(filled.replace('대표님 차례 1건입니다.', '대표님 차례 1.'), f).ok,
+  B.verifyFilled(filled.replace('대표님 차례 1건입니다.', '대표님 차례 1.'), f).code);
+const vj = B.verifyFilled(filled.replace('내 차례 2건', '내 차례 24건'), f), vjp = B.verifyFilled(filled.replace('내 차례 2건', '내 차례 2,4건'), f), vo = B.verifyFilled(filled.replace('2건', '7건'), f);
+T('C355 꼴: 값끼리 붙음 24 = joined · 2,4 = joined_punct · facts 밖 7 = other (값은 안 남김)', vj.code === 'NUMBER_NOT_IN_FACTS' && vj.shape === 'joined' && vjp.shape === 'joined_punct' && vo.shape === 'other'
+  && Object.keys(vj).sort().join(',') === 'code,ok,shape', JSON.stringify([vj, vjp, vo]));
+const longBad = filled.replace('이상입니다.', '') + '오늘도 현장 정리 정돈과 보호구 착용을 꼭 확인해 주시고 이동하실 때 안전 운전 부탁드립니다. 점심 뒤에는 사무실 문서 정리도 함께 살펴봐 주시면 좋겠습니다. 결재는 7건 더 있습니다. 이상입니다.';
+T('C355 검사 순서: 길면서 facts 밖 숫자 = LENGTH(long) — 재요청 기회가 먼저', longBad.length > B.LEN_MAX && B.verifyFilled(longBad, f).code === 'LENGTH' && B.verifyFilled(longBad, f).dir === 'long', B.verifyFilled(longBad, f).code + ' ' + longBad.length);
+T('C355 회차 기록 셈: 문장 수(소수점 제외)·자리표시 수·토큰 나눔(입력 = 입력 + 캐시)', B.sentCount(good) === 9 && B.sentCount('운반 12.5톤입니다. 이상입니다.') === 2 && B.phCount(good) === 17
+  && JSON.stringify(B.tokenSplit({ usage: { input_tokens: 100, output_tokens: 50, cache_read_input_tokens: 7, cache_creation_input_tokens: 9 } })) === '{"in":116,"out":50}', [B.sentCount(good), B.phCount(good)].join(','));
+T('C355 문장 수 지시: 있음 수 = 11항목 + 운반일지(f 12 · f0 0) · 상한 = 있음 + 4(인사·날짜·없음 묶음·맺음), 최소 6 · system에 "n문장 이하" · 김 재요청에도', B.hasCount(f) === 12 && B.sentMax(f) === 16 && B.hasCount(f0) === 0 && B.sentMax(f0) === 6
+  && B.claudeBody(f).system.indexOf('모두 16문장 이하') >= 0 && B.claudeBody(f0).system.indexOf('모두 6문장 이하') >= 0
+  && String(B.retryBody(f, good, { n: 400, dir: 'long' }).messages[2].content).indexOf('16문장 이하') >= 0 && String(B.retryBody(f, good, { n: 100, dir: 'short' }).messages[2].content).indexOf('문장 이하') < 0);
+const t355 = Date.now(), lsh = B.numShape('1'.repeat(34), ['1', '11', '111']), msh = B.numShape('1'.repeat(24), ['1', '11', '111']);
+T('C355 꼴 셈이 길게 안 걸림: 34자리 = other(24자 넘음 바로) · 24자리 = joined(기억으로 셈) · 합쳐 1초 안', lsh === 'other' && msh === 'joined' && Date.now() - t355 < 1000, lsh + ' ' + msh + ' ' + (Date.now() - t355) + 'ms');
 
 // 6) SSML·설정·상한
 const ss = B.ssmlOf('[R&D 협력] <a> "x" \'y\'', 'ko-KR-SunHiNeural', '+10%');
