@@ -12272,7 +12272,7 @@ try {   // ---- P1 판2 검토(S1): 지시 완료 창이 바꾼 만기일 — �
   //   ⑤ 보험 칸 표식만 = 검사 칸은 종전 · 다른 차 W(서버 updated 어제)는 종전대로 로컬 · 결함 사본(mergeVeh에서 vehDueMergeKeep 부름 걷음 = 고치기 전 코드 · prev 대조 걷음 · 표식 at 대조 걷음) = ✗
   const fnS1 = (src, name) => { const i = src.indexOf('function ' + name + '('); if (i < 0) throw new Error('함수 없음: ' + name); let d = 0, st = false; for (let j = i; j < src.length; j++) { const ch = src[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return src.slice(i, j + 1); } } throw new Error('중괄호 짝 안 맞음: ' + name); };
   const gwdS1 = readFileSync(join(ROOT, 'netlify', 'functions', 'gw-data.js'), 'utf8');
-  const appS1 = (src) => new Function(['mTime', 'mergeDel', 'vehDueMergeKeep', 'mergeVeh'].map((n) => fnS1(src, n)).join('\n') + '\nreturn mergeVeh;')();
+  const appS1 = (src) => new Function(['mTime', 'mergeDel', 'vehDueMergeKeep', 'vehEvMergeKeep', 'mergeVeh'].map((n) => fnS1(src, n)).join('\n') + '\nreturn mergeVeh;')();
   const svrS1 = new Function(fnS1(gwdS1, 'vehDueGuard') + '\nreturn vehDueGuard;')();
   const MK_S1 = { prev: '2026-10-31', at: 1794500000000 };
   const remS1 = (ds) => [{ id: 'V', no: '11가1111', insp_due: '2027-10-31', ins_due: '2026-12-20', note: '', updated: '2026-11-13', due_set: ds }, { id: 'W', no: '22나2222', insp_due: '2027-03-01', note: '', updated: '2026-11-12' }];
@@ -12320,7 +12320,7 @@ try {   // ---- P1 판2 검토 2회차(R2-1): 완료 창을 쓴 그 기기도 �
     // 같은 기기에서 차량 수정 창으로 되돌림(saveVehFromModal 꼴 — 같은 객체·updated 오늘)
     v.insp_due = '2026-11-20'; v.updated = '2026-11-13';
     const remote = () => [{ id: 'V', no: '11가1111', state: '운행', insp_due: '2026-12-01', ins_due: '2027-01-05', note: '', updated: '2026-11-13', due_set: { insp_due: { prev: '2026-11-20', at: AT_R21 } } }];
-    const mv = new Function(['mTime', 'mergeDel', 'vehDueMergeKeep', 'mergeVeh'].map((n) => fnR21(src, n)).join('\n') + '\nreturn mergeVeh;')();
+    const mv = new Function(['mTime', 'mergeDel', 'vehDueMergeKeep', 'vehEvMergeKeep', 'mergeVeh'].map((n) => fnR21(src, n)).join('\n') + '\nreturn mergeVeh;')();
     const merged = mv([JSON.parse(JSON.stringify(v))], remote()).find((x) => x.id === 'V').insp_due;
     const items = [JSON.parse(JSON.stringify(v))], n = svrR21(remote(), items);
     return [after, mk, merged, items[0].insp_due, n].join('|');
@@ -14229,7 +14229,7 @@ try {
     });
     R.failOff = offs.join(',');
     // ── 검토 반영 ② 실제 mergeVeh — 같은 날 로컬 줄이 이겨도 서버 기록 유지 · 양쪽 다른 줄 합집합(at 순) · 같은 줄 한 번
-    const mv = new Function(['mTime', 'mergeDel', 'vehDueMergeKeep', 'vehLogUnion', 'mergeVeh'].map((n) => fnVL(src, n)).join('\n') + '\nreturn mergeVeh;')();
+    const mv = new Function(['mTime', 'mergeDel', 'vehDueMergeKeep', 'vehEvMergeKeep', 'vehLogUnion', 'mergeVeh'].map((n) => fnVL(src, n)).join('\n') + '\nreturn mergeVeh;')();
     const e1 = { at: '2026-11-13', confirmed: '2027-12-01', proposed: '2027-12-01', src: 'task' }, e2 = { at: '2026-11-12', confirmed: '2027-06-01', proposed: '', src: 'edit' };
     const m1 = mv([{ id: 'V', updated: '2026-11-13', insp_due: '2027-12-01', note: '로컬', insp_log: [] }], [{ id: 'V', updated: '2026-11-13', insp_due: '2027-12-01', insp_log: [e1] }])[0];   // 기기 줄은 기록 전 사본(빈 기록)
     const m2 = mv([{ id: 'V', updated: '2026-11-13', insp_log: [e1, e2] }], [{ id: 'V', updated: '2026-11-12', insp_log: [e1] }])[0];   // 같은 줄 e1은 한 번 · at 순
@@ -22484,6 +22484,13 @@ try {
     const e = M(CAR(), () => { st('말소예정'); els.vehEvDate.type_(D1); st('운행'); });
     const f = M(CAR({ state: '말소예정', ev_date: D1 }), () => { els.vehEvDate.type_('2026-11-18'); });
     R.hide = !e.al.length && e.n === 0 && !('ev_date' in e.v) && f.v.ev_date === '2026-11-18' && f.v.state === '말소예정';
+    // 검토 D: 매각 ↔ 말소예정 종류가 바뀌면 칸 비움(매각일이 말소 사유일로 넘어가지 않음) · 연 순간 종류로 돌아오면 그 값 · 새로 넣은 매각일도 말소예정으로 바꾸면 비움
+    let ty0 = '';
+    const sw = M(CAR({ state: '매각', ev_date: D1 }), () => { st('말소예정'); ty0 = els.vehEvDate.value; });
+    const sw2 = M(CAR({ state: '매각', ev_date: D1 }), () => { st('말소예정'); st('매각'); });
+    const sw3 = M(CAR(), () => { st('매각'); els.vehEvDate.type_(D1); st('말소예정'); });
+    R.kind = ty0 === '' && !sw.al.length && sw.v.state === '말소예정' && !('ev_date' in sw.v) && !sw2.al.length && sw2.v.ev_date === D1 && sw2.v.state === '매각'
+      && !sw3.al.length && sw3.v.state === '말소예정' && !('ev_date' in sw3.v);
     // 저장 응답 표식(veh_ev) = 그 차 줄과 받은 사본에 · null = 지움
     E.vehicles.length = 0; E.vehicles.push(CAR({ state: '매각', ev_date: D1 })); api.setBase(E.vehicles);
     api.apply([{ id: 'v1', st_ev: { s: '매각', prev: '운행', at: 5 } }, { id: 'zz', st_ev: null }]);
@@ -22494,14 +22501,32 @@ try {
     return R;
   };
   const R6 = run6(html);
-  T('C224(C185 판6) ① 차량 수정 창(실행 — 실제 openVehModal·saveVehFromModal·@veh-law·@date-field): 상태 매각 = "매각일" 칸·안내 · 말소예정 = "말소 사유일"·안내 · 그 밖 = 칸 없음 · 매각으로 바꾸는 저장 + 빈 날 = "매각일을 넣어 주세요."·저장 0(새 차도) · 날짜 = 상태·매각일 저장 · 지입·말소예정 = 비워도 저장(키 안 만듦) · 옛 매각 차 메모만 = 막지 않음 · 운행으로 = 매각일 키째 지움 · 덜 채운 날 = 안내 · 숨은 칸 값 = 없는 것 · 저장 응답 표식 = 차 줄·받은 사본에(null = 지움)',
+  T('C224(C185 판6) ① 차량 수정 창(실행 — 실제 openVehModal·saveVehFromModal·@veh-law·@date-field): 상태 매각 = "매각일" 칸·안내 · 말소예정 = "말소 사유일"·안내 · 그 밖 = 칸 없음 · 매각으로 바꾸는 저장 + 빈 날 = "매각일을 넣어 주세요."·저장 0(새 차도) · 날짜 = 상태·매각일 저장 · 지입·말소예정 = 비워도 저장(키 안 만듦) · 옛 매각 차 메모만 = 막지 않음 · 운행으로 = 매각일 키째 지움 · 덜 채운 날 = 안내 · 숨은 칸 값 = 없는 것 · 매각 ↔ 말소예정 종류 바뀜 = 칸 비움·연 순간 종류로 돌아오면 그 값(검토 D) · 저장 응답 표식 = 차 줄·받은 사본에(null = 지움)',
     R6.ok, JSON.stringify(R6));
   const mu6 = (from, to) => { if (html.split(from).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + from.slice(0, 50)); return html.replace(from, () => to); };
   const MU6 = [['evSt === "매각" && (isNew || ch("vehState"))', 'false'], ['    else if (ch("vehState")) vehSetOpt(v, "ev_date", "");', ''], ['vehModalVal("vehOwn").trim() !== "지입" && ', ''],
-    ['    if (!x){ if (el && (el.value !== was || (el.validity && el.validity.badInput === true))) el.value = was; return; }', '    if (!x) return;'], ['return { l: "말소 사유일", h: "폐차', 'return { l: "사유일", h: "폐차'],
+    ['    if (!x){ if (el && (el.value !== was || (el.validity && el.validity.badInput === true))) el.value = was; if (el) el.evk = k0; return; }', '    if (!x) return;'],
+    ['    if (el && (el.evk === undefined || el.evk === null ? k0 : el.evk) !== k){ el.value = k === k0 ? was : ""; el.evk = k; }', ''], ['return { l: "말소 사유일", h: "폐차', 'return { l: "사유일", h: "폐차'],
     ['      if (typeof imBaseAdvance === "function") imBaseAdvance("vehicles", x.id, { st_ev: m || undefined });', ''], ['["vehEvDate", (vehEvTxt(vehModalVal("vehState")) || { l: "매각일" }).l, 1]', '["vehEvDateX", "매각일"]']];
   const kU6 = MU6.map(([x, y]) => { try { return run6(mu6(x, y)).ok; } catch (e) { return 'err ' + e.message; } });
-  T('C224(C185 판6) ① 결함 사본 ' + kU6.length + '개(매각일 필수 걷음 · 운행으로 바꿔도 매각일 남음 · 지입도 필수 · 숨은 칸 값 안 되돌림 · 말소 칸 이름 바뀜 · 받은 사본 안 맞춤 · 덜 채운 날 안 거름) = 모두 ✗', kU6.every((v) => v === false), JSON.stringify(kU6));
+  T('C224(C185 판6) ① 결함 사본 ' + kU6.length + '개(매각일 필수 걷음 · 운행으로 바꿔도 매각일 남음 · 지입도 필수 · 숨은 칸 값 안 되돌림 · 종류 바뀜에 안 비움(검토 D) · 말소 칸 이름 바뀜 · 받은 사본 안 맞춤 · 덜 채운 날 안 거름) = 모두 ✗', kU6.every((v) => v === false), JSON.stringify(kU6));
+  // 검토 C: 차량 통째 병합(받은 사본 없는 화면 — 종전 규칙)에서 화면 줄이 이겨도 서버 표식이면 상태·사건일도 서버 것(vehDueMergeKeep의 짝) · 사람 편집·표식 아는 되돌림 = 화면 그대로
+  const runC6 = (src) => {
+    const R = {}, mv = new Function(['mTime', 'mergeDel', 'vehDueMergeKeep', 'vehEvMergeKeep', 'mergeVeh'].map((n) => f6(src, n)).join('\n') + '\nreturn mergeVeh;')();
+    const MK = { s: '매각', prev: '운행', at: 5 }, X = { id: 'v1', no: '가짜1', state: '매각', ev_date: '2026-11-17', st_ev: MK, updated: '2026-12-09T09:00' };
+    const L = (x) => Object.assign({ id: 'v1', no: '가짜1', state: '운행', note: '메모', updated: '2026-12-09T10:00' }, x || {});
+    const m1 = mv([L()], [X])[0], m2 = mv([L({ state: '정비' })], [X])[0], m3 = mv([L({ st_ev: MK })], [X])[0];
+    R.stale = m1.state === '매각' && m1.ev_date === '2026-11-17' && JSON.stringify(m1.st_ev) === JSON.stringify(MK) && m1.note === '메모';
+    R.human = m2.state === '정비' && JSON.stringify(m2.st_ev) === JSON.stringify(MK) && m3.state === '운행';
+    R.imPath = /fix: function\(m, x, pre\)\{ vehDueMergeKeep\(m, pre, x\); vehEvMergeKeep\(m, pre, x\);/.test(f6(src, 'mergeVeh'));
+    R.ok = Object.keys(R).every((k) => R[k] === true);
+    return R;
+  };
+  const RC6 = runC6(html);
+  T('C224(C185 판6 검토 C) 차량 통째 병합(실행 — 실제 mergeVeh·vehEvMergeKeep): 화면 줄이 표식 모름·상태 = 표식 전 상태 = 상태·사건일·표식 서버 것(다른 칸은 화면) · 화면이 상태를 고침 = 화면 그대로 · 표식 아는 되돌림 = 화면 그대로 · 칸 단위 병합(fix)도 같은 짝', RC6.ok, JSON.stringify(RC6));
+  const MC6 = [['        vehEvMergeKeep(m, cur, x);   // C224(판6 검토 C)', ''], ['    if (nz(local.state) === nz(mk.prev) && nz(remote.state) !== nz(local.state)){', '    if (false){'], ['vehDueMergeKeep(m, pre, x); vehEvMergeKeep(m, pre, x);', 'vehDueMergeKeep(m, pre, x);']];
+  const kC6 = MC6.map(([x, y]) => { try { return runC6(mu6(x, y)).ok; } catch (e) { return 'err ' + e.message; } });
+  T('C224(C185 판6 검토 C) 결함 사본 ' + kC6.length + '개(통째 병합 부름 걷음 · prev 대조 걷음 · 칸 단위 부름 걷음) = 모두 ✗', kC6.every((v) => v === false), JSON.stringify(kC6));
   // ② 정적·작은 실행: 지시함 구분 칸 · 병합 묶음 · 공통 길 응답 칸 · doSaveVeh가 응답 표식을 맞춤 · 표/엑셀에 칸 더하지 않음 · 폰 16px 규칙 안
   const chk62 = (src) => {
     const o = {};

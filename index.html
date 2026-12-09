@@ -12182,7 +12182,7 @@
     g("vehCeqKind").value = (v && v.ceq_kind) || ""; g("vehCeqYear").value = (v && v.ceq_year) || "";
     // P1 판38: 검사 기록 칸 — 수검일·신청일은 '이번' 갱신 몫이라 늘 빈 칸으로, 연장(유예) 만료일은 차량 줄 값(다음 갱신 때 기록으로 옮겨지고 비워짐)
     [["vehInspDone", ""], ["vehInspApply", ""], ["vehInspExt", (v && vehRealDate(v.insp_ext)) ? v.insp_ext : ""]].forEach(function(p){ var el = g(p[0]); if (el) el.value = p[1]; });
-    vehModalSnap = {}; VEH_MODAL_IDS.forEach(function(id){ vehModalSnap[id] = vehModalVal(id); });   // 연 순간의 창 값 — 저장 때 이와 같은 칸은 손대지 않음(검토 반영) · 8차-e: 아래 다시 그리기보다 먼저(숨은 칸을 이 값으로 되돌림 — 다시 그리기는 칸 값을 바꾸지 않음)
+    vehModalSnap = {}; VEH_MODAL_IDS.forEach(function(id){ vehModalSnap[id] = vehModalVal(id); }); if (g("vehEvDate")) g("vehEvDate").evk = null;   // 연 순간의 창 값 — 저장 때 이와 같은 칸은 손대지 않음(검토 반영) · 8차-e: 아래 다시 그리기보다 먼저(숨은 칸을 이 값으로 되돌림 — 다시 그리기는 칸 값을 바꾸지 않음)
     vehModalLawRefresh();
   }
   // 창을 연 순간 값과 같은 칸은 저장 때 손대지 않는다 — 옛 문서의 빈 운전자 키·없는 상세 키가 지워지거나 생기지 않고(감사 가짜 변경 0),
@@ -12259,7 +12259,10 @@
   function vehEvSync(){
     var x = vehEvTxt(vehModalVal("vehState").trim()), box = document.getElementById("vehEvBox"), el = document.getElementById("vehEvDate"), was = typeof vehModalSnap.vehEvDate === "string" ? vehModalSnap.vehEvDate : "", e;
     if (box) box.style.display = x ? "" : "none";
-    if (!x){ if (el && (el.value !== was || (el.validity && el.validity.badInput === true))) el.value = was; return; }   // 숨으면 창을 연 순간 값으로(덜 채운 날 포함)
+    var k0 = typeof vehModalSnap.vehState === "string" ? vehModalSnap.vehState.trim() : "", k = vehModalVal("vehState").trim();
+    if (!x){ if (el && (el.value !== was || (el.validity && el.validity.badInput === true))) el.value = was; if (el) el.evk = k0; return; }   // 숨으면 창을 연 순간 값으로(덜 채운 날 포함)
+    // 검토 D: 칸 값의 종류(매각일 ↔ 말소 사유일)가 바뀌면 비움 · 창을 연 순간 종류로 돌아오면 그 값(evk = 지금 칸 값이 어느 상태의 날인지 — 창을 열 때 연 순간 상태)
+    if (el && (el.evk === undefined || el.evk === null ? k0 : el.evk) !== k){ el.value = k === k0 ? was : ""; el.evk = k; }
     e = document.getElementById("vehEvLbl"); if (e) e.textContent = x.l;
     e = document.getElementById("vehEvHint"); if (e) e.textContent = x.h;
   }
@@ -12376,6 +12379,18 @@
       m.due_set = Object.assign({}, (m.due_set && typeof m.due_set === "object") ? m.due_set : {}); m.due_set[f] = mk;
     });
   }
+  // C224(C185 판6 검토 C): 상태 표식 st_ev{s, prev, at}(서버 vehEvGuard가 찍음)의 짝 — vehDueMergeKeep과 같은 꼴
+  //   이 화면 줄이 서버 표식을 모르고(at 다름·없음) 상태가 바꾸기 전 값(prev) 그대로면 상태·사건일을 서버 값으로 · 표식은 서버 것(통째 병합에서 화면 쪽이 이겨 '표식은 서버 것 + 상태는 낡은 값'으로 섞이지 않게)
+  //   이 화면이 상태를 다른 값으로 고쳤으면 사람 편집이라 그대로(서버 가드도 같은 규칙)
+  function vehEvMergeKeep(m, local, remote){
+    var mk = remote && remote.st_ev, lm = local && local.st_ev, nz = function(s){ return s == null ? "" : String(s); };
+    if (!mk || typeof mk !== "object" || !(Number(mk.at) > 0) || (lm && typeof lm === "object" && lm.at === mk.at)) return;
+    if (nz(local.state) === nz(mk.prev) && nz(remote.state) !== nz(local.state)){
+      m.state = remote.state;
+      if (remote.ev_date === undefined) delete m.ev_date; else m.ev_date = remote.ev_date;
+    }
+    m.st_ev = mk;   // 사람 편집이 이긴 줄도 서버 표식을 실음 — 서버는 '표식을 아는 사본'의 사람 편집으로 받아 다시 판단(vehDueMergeKeep의 due_set과 같음)
+  }
   // P1 판27 검토: 검사 갱신 기록(insp_log) 합집합 — (at·confirmed·src)가 같으면 한 줄, at 순, 최근 12개. 서버 gw-data vehLogUnion과 같은 규칙
   function vehLogUnion(a, b){
     var seen = {}, out = [];
@@ -12406,7 +12421,7 @@
       grp: [["state", "ev_date"]],   // C224(C185 판6): 상태와 그 사건일은 한 덩어리(칸마다 고르면 '운행(이 화면) + 매각일(다른 기기)'처럼 갈라짐)
       skip: { insp_log: 1 },
       gone: 1,   // 다른 기기가 영구 삭제한 차량을 이 화면이 안 고쳤으면 되살리지 않음
-      fix: function(m, x, pre){ vehDueMergeKeep(m, pre, x); if (Array.isArray(pre.insp_log) || Array.isArray(x.insp_log)) m.insp_log = vehLogUnion(x.insp_log, pre.insp_log); }
+      fix: function(m, x, pre){ vehDueMergeKeep(m, pre, x); vehEvMergeKeep(m, pre, x); if (Array.isArray(pre.insp_log) || Array.isArray(x.insp_log)) m.insp_log = vehLogUnion(x.insp_log, pre.insp_log); }
     });
     var byId = {};
     (local || []).forEach(function(v){ if (v && v.id) byId[v.id] = v; });
@@ -12418,6 +12433,7 @@
         var w = (x.updated || "") > (cur.updated || "") ? x : cur;
         var m = Object.assign({}, (w===x?cur:x), w);
         vehDueMergeKeep(m, cur, x);   // P1 판2 검토(S1)
+        vehEvMergeKeep(m, cur, x);   // C224(판6 검토 C)
         if (Array.isArray(cur.insp_log) || Array.isArray(x.insp_log)) m.insp_log = vehLogUnion(x.insp_log, cur.insp_log);   // P1 판27 검토: 검사 갱신 기록은 양쪽 합집합(같은 날 로컬 줄이 이겨도 서버 기록이 지워지지 않게 — 서버 vehLogKeep와 같은 규칙)
         if (cur.del === 1 || x.del === 1) m.del = mergeDel(cur, x);
         byId[x.id] = m;
