@@ -3477,6 +3477,12 @@
       <option value="말소예정">말소예정</option>
       <option value="매각">매각</option>
     </select>
+    <!-- C224(C185 판6 · 시안 C185 사건일 칸): 매각일·말소 사유일 칸 1개 — 상태가 매각·말소예정일 때만 보임 · 동작은 @veh-law 구간 vehEvSync·saveVehFromModal -->
+    <div id="vehEvBox" style="display:none;">
+      <span class="fld-label" id="vehEvLbl">매각일</span>
+      <input type="date" id="vehEvDate">
+      <div class="veh-hint" id="vehEvHint"></div>
+    </div>
     <input type="text" id="vehInsurer" placeholder="보험사 (선택)" autocomplete="off">
     <div class="veh-hint" id="vehInsHint" style="display:none;"></div>
     <input type="text" id="vehNote" placeholder="메모 (선택)" autocomplete="off">
@@ -4569,7 +4575,7 @@
       }
       if (gStale){ if (gOld === undefined) delete _colBase[col]; else _colBase[col] = gOld; }
       // register_warn(문서함 v314): 저장은 됐는데 등재 결재 카드 자동 상신이 실패한 건수 — saveDocuments가 직원에게 알린다(관리자 결재함 폴이 자동 복구)
-      return _ghResp(200, { content: { sha: "gw" }, register_warn: (res.body && res.body.register_warn) || 0, lic_kept: (res.body && Array.isArray(res.body.lic_kept)) ? res.body.lic_kept : null, con_kept: (res.body && Array.isArray(res.body.con_kept)) ? res.body.con_kept : null, leave_kept: (res.body && Array.isArray(res.body.leave_kept)) ? res.body.leave_kept : null, task_kept: (res.body && Array.isArray(res.body.task_kept)) ? res.body.task_kept : null });   // C240 A-2a leave_kept: 서버가 받지 않은 휴가 줄 — doSaveLeaves가 다시 읽음   // P1 판24 5차 con_kept: 계약 저장에서 서버가 승인 차수를 지킨 단계   // P1 판28 검토 2: 인허가 저장에서 서버가 담당 단추 기준일을 지킨 행
+      return _ghResp(200, { content: { sha: "gw" }, register_warn: (res.body && res.body.register_warn) || 0, lic_kept: (res.body && Array.isArray(res.body.lic_kept)) ? res.body.lic_kept : null, con_kept: (res.body && Array.isArray(res.body.con_kept)) ? res.body.con_kept : null, leave_kept: (res.body && Array.isArray(res.body.leave_kept)) ? res.body.leave_kept : null, task_kept: (res.body && Array.isArray(res.body.task_kept)) ? res.body.task_kept : null, veh_ev: (col === "vehicles" && !gStale && res.body && Array.isArray(res.body.veh_ev)) ? res.body.veh_ev : null });   // C224 veh_ev: 차량 저장에서 서버가 찍거나 지운 상태 표식(세션이 바뀐 뒤 늦은 응답은 넘기지 않음)   // C240 A-2a leave_kept: 서버가 받지 않은 휴가 줄 — doSaveLeaves가 다시 읽음   // P1 판24 5차 con_kept: 계약 저장에서 서버가 승인 차수를 지킨 단계   // P1 판28 검토 2: 인허가 저장에서 서버가 담당 단추 기준일을 지킨 행
     }, function(e){ if (imV) imSvEnd(imV); throw e; });
   };
 
@@ -5979,6 +5985,7 @@
     var p, sh, lg;
     if (t.auto_key){
       p = taskSheetPrefix(t); sh = TASK_AUTO_SHORT[p] || "";
+      if (p === "veh:" && String(t.auto_key).split(":")[2] === "ev") sh = "차량 등록";   // C224(C185 판6 검토 19): 매각·말소 지시(키 셋째 마디 ev — 서버가 만듦) — 검사·보험 지시는 그대로 '차량 만기'
       lg = (typeof ASSIGN_PREFIX_TXT === "object" && ASSIGN_PREFIX_TXT && ASSIGN_PREFIX_TXT[p]) || "";
       return { auto: true, h: sh, f: sh ? "자동 · " + sh : "자동", tip: lg ? "배정표 이름: " + lg : "자동 지시", long: lg || sh || "자동 지시" };
     }
@@ -12180,13 +12187,13 @@
   }
   // 창을 연 순간 값과 같은 칸은 저장 때 손대지 않는다 — 옛 문서의 빈 운전자 키·없는 상세 키가 지워지거나 생기지 않고(감사 가짜 변경 0),
   //   창이 열린 사이 동기화로 들어온 다른 칸 값을 창 값으로 되돌리지 않음. 사람이 바꾼 칸만 옮김(지운 칸은 키째).
-  var VEH_MODAL_IDS = ["vehNo", "vehKind", "vehInsp", "vehIns", "vehState", "vehInsurer", "vehNote", "vehAcq", "vehNodoc", "vehType", "vehOwn", "vehPermit", "vehDriver", "vehCo", "vehBiz", "vehSize", "vehRegDate", "vehCeqKind", "vehCeqYear", "vehInspDone", "vehInspApply", "vehInspExt"];
+  var VEH_MODAL_IDS = ["vehNo", "vehKind", "vehInsp", "vehIns", "vehState", "vehEvDate", "vehInsurer", "vehNote", "vehAcq", "vehNodoc", "vehType", "vehOwn", "vehPermit", "vehDriver", "vehCo", "vehBiz", "vehSize", "vehRegDate", "vehCeqKind", "vehCeqYear", "vehInspDone", "vehInspApply", "vehInspExt"];   // C224: 매각일·말소 사유일 칸(vehEvDate)은 상태 칸 다음에
   var vehModalSnap = {};
   function vehModalVal(id){ var el = document.getElementById(id); return el ? String(el.value == null ? "" : el.value) : ""; }
   function vehModalChanged(isNew){ return function(id){ return isNew || vehModalVal(id) !== vehModalSnap[id]; }; }
   function vehModalDateWhy(ch){   // 바꾼 날짜 칸이 달력에 없으면 안내 글(저장 안 함)
     //   P1 판38 검사 기록 칸 셋 포함 — 셋째 값 1 = 8차-e: 처음 값과 같은 빈 칸(수검일·신청일은 늘 빈 칸으로 열림)에 덜 채운 날도 안내(숨은·잠긴 칸은 vehModalInspSync가 처음 값으로 되돌려 둠)
-    var D = [["vehInsp", "검사 만기"], ["vehIns", "보험 만기"], ["vehRegDate", "최초등록일"], ["vehInspDone", "수검일", 1], ["vehInspApply", "검사 신청일", 1], ["vehInspExt", "연장(유예) 만료일", 1]];
+    var D = [["vehInsp", "검사 만기"], ["vehIns", "보험 만기"], ["vehRegDate", "최초등록일"], ["vehInspDone", "수검일", 1], ["vehInspApply", "검사 신청일", 1], ["vehInspExt", "연장(유예) 만료일", 1], ["vehEvDate", (vehEvTxt(vehModalVal("vehState")) || { l: "매각일" }).l, 1]];   // C224: 매각일·말소 사유일(숨은 동안은 vehEvSync가 처음 값으로 되돌려 둠)
     // C280: 덜 채운 날·없는 날(값 빈 글자 + badInput)은 '지움'이 아니라 틀린 입력 — 도우미로 먼저 거름(종전엔 빈 글자라 통과해 만기·등록일이 지워짐). 값이 있는 칸은 종전 판정·안내 글 그대로
     var inb = D.filter(function(p){ var r = dateFieldRead(document.getElementById(p[0])); return (ch(p[0]) || p[2]) && !r.ok && r.bad === "input"; });
     if (inb.length) return inb.map(function(p){ return p[1]; }).join("·") + " — " + DATE_FIELD_WHY;
@@ -12242,7 +12249,22 @@
     if (logged){ if (v.insp_ext === logged || ch("vehInspExt")) vehSetOpt(v, "insp_ext", ""); return; }
     if (ch("vehInspExt")) vehSetOpt(v, "insp_ext", vehRealDate(vehModalVal("vehInspExt").trim()) ? vehModalVal("vehInspExt").trim() : "");
   }
+  // C224(C185 판6 · 시안 C185 사건일 칸 ②표): 상태 → 칸 이름·안내 글(매각·말소예정만 — 그 밖은 null = 칸 없음)
+  function vehEvTxt(state){
+    if (state === "매각") return { l: "매각일", h: "차를 판 날(매매한 날)입니다. 이 날부터 이전등록(건설기계는 변경신고) 확인 기한을 셉니다." };
+    if (state === "말소예정") return { l: "말소 사유일", h: "폐차·멸실처럼 말소할 일이 생긴 날입니다. 아직 생기지 않았으면 비워 두고, 생긴 날 넣어 주세요." };
+    return null;
+  }
+  // 칸 보이기 — 숨은 동안은 창을 연 순간 값으로 되돌림(덜 채운 날 포함 — 숨은 칸이 저장을 막거나 바뀐 칸으로 세지 않게 · vehModalInspSync와 같은 규칙)
+  function vehEvSync(){
+    var x = vehEvTxt(vehModalVal("vehState").trim()), box = document.getElementById("vehEvBox"), el = document.getElementById("vehEvDate"), was = typeof vehModalSnap.vehEvDate === "string" ? vehModalSnap.vehEvDate : "", e;
+    if (box) box.style.display = x ? "" : "none";
+    if (!x){ if (el && (el.value !== was || (el.validity && el.validity.badInput === true))) el.value = was; return; }   // 숨으면 창을 연 순간 값으로(덜 채운 날 포함)
+    e = document.getElementById("vehEvLbl"); if (e) e.textContent = x.l;
+    e = document.getElementById("vehEvHint"); if (e) e.textContent = x.h;
+  }
   function vehModalLawRefresh(){
+    vehEvSync();   // C224: 매각일·말소 사유일 칸(상태를 바꿀 때마다 — vehState 배선이 이 함수를 부름)
     vehModalInspSync();   // 8차-e 규칙 ①: 숨은(잠긴) 검사 기록 칸 값은 없는 것 — 아래 칩·안내도 그 값으로
     var f = vehModalForm(), ceq = f.size === "건설기계", ins = vehInsShow(f.insurer), el;
     ["vehCeqKind", "vehCeqYear"].forEach(function(id){ el = document.getElementById(id); if (el){ el.disabled = !ceq; el.placeholder = ceq ? (id === "vehCeqYear" ? "연식(예: 2015)" : "기종(예: " + vehCeqKindEg() + ")") : "건설기계만"; } });
@@ -12380,7 +12402,8 @@
     //   이름표 = 차량 수정 창 칸 글 · 공용 부품이 없는 곳(옛 검사 틀)은 아래 종전 규칙
     if (typeof imMerge === "function") return imMerge("vehicles", local, remote, {
       name: function(v){ return v.no || "차량"; },
-      lbl: { no: "차량번호", kind: "상세", type: "차종", own: "소유", permit: "허가 종류", driver: "운전자", co: "시행 회사", biz: "사업용 여부", size: "규모", reg_date: "최초등록일", ceq_kind: "기종 · 연식", ceq_year: "기종 · 연식", insp_due: "검사 만기", insp_ext: "연장(유예) 만료일", ins_due: "보험 만기", state: "상태", insurer: "보험사", note: "메모", acq_price: "취득가액", nodoc_amt: "무자료금액", history: "점검·수리 이력" },
+      lbl: { no: "차량번호", kind: "상세", type: "차종", own: "소유", permit: "허가 종류", driver: "운전자", co: "시행 회사", biz: "사업용 여부", size: "규모", reg_date: "최초등록일", ceq_kind: "기종 · 연식", ceq_year: "기종 · 연식", insp_due: "검사 만기", insp_ext: "연장(유예) 만료일", ins_due: "보험 만기", state: "상태", insurer: "보험사", note: "메모", acq_price: "취득가액", nodoc_amt: "무자료금액", history: "점검·수리 이력", ev_date: "매각일·말소 사유일" },
+      grp: [["state", "ev_date"]],   // C224(C185 판6): 상태와 그 사건일은 한 덩어리(칸마다 고르면 '운행(이 화면) + 매각일(다른 기기)'처럼 갈라짐)
       skip: { insp_log: 1 },
       gone: 1,   // 다른 기기가 영구 삭제한 차량을 이 화면이 안 고쳤으면 되살리지 않음
       fix: function(m, x, pre){ vehDueMergeKeep(m, pre, x); if (Array.isArray(pre.insp_log) || Array.isArray(x.insp_log)) m.insp_log = vehLogUnion(x.insp_log, pre.insp_log); }
@@ -12412,8 +12435,17 @@
       if (resp.status === 401){ clearToken(); showTokenScreen(true); return; }
       if (resp.status === 409 || resp.status === 422){ return resolveVehConflictAndRetry(); }
       if (!resp.ok) throw new Error("HTTP " + resp.status);
-      return resp.json().then(function(json){ vehSha = json.content && json.content.sha; setOffline(false, "vehicles"); saveVehiclesCache(); if (typeof vehSaveTimer === "undefined" || !vehSaveTimer) vehPending = false; if (json.write_denied) saveDeniedToast("차량", json.deny); });   // P1 판24j 검토: 저장 타이머가 걸려 있으면 대기 표시를 남김(판24i 지시와 같은 꼴) · C331: 거절 표시를 읽어 글
+      return resp.json().then(function(json){ vehSha = json.content && json.content.sha; setOffline(false, "vehicles"); if (json.veh_ev) vehEvApply(json.veh_ev); saveVehiclesCache(); if (typeof vehSaveTimer === "undefined" || !vehSaveTimer) vehPending = false; if (json.write_denied) saveDeniedToast("차량", json.deny); });   // P1 판24j 검토: 저장 타이머가 걸려 있으면 대기 표시를 남김(판24i 지시와 같은 꼴) · C331: 거절 표시를 읽어 글
     }).catch(function(e){ saveBandFail("vehicles", e); });
+  }
+  // C224(C185 판6): 저장 응답의 상태 표식(서버만 찍는 st_ev — 찍음·지움)을 그 차 줄과 받은 사본에 — 같은 화면의 다음 저장(예: 바로 운행으로 되돌림)이 서버 낡은 사본 가드에 걸리지 않게
+  function vehEvApply(list){
+    (Array.isArray(list) ? list : []).forEach(function(x){
+      var v = x && typeof x.id === "string" ? findVeh(x.id) : null, m = x && x.st_ev && typeof x.st_ev === "object" ? x.st_ev : null;
+      if (!v) return;
+      if (m) v.st_ev = m; else delete v.st_ev;
+      if (typeof imBaseAdvance === "function") imBaseAdvance("vehicles", x.id, { st_ev: m || undefined });
+    });
   }
   function resolveVehConflictAndRetry(){
     var imG0 = (typeof imSt === "function") ? imSt("vehicles").gen : 0;
@@ -12440,6 +12472,7 @@
     document.getElementById("vehAdminFields").style.display = isAdmin() ? "block" : "none";
     document.getElementById("vehAcq").value = (v && v.acq_price != null) ? v.acq_price : "";
     document.getElementById("vehNodoc").value = (v && v.nodoc_amt != null) ? v.nodoc_amt : "";
+    document.getElementById("vehEvDate").value = (v && isDate(v.ev_date)) ? v.ev_date : "";   // C224: 매각일·말소 사유일(창을 연 순간 값 — 아래 vehModalAttrFill이 처음 값으로 적어 둠)
     vehModalAttrFill(v);   // P1 판26 속성 칸·법정 제안 줄·보험사 표시 안내(@veh-law)
     document.getElementById("vehDelete").style.display = v ? "block" : "none";
     document.getElementById("vehBackdrop").classList.add("show");
@@ -12457,6 +12490,9 @@
     // P1 판38: 검사 기록 칸(수검일·신청일·연장 만료일) 확인 — 오늘 뒤·순서·종전 만기 앞·만기를 안 바꾼 수검일이면 안내만(저장 안 함)
     var whyInsp = typeof vehModalInspWhy === "function" ? vehModalInspWhy(ch, inspPrev) : "";
     if (whyInsp){ alert(whyInsp); return; }
+    // C224(C185 판6 · 시안 ②표): 매각으로 바꾸는 저장 ∧ 소유가 지입 아님 ∧ 매각일 빈칸 = 저장 안 함(말소예정·지입 차는 비워도 저장)
+    var evSt = document.getElementById("vehState").value;
+    if (evSt === "매각" && (isNew || ch("vehState")) && vehModalVal("vehOwn").trim() !== "지입" && !dateFieldRead(document.getElementById("vehEvDate")).v){ alert("매각일을 넣어 주세요."); return; }
     if (!isNew && !VEH_MODAL_IDS.some(ch)){ closeVehModal(); return; }   // 바꾼 칸 없음 = 저장 안 함(문서 그대로)
     if (!v){ v = { id: genId("v"), created: todayStr() }; vehicles.push(v); }
     if (ch("vehNo")) v.no = no;
@@ -12465,6 +12501,9 @@
     if (ch("vehInsp")) v.insp_due = dateFieldRead(document.getElementById("vehInsp")).v || null;   // C280: 위 vehModalDateWhy가 틀린 입력을 이미 막음 — 읽기도 도우미로
     if (ch("vehIns")) v.ins_due = dateFieldRead(document.getElementById("vehIns")).v || null;
     if (ch("vehState")) v.state = document.getElementById("vehState").value;
+    // C224: 사건일 — 칸이 보일 때(매각·말소예정) 바꾼 칸만 · 상태를 두 상태 밖으로 바꾸면 키째 지움(빈 칸은 키 안 만듦)
+    if (vehEvTxt(v.state)){ if (ch("vehEvDate")) vehSetOpt(v, "ev_date", dateFieldRead(document.getElementById("vehEvDate")).v || ""); }
+    else if (ch("vehState")) vehSetOpt(v, "ev_date", "");
     if (ch("vehInsurer")) v.insurer = document.getElementById("vehInsurer").value.trim();
     if (ch("vehNote")) v.note = document.getElementById("vehNote").value.trim();
     if (isAdmin()){   // 관리자 전용 필드 — 비관리자 저장은 서버가 기존값 보존
@@ -36476,6 +36515,7 @@ function dutyStage(nx){
     if (s.no_who) p.push("담당이 없어 만들지 않을 " + s.no_who + "건");
     if (s.no_due) p.push("기한 없이 " + s.no_due + "건");
     var leaveSum = !!(s.ref && s.ref.past12_leave !== undefined);   // C185 판3 검토 반영 4: 퇴사 요약은 사람 수(명)
+    var vehEvSum = !!(s.ref && s.ref.veh_new !== undefined);   // C224(C185 판6): 매각·말소 참고 수(차 수 — 대)
     if (s.old) p.push("켠 날보다 앞선 일이라 뺀 " + s.old + (leaveSum ? "명" : "건"));
     if (s.gone) p.push("지워진 지시와 같아 다시 만들지 않는 " + s.gone + "건");
     if (s.marked) p.push("날짜·상태가 바뀌어 확인 표시가 붙은 옛 지시 " + s.marked + "건");
@@ -36485,6 +36525,16 @@ function dutyStage(nx){
     if (ceqTxt) p.push(ceqTxt);
     if (rf.ks_win !== undefined) p.push((Number(rf.ks_win) ? "기간 안" : "기간 전(1/15~2/15)") + " · 지난해 끝난 현장 " + (Number(rf.ks_done) || 0) + "곳(번호 있음 " + (Number(rf.ks_numbered) || 0) + " · 계약별 할 일 있음 " + (Number(rf.ks_task) || 0) + ") → 지금 세면 대상 " + (Number(rf.ks_target) || 0) + "곳" + (Number(rf.ks_no_end) ? " · 끝난 날이 빈 종결 " + Number(rf.ks_no_end) + "곳(세지 않음)" : "") + " · 미리 보기: 올해 끝난 현장으로 세면 " + (Number(rf.ks_preview) || 0) + "곳");   // C185 판5 참고 수
     if (Number(rf.bg_off)) p.push("인사 근거 승격 전이라 기한 없이");
+    if (vehEvSum){   // C224(C185 판6) 차량 매각·말소 참고 수
+      var vq = ["상태를 매각·말소예정으로 바꾼 차 " + (Number(rf.veh_new) || 0) + "대" + (Number(rf.veh_del) ? "(지운 차 " + Number(rf.veh_del) + "대 포함)" : "")];
+      if (Number(rf.veh_no_date)) vq.push("날짜가 비어 아직 세지 않은 " + Number(rf.veh_no_date) + "대");
+      if (Number(rf.veh_jiip)) vq.push("지입이라 지시 없는 " + Number(rf.veh_jiip) + "대");
+      if (Number(rf.veh_no_size)) vq.push("규모가 비어 기한 없이 " + Number(rf.veh_no_size) + "대");
+      if (Number(rf.veh_waste)) vq.push("폐기물 감차 신고를 더한 " + Number(rf.veh_waste) + "대");
+      if (Number(rf.veh_bg_off)) vq.push("차량 근거 승격 전이라 기한 없이");
+      vq.push("참고: 지금 매각 " + (Number(rf.veh_sold) || 0) + "대·말소예정 " + (Number(rf.veh_dereg) || 0) + "대(켠 뒤 상태를 바꾼 차만 — 소급 없음)");
+      p.push(vq.join(" · "));
+    }
     if (rf.past12 !== undefined) p.push("참고: 지난 12개월 입사 " + (Number(rf.past12) || 0) + "명(켠 뒤 일만 — 소급 없음)");
     if (Number(rf.rejoin_mark)) p.push("재입사 표식이 찍힌 " + Number(rf.rejoin_mark) + "명(입사 쪽에서 셈)");   // C185 판3 퇴사 규칙 참고 수
     if (rf.past12_leave !== undefined) p.push("참고: 지난 12개월 퇴사 " + (Number(rf.past12_leave) || 0) + "명(지시는 켠 뒤 퇴사일을 새로 저장한 일만 — 소급 없음)");
