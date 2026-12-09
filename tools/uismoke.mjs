@@ -14135,7 +14135,7 @@ try {
       'function gwCall(fn, body){ E.calls.push(body.action); var r = typeof E.gw === "function" ? E.gw(body) : { status: 500, body: {} }; return { then: function(f){ f(r); return { catch: function(){} }; } }; }'].join('\n');
     const api = new Function('E', 'document', pre + '\n' + blk + '\nreturn { VEH_LAW: VEH_LAW, VEH_COLS: VEH_COLS, cols: vehColsNow, calc: vehLawCalc, of: vehLawOf, tag: vehLawTag, badge: vehLawBadge, foot: vehLawFoot, add: vehAddMonths, logE: vehLawLogEntry, push: vehLawLogPush, arg: vehLawArg, load: vehLawLoad, ins: vehInsShow, pass: vehSheetPass, en: vehEnumValues, det: vehDetailHtml, open: openVehModal, save: saveVehFromModal, veh: findVeh, refresh: vehModalLawRefresh };')(E, { getElementById: el });
     const R = {};
-    const fill = (id, vals) => { api.open(id); Object.keys(vals || {}).forEach((k) => { el(k).value = vals[k]; }); api.refresh(); };
+    const fill = (id, vals) => { api.open(id); Object.keys(vals || {}).forEach((k) => { el(k).value = vals[k]; if (k === 'vehState') api.refresh(); }); api.refresh(); };   // C224 검토 D: 상태 칸은 고르는 순간 배선(change → vehModalLawRefresh)이 돎 — 실제 화면 순서대로(상태 → 그 뒤 매각일)
     const keysOf = (o) => Object.keys(o).sort().join(',');
     // ── 판26 ② 옛 문서 열기·그대로 저장 = 문서 그대로(updated도 · 빈 운전자 키 남음·없는 상세 키 안 생김 = 감사 변경 0) — 검토 반영
     E.vehicles.push(OLD_P());
@@ -22524,7 +22524,7 @@ try {
   };
   const RC6 = runC6(html);
   T('C224(C185 판6 검토 C) 차량 통째 병합(실행 — 실제 mergeVeh·vehEvMergeKeep): 화면 줄이 표식 모름·상태 = 표식 전 상태 = 상태·사건일·표식 서버 것(다른 칸은 화면) · 화면이 상태를 고침 = 화면 그대로 · 표식 아는 되돌림 = 화면 그대로 · 칸 단위 병합(fix)도 같은 짝', RC6.ok, JSON.stringify(RC6));
-  const MC6 = [['        vehEvMergeKeep(m, cur, x);   // C224(판6 검토 C)', ''], ['    if (nz(local.state) === nz(mk.prev) && nz(remote.state) !== nz(local.state)){', '    if (false){'], ['vehDueMergeKeep(m, pre, x); vehEvMergeKeep(m, pre, x);', 'vehDueMergeKeep(m, pre, x);']];
+  const MC6 = [['        vehEvMergeKeep(m, cur, x);   /' + '/ C224(판6 검토 C)', ''], ['    if (nz(local.state) === nz(mk.prev) && nz(remote.state) !== nz(local.state)){', '    if (false){'], ['vehDueMergeKeep(m, pre, x); vehEvMergeKeep(m, pre, x);', 'vehDueMergeKeep(m, pre, x);']];
   const kC6 = MC6.map(([x, y]) => { try { return runC6(mu6(x, y)).ok; } catch (e) { return 'err ' + e.message; } });
   T('C224(C185 판6 검토 C) 결함 사본 ' + kC6.length + '개(통째 병합 부름 걷음 · prev 대조 걷음 · 칸 단위 부름 걷음) = 모두 ✗', kC6.every((v) => v === false), JSON.stringify(kC6));
   // ② 정적·작은 실행: 지시함 구분 칸 · 병합 묶음 · 공통 길 응답 칸 · doSaveVeh가 응답 표식을 맞춤 · 표/엑셀에 칸 더하지 않음 · 폰 16px 규칙 안
