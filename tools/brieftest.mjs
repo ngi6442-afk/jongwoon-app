@@ -90,6 +90,13 @@ T('T326 지난 mp3: 오늘 12/9 포함 7일(12/3~) 남기고 12/2·11/3만 · �
   && B.mp3Expired(['brief:mp3:2026-12-31'], '2027-01-06').length === 0 && B.mp3Expired(['brief:mp3:2026-12-30'], '2027-01-06').length === 1, JSON.stringify(B.mp3Expired(mk, '2026-12-09')));
 const ce = B.capState({ azure_chars: 0, claude_tokens: 0, eleven_chars: 8000 });
 T('T326 ElevenLabs 월 상한 8천 자(무료 1만의 80%) · capState eleven_over·pct', B.CAP_ELEVEN_CHARS === 8000 && ce.eleven_over === true && ce.eleven_pct === 100 && B.capState({ eleven_chars: 4000 }).eleven_over === false);
+// 38-C374(v602) 출력 상한 8,000 · 호출 시간 한도 120초 · 생각 블록 수
+T('C374 출력 상한 8,000(첫 요청·길이 재요청 둘 다) · 호출 시간 한도 120초 · effort low 그대로 · thinking 칸은 보내지 않음', B.MAX_TOKENS === 8000 && B.TIMEOUT_MS === 120000 && B.claudeBody(f).max_tokens === 8000
+  && B.retryBody(f, good, { n: 400, dir: 'long' }).max_tokens === 8000 && B.claudeBody(f).output_config.effort === 'low' && !('thinking' in B.claudeBody(f)) && !('thinking' in B.retryBody(f, good, { n: 400, dir: 'long' })));
+T('C374 생각 블록 수: thinking·redacted_thinking만 셈(글이 비어 와도 블록은 셈) · 글 블록·다른 종류 블록·빈 응답 0', B.thinkCount({ content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: 'x' }] }) === 1
+  && B.thinkCount({ content: [{ type: 'redacted_thinking', data: 'd' }, { type: 'thinking', thinking: '', signature: 's' }] }) === 2 && B.thinkCount({ content: [{ type: 'text', text: 'x' }, null] }) === 0 && B.thinkCount(null) === 0 && B.thinkCount({}) === 0
+  && B.thinkCount({ content: [{ type: 'tool_use', id: 't', name: 'x', input: {} }, { type: 'server_tool_use' }] }) === 0
+  && B.thinkCount({ content: 'thinking' }) === 0 && B.thinkCount({ content: { type: 'thinking' } }) === 0);   // 배열이 아닌 content에도 던지지 않음
 const t355 = Date.now(), lsh = B.numShape('1'.repeat(34), ['1', '11', '111']), msh = B.numShape('1'.repeat(24), ['1', '11', '111']);
 T('C355 꼴 셈이 길게 안 걸림: 34자리 = other(24자 넘음 바로) · 24자리 = joined(기억으로 셈) · 합쳐 1초 안', lsh === 'other' && msh === 'joined' && Date.now() - t355 < 1000, lsh + ' ' + msh + ' ' + (Date.now() - t355) + 'ms');
 

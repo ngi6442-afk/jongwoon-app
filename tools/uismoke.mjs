@@ -27417,11 +27417,11 @@ try {
     const FT = ["`veh_event`", "원장 C224", "`planVehEvent`"];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const MAN = "<li>(2026-12 v601) 차를 팔았거나 말소할 일이 생기면 수정 창의 <b>상태</b>를 매각 또는", MAN2 = "<li><b>범위 밖 자동 지시 — 차량 매각·말소</b> (2026-12 v601) — 차량 매각·말소 지", MAN3 = "(2026-12 v601) 차량 매각·말소 지시의 담당은 '차량 만기' ";
-    const ok = /기준: v601 \(2026-12-09\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 12 && gate.length === 2 && scr.length === 10 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 601 && ftv.length > 0 && mF.length === 0 && cb.length === 12 && gate.length === 2 && scr.length === 10 && !cb.some((l) => /\(PM/.test(l))
       && d.man.indexOf(MAN) > 0 && !/veh_event|evrules|planVehEvent|vehEv|st_ev|ev_date|ASSIGN_NEEDED|autotask|AUTOTASK|gwCall|veh:|PM|srv|markKind|mergeVeh/.test(cut(d.man, MAN, '\n')) && d.man.indexOf(MAN2) > 0 && !/veh_event|evrules|planVehEvent|vehEv|st_ev|ev_date|ASSIGN_NEEDED|autotask|AUTOTASK|gwCall|veh:|PM|srv|markKind|mergeVeh/.test(cut(d.man, MAN2, '\n')) && d.man.indexOf(MAN3) > 0
       && d.cl.indexOf('**C185 판6(v601') > 0
       && FIX601.every((x) => d.ix.split(x).length === 2)
-      && /SHELL_CACHE = 'jw-shell-v601'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 601;   // v602(38-C374)부터 이상 비교
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, fix: FIX601.map((x) => d.ix.split(x).length - 1) } };
   };
   const r601 = chk601(D601);
@@ -27434,6 +27434,36 @@ try {
   T('v601 문서·판 번호(정확 검사): FEATURES 기준 v601 (2026-12-09)·v601 절(C185 판6) · TESTLIST v601 칸 12(화면·운영 확인 10 · 게이트 [x] 2) · MANUAL 점검 카드 줄·배정표 문장·차량 담당 안내(내부 이름 0) · CLAUDE.md 한 줄 · 고정 글 4줄 한 번씩 · sw jw-shell-v601 · 결함 사본(기준 줄·sw·FEATURES 낱말·MANUAL 셋·CLAUDE.md·게이트 칸·고정 글마다) 모두 ✗',
     r601.ok && M601.every((v) => v === false), JSON.stringify({ r: r601.info, mut: M601 }));
 } catch (e) { console.log('  (v601 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v602(38-C374 아침 브리핑 출력 상한 수리): 실행 검사는 brieftest C374 · servertest 'C374' · 여기는 문서·판 번호 정확 검사 + brief.js 원천 다섯 곳
+try {
+  const rd602 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D602 = { ft: rd602('FEATURES.md'), tl: rd602('TESTLIST.md'), sw: rd602('sw.js'), cl: rd602('CLAUDE.md'), bj: rd602('netlify/functions/_lib/brief.js') };
+  const chk602 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v602 (12/10)', '\n### '), tlv = cut(d.tl, '\n## v602 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ['`MAX_TOKENS` 4000 → `8000`', '`TIMEOUT_MS`', '`STOP_max_tokens`', '`think`', '`rawlen`', '원장 38-C374'];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const src = /const MAX_TOKENS = 8000;/.test(d.bj) && /const TIMEOUT_MS = 120000;/.test(d.bj) && d.bj.indexOf("const cut = a.reason === 'STOP_max_tokens';") > 0
+      && d.bj.indexOf('const rb = cut ? body : retryBody(f, a.raw, a.lenFail);') > 0 && d.bj.indexOf('think: thinkCount(json), rawlen: 0 }') > 0;
+    const ok = /기준: v602 \(2026-12-10\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 1 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**38-C374(v602') > 0 && src
+      && /SHELL_CACHE = 'jw-shell-v602'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, src } };
+  };
+  const r602 = chk602(D602);
+  const mu602 = (k, f) => chk602(Object.assign({}, D602, { [k]: f(D602[k]) })).ok;
+  const M602 = [mu602('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v601 (')), mu602('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v601'")),
+    mu602('ft', (s) => s.split('`rawlen`').join('rawlen')),
+    mu602('cl', (s) => s.replace('**38-C374(v602', '38-C374(')),
+    mu602('bj', (s) => s.replace('const MAX_TOKENS = 8000;', 'const MAX_TOKENS = 4000;')),
+    mu602('bj', (s) => s.replace('const TIMEOUT_MS = 120000;', 'const TIMEOUT_MS = 60000;')),
+    mu602('bj', (s) => s.replace("const cut = a.reason === 'STOP_max_tokens';", 'const cut = false;')),
+    mu602('tl', (s) => s.replace('\n- [x] (AI) brieftest C374', '\n- (AI) brieftest C374'))];
+  T('v602 문서·판 번호(정확 검사): FEATURES 기준 v602 (2026-12-10)·v602 절(38-C374) · TESTLIST v602 칸 3(운영 확인 1 · 게이트 [x] 1 · 시험 [x] 1) · CLAUDE.md 한 줄 · sw jw-shell-v602 · brief.js 출력 상한 8,000·시간 한도 120초·상한 재요청·회차 기록 두 칸 · 결함 사본 모두 ✗',
+    r602.ok && M602.every((v) => v === false), JSON.stringify({ r: r602.info, mut: M602 }));
+} catch (e) { console.log('  (v602 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);

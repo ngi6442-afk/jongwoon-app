@@ -11622,7 +11622,7 @@ function J91a(x) { return JSON.stringify(x); }
 
 { // ---- P1 판11 아침 브리핑 문장 길이 실패 수리(착수설명서 판11 · 원장 C101 — 11/8·9·11·12 LENGTH 4회) ----
   //   ① 짧음 → 재요청 1회(프롬프트 '더 길게'·목표 범위) → 통과 ② 짧음 → 재요청도 길이 실패 → 템플릿(호출 2회뿐) ③ 김 → 재요청 프롬프트 '더 짧게'
-  //   ④ 다른 이유(숫자 DIGIT·stop_reason) = 재요청 0 ⑤ 월 상한(첫 호출 토큰까지 더해 넘음) = 재요청 0 ⑥ 기록(brief:log·brief:day)에 길이·방향만(모델 글 0)
+  //   ④ 다른 이유(숫자 DIGIT·출력 상한이 아닌 stop_reason — 출력 상한 max_tokens는 아래 C374) = 재요청 0 ⑤ 월 상한(첫 호출 토큰까지 더해 넘음) = 재요청 0 ⑥ 기록(brief:log·brief:day)에 길이·방향만(모델 글 0)
   //   ⑦ 프롬프트 길이 어긋남 원천: 자리표시 뺀 글 범위 · 종전 "150~250자" 없음 ⑧ 결함 사본(brief.js 한 곳씩 되돌림)이 위 검사에서 실제로 깨짐
   //   실 Claude 호출 0 — global.fetch를 api.anthropic.com 가짜 응답으로(그 밖 주소는 throw), Azure 키는 지워 음성 0(AZURE_ENV_MISSING)
   const fs11 = require('fs'), Mod11 = require('module');
@@ -11671,11 +11671,11 @@ function J91a(x) { return JSON.stringify(x); }
       x = await run11(B, [ok11(LONG), ok11(GOOD)]);
       const ask3 = String(((x.sent[1] || { messages: [] }).messages[2] || {}).content || '');
       o.c = x.doc.mode === 'claude' && x.sent.length === 2 && /더 짧게/.test(ask3) && !/더 길게/.test(ask3) && /길다/.test(ask3) && x.lg.len_fail[0].dir === 'long' && x.lg.len_fail[0].n === B.fillText(LONG, f0).length;
-      // ④ 다른 이유 = 재요청 0(숫자 DIGIT · stop_reason max_tokens · 재요청 회차가 숫자로 떨어짐 = 그 이유로 템플릿)
+      // ④ 다른 이유 = 재요청 0(숫자 DIGIT · 출력 상한이 아닌 끝남 refusal · 재요청 회차가 숫자로 떨어짐 = 그 이유로 템플릿) — 출력 상한(max_tokens)은 38-C374부터 한 번 다시(아래 C374 블록)
       x = await run11(B, [ok11('좋은 아침입니다. 결재 3건입니다. ' + GOOD), ok11(GOOD)]);
       const d1 = x.doc.mode === 'template' && x.doc.reason === 'VERIFY_DIGIT' && x.sent.length === 1 && x.lg.retry === 0 && x.lg.len_fail.length === 0;
-      x = await run11(B, [ok11('', 'max_tokens'), ok11(GOOD)]);
-      const d2 = x.doc.reason === 'STOP_max_tokens' && x.sent.length === 1 && x.lg.retry === 0;
+      x = await run11(B, [ok11('', 'refusal'), ok11(GOOD)]);
+      const d2 = x.doc.mode === 'template' && x.doc.reason === 'STOP_refusal' && x.sent.length === 1 && x.lg.retry === 0;
       x = await run11(B, [ok11(SHORT), ok11('좋은 아침입니다. 결재 3건입니다. ' + GOOD), ok11(GOOD)]);
       const d3 = x.doc.mode === 'template' && x.doc.reason === 'VERIFY_DIGIT' && x.sent.length === 2 && x.lg.retry === 1 && x.lg.len_fail.length === 1;
       o.d = d1 && d2 && d3;
@@ -11706,14 +11706,14 @@ function J91a(x) { return JSON.stringify(x); }
     T('P1 판11 ① 짧음 → 재요청 1회(이전 글 assistant · "더 길게" · 자리표시 뺀 목표 범위 · 채운 뒤 n자) → 통과 · 토큰 두 호출 합 · 기록 retry 1·len_fail [{n, short}]', R11.pre && R11.a, JSON.stringify(R11));
     T('P1 판11 ② 짧음 → 재요청도 짧음 → 템플릿(호출 2회뿐 · VERIFY_LENGTH · len_fail 2건)', R11.b, JSON.stringify(R11));
     T('P1 판11 ③ 김 → 재요청 프롬프트 "더 짧게"·"길다"(더 길게 없음) → 통과 · 방향 long', R11.c, JSON.stringify(R11));
-    T('P1 판11 ④ 다른 이유 = 재요청 0(DIGIT·stop_reason max_tokens) · 재요청 회차가 다른 이유로 떨어지면 그 이유로 템플릿', R11.d, JSON.stringify(R11));
+    T('P1 판11 ④ 다른 이유 = 재요청 0(DIGIT·stop_reason refusal — 출력 상한 max_tokens는 C374) · 재요청 회차가 다른 이유로 떨어지면 그 이유로 템플릿', R11.d, JSON.stringify(R11));
     T('P1 판11 ⑤ 월 상한(첫 호출 토큰까지 더해 넘음) = 재요청 0 · 상한 100만·길이 150~300 그대로', R11.e, JSON.stringify(R11));
     T('P1 판11 ⑥ 기록에 길이·방향만(n·dir 두 칸) — 모델 글 문구 0 · 로그 줄 "LENGTH 김/짧음 n자(기준 150~300)"', R11.f, JSON.stringify(R11));
     T('P1 판11 ⑦ 프롬프트 길이 어긋남 원천: 자리표시 뺀 글 범위(채울 값 합만큼 뺀 수)·채운 뒤 150~300 · 종전 "150~250자" 없음 · 사용자 글 3자리 숫자 0 · 바깥 호출 0', R11.g, JSON.stringify(R11));
     T('P1 판11 ⑨ 재요청 본문 금칙 검사: 첫 글에 대기 결재 제목(금칙어) = 첫 요청 통과(제목 0) · 재요청 본문 scrub 걸림 → 재요청 없이 템플릿(호출 1회·retry 0·len_fail short 1건·로그 "재요청 scrub 걸림")', R11.h, JSON.stringify(R11));
     const MUT11 = [
-      ["  if (!a.lenFail) return tpl(a.reason, a.tokens);\n", "  return tpl(a.reason, a.tokens);\n"],                                                 // 재요청 없음(종전)
-      ["  if (!a.lenFail) return tpl(a.reason, a.tokens);\n", "  if (!a.raw && false) return tpl(a.reason, a.tokens);\n"],                             // 다른 이유도 재요청
+      ["  if (!a.lenFail && !cut) return tpl(a.reason, a.tokens);\n", "  return tpl(a.reason, a.tokens);\n"],                                         // 재요청 없음(종전)
+      ["  if (!a.lenFail && !cut) return tpl(a.reason, a.tokens);\n", "  if (!a.raw && false) return tpl(a.reason, a.tokens);\n"],                     // 다른 이유도 재요청
       ["if ((usage.claude_tokens || 0) + a.tokens >= CAP_CLAUDE_TOKENS)", "if (false)"],                                                                // 상한 무시
       ["  const short = lenFail.dir === 'short';", "  const short = lenFail.dir !== 'short';"],                                                         // 방향 뒤집힘
       ["return { ok: false, code: 'LENGTH', len: t.length,", "return { ok: false, code: 'LENGTH', len: 0,"],                                          // 길이 안 남김
@@ -11723,7 +11723,7 @@ function J91a(x) { return JSON.stringify(x); }
       ["b.messages = [b.messages[0], { role: 'assistant', content: String(raw) }, { role: 'user', content: ask }];", "b.messages = [b.messages[0]];"],   // 재요청에 방향 안 적음
       ["system: systemOf(f), output_config", "system: '공백 포함 150~250자', output_config"],                                                           // 종전 프롬프트
       ["log.push('[문장' + tag + '] 자기검증(채운 뒤) LENGTH ' + (lf.dir === 'short' ? '짧음' : '김') + ' ' + lf.n + '자(기준 ' + LEN_MIN + '~' + LEN_MAX + ')');", "log.push('[문장' + tag + '] LENGTH ' + raw);"],   // 원문을 기록에
-      ["  if (!sc2.ok) { log.push('[문장] 재요청 scrub 걸림 → 템플릿'); return tpl('VERIFY_LENGTH', a.tokens); }\n", ""],                              // 재요청 본문 금칙 검사 걷음
+      ["  if (!sc2.ok) { log.push('[문장] 재요청 scrub 걸림 → 템플릿'); return tpl(cut ? a.reason : 'VERIFY_LENGTH', a.tokens); }\n", ""],              // 재요청 본문 금칙 검사 걷음
     ];
     const kill11 = [];
     for (const [from, to] of MUT11) {
@@ -11754,7 +11754,7 @@ function J91a(x) { return JSON.stringify(x); }
       o.c = at.length === 2 && JSON.stringify(at) === JSON.stringify(la) && at[0].in === 1108 && at[0].out === 700 && at[0].code === 'LENGTH' && at[0].sents === B.sentCount(LONGBAD355) && at[0].ph === B.phCount(LONGBAD355)
         && at[0].len === B.fillText(LONGBAD355, f0).length && at[1].in === 1508 && at[1].out === 400 && at[1].code === 'OK' && x.doc.claude.tokens === 1108 + 700 + 1508 + 400
         && x.doc.claude.has === B.hasCount(f0) && x.doc.claude.sent_max === B.sentMax(f0) && x.lg.has === B.hasCount(f0)
-        && JSON.stringify({ at, la, log: x.doc.log }).indexOf('보호구') < 0 && at.every((e) => Object.keys(e).every((k) => ['in', 'out', 'sents', 'ph', 'len', 'code', 'shape'].indexOf(k) >= 0));
+        && JSON.stringify({ at, la, log: x.doc.log }).indexOf('보호구') < 0 && at.every((e) => Object.keys(e).every((k) => ['in', 'out', 'sents', 'ph', 'len', 'code', 'shape', 'think', 'rawlen'].indexOf(k) >= 0));   // think·rawlen = 38-C374(둘 다 수)
       x = await run11(B, [tk355(JOIN355, 900, 300), tk355(GOOD, 900, 300)]);
       o.d = x.doc.mode === 'template' && x.doc.reason === 'VERIFY_NUMBER_NOT_IN_FACTS' && x.sent.length === 1 && x.doc.log.some((l) => /NUMBER_NOT_IN_FACTS\(꼴 joined\)/.test(l))
         && (x.doc.claude.att || [])[0] && x.doc.claude.att[0].shape === 'joined' && x.lg.att[0].shape === 'joined';
@@ -11830,6 +11830,113 @@ function J91a(x) { return JSON.stringify(x); }
     }
     T('T326 ④ 결함 사본 ' + MUT326.length + '개(보관 날 수 줄어듦·정리 안 부름·꼴 다른 키도 지움·ElevenLabs 상한 검사 걷음)가 위 검사에서 깨짐', kill326.length === 0, kill326.join(' | '));
     T('C355 ⑥ 결함 사본 ' + MUT355.length + '개(종전 정규식·길이 검사 빼기·숫자 먼저·꼴 안 남김·회차 기록 빠짐·토큰 안 나눔·문장 수 지시 걷음·김 재요청 문장 수 걷음)가 위 검사에서 깨짐', kill355.length === 0, kill355.join(' | '));
+
+    // ---- 38-C374(v602) 출력 상한에 걸려 틀 문장으로 나가던 것 수리 — 생성 흐름 전체(가짜 모델 응답 · 12/8·12/10 꼴로 추정 = 생각 블록만 오고 글 0 · stop_reason max_tokens — 그 두 날의 글 길이는 기록에 없음) ----
+    //   ① 요청 출력 상한 8,000 · 상한 재요청 = 첫 요청과 글자 하나까지 같음 · 호출 시간 한도 120초가 실제 호출에 넘어감 ② 상한에 걸림 → 한 번 더 → 통과 ③ 두 번 다 상한 = 틀 문장(호출 2회뿐)
+    //   ④ 상한 뒤 다시 쓴 글이 길이로 떨어짐 = 틀 문장(세 번째 없음) · 길이 재요청 회차가 상한에 걸려도 세 번째 없음 ⑤ 월 상한 = 재요청 0(사유 그대로) · 다른 끝남(refusal·stop_sequence·pause_turn)·호출 실패 = 재요청 0
+    //   ⑥ 회차 기록 think(생각 블록 수)·rawlen(모델 글 자 수 — 끊긴 회차도) 수만 · 호출 실패 회차도 두 칸(0) ⑦ 결함 사본
+    const th374 = (text, stop, inT, outT) => ({ content: [{ type: 'thinking', thinking: '', signature: 'sig374' }].concat(text == null ? [] : [{ type: 'text', text }]), stop_reason: stop || 'end_turn', usage: { input_tokens: inT, output_tokens: outT } });
+    const chk374 = async (B) => {
+      const o = {}, o0 = other11;
+      const f0 = B.computeFacts({}, null, day11);
+      const uKey = 'brief:usage:' + day11.slice(0, 7);
+      // ① ② 생각만 하다 상한에 걸림(글 0) → 같은 요청 한 번 더 → 통과
+      let x = await run11(B, [th374(null, 'max_tokens', 1100, 8000), th374(GOOD, '', 1100, 2500), ok11(GOOD)]);
+      const at = x.doc.claude.att || [];
+      o.a = x.sent.length === 2 && x.sent[0].max_tokens === 8000 && JSON.stringify(x.sent[1]) === JSON.stringify(x.sent[0]) && x.sent[0].output_config.effort === 'low' && !('thinking' in x.sent[0]) && x.sent[0].messages.length === 1;
+      o.b = x.doc.mode === 'claude' && x.doc.reason === '' && x.doc.text === B.fillText(GOOD, f0) && x.doc.claude.retry === 1 && x.lg.retry === 1 && x.lg.len_fail.length === 0
+        && x.doc.claude.tokens === 1100 + 8000 + 1100 + 2500 && (mem.gw_data[uKey] || {}).claude_tokens === 12700
+        && x.doc.log.some((l) => /출력 상한 재요청 1회\(같은 요청\)/.test(l)) && x.doc.log.some((l) => /stop_reason max_tokens\(출력 8000토큰 · 생각 블록 1 · 글 0자\)$/.test(l))
+        && !x.doc.log.some((l) => /→ 템플릿/.test(l));   // 다시 불러 통과한 날 — 첫 회차 줄에 '→ 템플릿'을 붙이지 않는다
+      o.f = at.length === 2 && JSON.stringify(at) === JSON.stringify(x.lg.att || []) && at[0].code === 'STOP' && at[0].think === 1 && at[0].rawlen === 0 && at[0].sents === 0 && at[0].ph === 0 && at[0].len === 0 && at[0].in === 1100 && at[0].out === 8000
+        && at[1].code === 'OK' && at[1].think === 1 && at[1].rawlen === GOOD.length && at[1].len === B.fillText(GOOD, f0).length
+        && at.every((e) => typeof e.think === 'number' && typeof e.rawlen === 'number' && Object.keys(e).every((k) => ['in', 'out', 'sents', 'ph', 'len', 'code', 'shape', 'think', 'rawlen'].indexOf(k) >= 0));
+      // 글이 나오다 끊긴 회차도 수만(문장 수·자 수) — 기록에 그 글 0 · 생각 블록 없는 응답은 think 0
+      const CUT374 = LONG.slice(0, 80);
+      x = await run11(B, [th374(CUT374, 'max_tokens', 1100, 8000), ok11(GOOD)]);
+      const at2 = x.doc.claude.att || [];
+      o.f = o.f && x.doc.mode === 'claude' && at2.length === 2 && at2[0].code === 'STOP' && at2[0].rawlen === 80 && at2[0].sents === B.sentCount(CUT374) && at2[0].len === 0 && at2[1].think === 0
+        && JSON.stringify({ a: at2, l: x.doc.log, g: x.lg }).indexOf('기다리는 건') < 0 && x.doc.log.some((l) => /생각 블록 1 · 글 80자/.test(l));
+      // ③ 두 번 다 상한 = 틀 문장(호출 2회뿐 · 토큰 두 호출 합)
+      x = await run11(B, [th374(null, 'max_tokens', 1100, 8000), th374(null, 'max_tokens', 1100, 8000), ok11(GOOD)]);
+      o.c = x.doc.mode === 'template' && x.doc.reason === 'STOP_max_tokens' && x.sent.length === 2 && x.lg.retry === 1 && x.doc.text === B.templateText(f0) && x.lg.tokens === 18200 && (x.lg.att || []).map((e) => e.code).join(',') === 'STOP,STOP'
+        && x.lg.len_fail.length === 0 && x.doc.log.some((l) => /^\[문장 재요청\] stop_reason max_tokens\(.*\) → 템플릿$/.test(l));   // 다시 부른 회차도 끊김 = 그 줄에 '→ 템플릿'
+      // ④ 상한 뒤 다시 쓴 글이 길이로 떨어짐 = 틀 문장 VERIFY_LENGTH(세 번째 호출 없음 — 재요청은 하루 1회 그대로)
+      x = await run11(B, [th374(null, 'max_tokens', 1100, 8000), ok11(LONG), ok11(GOOD)]);
+      o.d = x.doc.mode === 'template' && x.doc.reason === 'VERIFY_LENGTH' && x.sent.length === 2 && x.lg.retry === 1 && x.lg.len_fail.length === 1 && x.lg.len_fail[0].dir === 'long' && x.doc.log.some((l) => /\[문장 재요청\] 길이 벗어남/.test(l));
+      // 길이 재요청은 그대로(첫 글을 돌려주고 방향을 적음 — 같은 요청이 아님) · 그 회차가 상한에 걸려도 세 번째는 없음
+      x = await run11(B, [ok11(LONG), th374(null, 'max_tokens', 1100, 8000), ok11(GOOD)]);
+      o.h = x.doc.mode === 'template' && x.doc.reason === 'STOP_max_tokens' && x.sent.length === 2 && x.sent[1].messages.length === 3 && x.lg.retry === 1 && x.lg.len_fail.length === 1 && x.doc.log.some((l) => /길이 재요청 1회\(더 짧게\)/.test(l));
+      // ⑤ 월 상한 — 시작 땐 아래(상한 - 100), 첫 호출 토큰을 더하면 넘음 = 재요청 0 · 사유는 STOP_max_tokens 그대로(길이로 적지 않음) · 상한 값 그대로
+      x = await run11(B, [th374(null, 'max_tokens', 1100, 8000), ok11(GOOD)], () => { mem.gw_data[uKey] = { claude_tokens: B.CAP_CLAUDE_TOKENS - 100, azure_chars: 0, runs: 0 }; });
+      o.e = x.doc.mode === 'template' && x.doc.reason === 'STOP_max_tokens' && x.sent.length === 1 && x.lg.retry === 0 && x.doc.log.some((l) => /월 상한/.test(l)) && B.CAP_CLAUDE_TOKENS === 1000000 && B.LEN_MIN === 150 && B.LEN_MAX === 300;
+      // 다른 끝남(refusal)은 다시 부르지 않음
+      x = await run11(B, [th374(null, 'refusal', 1100, 10), ok11(GOOD)]);
+      o.g = x.doc.mode === 'template' && x.doc.reason === 'STOP_refusal' && x.sent.length === 1 && x.lg.retry === 0 && (x.lg.att || []).length === 1 && x.lg.att[0].code === 'STOP'
+        && x.doc.log.some((l) => /^\[문장\] stop_reason refusal\(.*\) → 템플릿$/.test(l));
+      // 다른 끝남 둘 더(stop_sequence·pause_turn) — refusal만 골라 빼고 나머지를 다시 부르는 결함을 막는다
+      x = await run11(B, [th374(null, 'stop_sequence', 1100, 50), ok11(GOOD)]);
+      const g2 = x.doc.mode === 'template' && x.doc.reason === 'STOP_stop_sequence' && x.sent.length === 1 && x.lg.retry === 0;
+      x = await run11(B, [th374(null, 'pause_turn', 1100, 50), ok11(GOOD)]);
+      o.g = o.g && g2 && x.doc.mode === 'template' && x.doc.reason === 'STOP_pause_turn' && x.sent.length === 1 && x.lg.retry === 0;
+      // 호출 실패(529)는 다시 부르지 않음 — 첫 호출 실패 = 호출 1회 · 상한 재요청 회차가 실패 = 호출 2회뿐(토큰은 첫 호출 몫만) · 실패 회차 기록에도 두 칸(0)
+      const fail374 = async (seq, idx) => {
+        const f0 = global.fetch; let n = 0;
+        global.fetch = async (url, op) => {
+          if (/api\.anthropic\.com/.test(String(url)) && idx.indexOf(n++) >= 0) { sent11.push(JSON.parse(op.body)); return { status: 529, ok: false, text: async () => '{"type":"error","error":{"type":"overloaded_error","message":"x"}}' }; }
+          return f0(url, op);
+        };
+        try { return await run11(B, seq); } finally { global.fetch = f0; }
+      };
+      x = await fail374([ok11(GOOD)], [0]);
+      o.j = x.doc.mode === 'template' && /^CLAUDE_/.test(x.doc.reason) && x.sent.length === 1 && x.lg.retry === 0 && (x.lg.att || []).length === 1 && x.lg.att[0].code === 'CALL_FAIL' && x.lg.att[0].think === 0 && x.lg.att[0].rawlen === 0;
+      x = await fail374([th374(null, 'max_tokens', 1100, 8000), ok11(GOOD)], [1]);
+      o.k = x.doc.mode === 'template' && /^CLAUDE_/.test(x.doc.reason) && x.sent.length === 2 && x.lg.retry === 1 && x.lg.tokens === 9100 && (x.lg.att || []).map((e) => e.code).join(',') === 'STOP,CALL_FAIL';
+      // 호출 시간 한도 120초가 실제 호출(타이머)에 넘어감 — 상수만 두고 호출 줄에 옛 값을 적는 결함을 막는다
+      const to374 = [], st374 = global.setTimeout;
+      global.setTimeout = function (fn, ms) { to374.push(ms); return st374.apply(this, arguments); };
+      try { await run11(B, [th374(null, 'max_tokens', 1100, 8000), ok11(GOOD)]); } finally { global.setTimeout = st374; }
+      o.i = B.TIMEOUT_MS === 120000 && to374.filter((m) => m === 120000).length === 2 && to374.indexOf(60000) < 0;
+      // 응답 꼴이 이상해도(content가 배열이 아님) 생각 블록 수를 세다 던지지 않고 틀 문장으로 넘어감(던지면 그날 브리핑이 아예 없다)
+      x = await run11(B, [{ content: 'x', stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 5 } }, ok11(GOOD)]);
+      o.m = x.doc.mode === 'template' && x.sent.length === 1 && x.doc.text === B.templateText(f0) && (x.lg.att || []).length === 1 && x.lg.att[0].think === 0 && x.lg.att[0].rawlen === 0;
+      o.ok = o.a && o.b && o.c && o.d && o.e && o.f && o.g && o.h && o.i && o.j && o.k && o.m && other11 === o0;
+      return o;
+    };
+    const R374 = await chk374(B0);
+    T('C374 ① 요청 출력 상한 8,000 · 상한 재요청 = 첫 요청과 글자 하나까지 같음(effort low · thinking 칸 없음 · 메시지 1개) · 호출 시간 한도 120초가 두 호출 모두에 넘어감', R374.a && R374.i, JSON.stringify(R374));
+    T('C374 ② 출력 상한(max_tokens · 생각 블록만·글 0)에 걸림 → 같은 요청 한 번 더 → AI 글(retry 1 · len_fail 0 · 토큰 두 호출 합 · 사용량에도 합 · 로그 "출력 상한 재요청 1회(같은 요청)")', R374.b, JSON.stringify(R374));
+    T('C374 ③ 두 번 다 상한 = 틀 문장 STOP_max_tokens · 호출 2회뿐 · 회차 기록 STOP,STOP', R374.c, JSON.stringify(R374));
+    T('C374 ④ 상한 뒤 다시 쓴 글이 길이로 떨어짐 = 틀 문장 VERIFY_LENGTH(세 번째 호출 없음) · 길이 재요청 회차가 상한에 걸려도 세 번째 없음', R374.d && R374.h, JSON.stringify(R374));
+    T('C374 ⑤ 월 상한(첫 호출 토큰까지 더해 넘음) = 재요청 0 · 사유 STOP_max_tokens 그대로 · 다른 끝남(refusal·stop_sequence·pause_turn) = 재요청 0 · 호출 실패(529) = 재요청 0(상한 재요청 회차가 실패해도 호출 2회뿐) · 상한 100만·길이 150~300 그대로', R374.e && R374.g && R374.j && R374.k, JSON.stringify(R374));
+    T('C374 ⑥ 회차 기록 think(생각 블록 수)·rawlen(모델 글 자 수 — 끊긴 회차도) day·log 같음 · 호출 실패 회차도 두 칸(0) · 이상한 응답 꼴(content가 배열 아님)에도 던지지 않고 틀 문장 — 칸은 수·코드만, 끊긴 글 문구 0 · 바깥 호출 0', R374.f && R374.j && R374.m, JSON.stringify(R374));
+    const MUT374 = [
+      ["const MAX_TOKENS = 8000;", "const MAX_TOKENS = 4000;"],                                                                                           // 종전 상한
+      ["  const cut = a.reason === 'STOP_max_tokens';", "  const cut = false;"],                                                                           // 상한에 걸려도 다시 안 부름(종전)
+      ["  const cut = a.reason === 'STOP_max_tokens';", "  const cut = /^STOP_/.test(a.reason);"],                                                         // 다른 끝남(refusal)도 다시 부름
+      ["  const rb = cut ? body : retryBody(f, a.raw, a.lenFail);", "  const rb = cut ? Object.assign({}, body, { thinking: { type: 'disabled' } }) : retryBody(f, a.raw, a.lenFail);"],   // 다시 부를 때 생각 끔(같은 요청이 아님)
+      ["const b2 = await once(rb, ' 재요청');", "let b2 = await once(rb, ' 재요청'); if (cut && !b2.ok) b2 = await once(rb, ' 재요청2');"],                   // 상한 재요청 2회
+      ["if ((usage.claude_tokens || 0) + a.tokens >= CAP_CLAUDE_TOKENS)", "if (!cut && (usage.claude_tokens || 0) + a.tokens >= CAP_CLAUDE_TOKENS)"],       // 상한 재요청은 월 상한을 안 봄
+      ["return tpl(a.reason, a.tokens); }", "return tpl('VERIFY_LENGTH', a.tokens); }"],                                                                  // 월 상한에 막힌 날 사유를 길이로 적음
+      [", think: thinkCount(json), rawlen: 0 };", ", think: 0, rawlen: 0 };"],                                                                             // 생각 블록 수 안 남김
+      [" a1.rawlen = raw.length;", ""],                                                                                                                     // 모델 글 자 수 안 남김
+      ["'(출력 ' + ts2.out + '토큰 · 생각 블록 ' + a1.think + ' · 글 ' + a1.rawlen + '자)'", "' ' + raw"],                                                   // 끊긴 글을 로그에 적음
+      ["try { json = await callApi(apiKey, b, TIMEOUT_MS); }", "try { json = await callApi(apiKey, b, 60000); }"],                                          // 호출 줄에 옛 시간 한도(상수는 그대로)
+      ["  const cut = a.reason === 'STOP_max_tokens';", "  const cut = a.reason === 'STOP_max_tokens' || /^CLAUDE_/.test(a.reason);"],                      // 호출 실패도 다시 부름
+      ["  const cut = a.reason === 'STOP_max_tokens';", "  const cut = /^STOP_/.test(a.reason) && a.reason !== 'STOP_refusal';"],                            // refusal만 빼고 다른 끝남은 다시 부름
+      ["(sr === 'max_tokens' && !tag ? '' : ' → 템플릿')", "''"],                                                                                          // 끊겨서 틀 문장으로 간 줄에 '→ 템플릿' 없음
+      ["(sr === 'max_tokens' && !tag ? '' : ' → 템플릿')", "' → 템플릿'"],                                                                                  // 다시 불러 통과한 날에도 '→ 템플릿'
+      [", code: 'CALL_FAIL', think: 0, rawlen: 0 });", ", code: 'CALL_FAIL' });"],                                                                          // 호출 실패 회차에 두 칸 없음
+      ["  if (!Array.isArray(c)) return 0;\n", ""],                                                                                                         // 이상한 응답 꼴에 생각 블록 수 세다 던짐(생성 실패)
+    ];
+    const kill374 = [];
+    for (const [from, to] of MUT374) {
+      let k, B;
+      try { B = comp11(mut11(SB11, from, to)); } catch (e) { kill374.push(from.trim().slice(0, 60) + ' 결함 자리 ' + e.message); continue; }
+      try { k = !(await chk374(B)).ok; } catch (e) { k = true; }
+      if (k !== true) kill374.push(from.trim().slice(0, 60) + ' 안 깨짐');
+    }
+    T('C374 ⑦ 결함 사본 ' + MUT374.length + '개(종전 상한·다시 안 부름·다른 끝남도 다시·생각 끄고 다시·상한 재요청 2회·월 상한 안 봄·사유를 길이로·생각 블록 수 안 남김·글 자 수 안 남김·끊긴 글 로그·호출 줄 옛 시간 한도·호출 실패도 다시·refusal만 빼고 다시·로그 "→ 템플릿" 둘·실패 회차 두 칸 없음·이상한 응답 꼴에 던짐)가 위 검사에서 깨짐', kill374.length === 0 && MUT374.length === 17, kill374.join(' | '));
   } catch (e) { T('P1 판11 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
   finally {
     global.fetch = realFetch11; mem.gw_data = JSON.parse(snap11);

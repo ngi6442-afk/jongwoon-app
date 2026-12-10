@@ -17,8 +17,8 @@ const CAP_ELEVEN_CHARS = 8000;      // ElevenLabs 길(키를 넣어야 쓰는 �
 const MP3_KEEP_DAYS = 7;            // 보관 mp3 = 오늘 포함 7일(설계 §3 D4 '보관 mp3 7일') — 생성 때마다 그보다 오래된 brief:mp3:<날짜>를 지운다(38-T326). 글(brief:day)·로그는 그대로
 const ADMIN_RUNS_PER_DAY = 5;       // [지금 1회 생성] 하루 상한 — 유료 호출 반복 방지
 const MODEL = 'claude-haiku-5-5';
-const MAX_TOKENS = 4000;            // 생각 몫까지 — 모자라면 글 없이 max_tokens로 끝나 템플릿으로 넘어간다
-const TIMEOUT_MS = 60000;
+const MAX_TOKENS = 8000;            // 출력 상한(생각 몫 + 글) — 모자라면 글을 못 끝내고 max_tokens로 끝난다. 4000이던 때 12/8·12/10 두 아침이 출력 4,000에서 끊겨 틀 문장으로 나갔다(38-C374 — 한 번에 통과한 날도 높은 날은 출력 약 3,100~3,800, 합계 토큰에서 입력을 뺀 어림). 8,000은 끊긴 두 날의 실제 필요량을 모르고 정한 값(통과한 날 최고치의 약 2배) — 회차 기록의 출력 토큰으로 다시 본다. 글 길이 기준(LEN_MIN~LEN_MAX)·월 상한과는 다른 값
+const TIMEOUT_MS = 120000;          // 한 호출 시간 한도 — 출력 상한을 두 배로 올리며 같은 비율로(한 번에 통과한 날 가운데 가장 느린 날 속도로 8,000토큰이 약 50~73초 — 생성 전체 시간에서 고정 몫 0~5초·입력 약 1,000~1,150토큰을 뺀 어림이라 60초로는 모자랄 수 있다 · 끊긴 두 날 속도로는 약 38~39초, 38-C374). Node fetch 응답 머리 한도 300초 아래
 const LEN_MIN = 150, LEN_MAX = 300; // 채운 뒤 본문 길이(자)
 const LOG_KEEP = 60;
 const MP3_FORMAT = 'audio-24khz-48kbitrate-mono-mp3';   // 48kbps — 60초 약 0.36MB, base64 약 0.48MB(함수 6MB 한도 아래)
@@ -284,6 +284,13 @@ function tokenSplit(json) {
   const u = (json && json.usage) || {};
   return { in: (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.cache_read_input_tokens || 0), out: u.output_tokens || 0 };
 }
+// 생각 블록 수(38-C374) — 이 모델은 생각 글을 돌려주지 않아도 블록(빈 thinking + signature)은 온다. 회차 기록에 수만 남겨 '생각이 상한을 다 썼는지'를 가른다
+// content가 배열이 아닌 응답에도 던지지 않는다(여기서 던지면 틀 문장으로도 못 넘어가고 생성이 실패한다)
+function thinkCount(json) {
+  const c = json && json.content;
+  if (!Array.isArray(c)) return 0;
+  return c.filter(function (b) { return !!b && (b.type === 'thinking' || b.type === 'redacted_thinking'); }).length;
+}
 function sentCount(raw) { return String(raw || '').split(/(?<!\d)[.?!](?!\d)/).map(function (s) { return s.trim(); }).filter(function (s) { return s.length > 0; }).length; }
 function phCount(raw) { return (String(raw || '').match(/\{\{\w+\}\}/g) || []).length; }
 
@@ -403,7 +410,7 @@ async function sentence(st, f, today, log) {
   const sc = scrubPayload(body, forb);
   if (!sc.ok) { log.push('[문장] scrub 걸림 → 템플릿'); return { mode: 'template', reason: 'SCRUB_HIT', text: templateText(f), tokens: 0 }; }
   const lenFail = [];   // 길이로 떨어진 회차마다 {n: 채운 뒤 자 수, dir: short|long} — 글은 남기지 않는다(P1 판11)
-  const att = [];       // 회차마다 {in, out, sents, ph, len, code, shape?} — 수만(C355, 값·글 0)
+  const att = [];       // 회차마다 {in, out, sents, ph, len, code, shape?, think, rawlen} — 수만(C355, 값·글 0). think = 생각 블록 수 · rawlen = 모델 글 자 수(채우기 전 — 끊긴 회차도 잼, 38-C374)
   let retried = false;
   const tpl = function (reason, tokens) { return { mode: 'template', reason: reason, text: templateText(f), tokens: tokens, retry: retried ? 1 : 0, len_fail: lenFail.slice(), att: att.slice() }; };
   // 한 회차: 호출 → stop_reason → 채우기 전 검증 → 채움 → 채운 뒤 검증. 반환 {ok, text} 또는 {ok:false, reason, lenFail?, raw?}
@@ -412,17 +419,24 @@ async function sentence(st, f, today, log) {
     try { json = await callApi(apiKey, b, TIMEOUT_MS); }
     catch (e) {
       // detail은 API 오류 문구(키 값 없음 — claude.js가 상태·메시지만 담는다). 400은 요청 형태 문제라 문구가 있어야 고친다.
-      att.push({ in: 0, out: 0, sents: 0, ph: 0, len: 0, code: 'CALL_FAIL' });
+      att.push({ in: 0, out: 0, sents: 0, ph: 0, len: 0, code: 'CALL_FAIL', think: 0, rawlen: 0 });
       log.push('[문장' + tag + '] Claude 실패 ' + String((e && e.code) || e).slice(0, 40) + (e && e.detail ? ' — ' + String(e.detail).slice(0, 160) : '') + ' → 템플릿');
       return { ok: false, reason: 'CLAUDE_' + String((e && e.code) || 'FAIL').slice(0, 20), tokens: 0 };
     }
     const tokens = usageTokens(json);
     const ts2 = tokenSplit(json);
-    const a1 = { in: ts2.in, out: ts2.out, sents: 0, ph: 0, len: 0, code: '' };
+    const a1 = { in: ts2.in, out: ts2.out, sents: 0, ph: 0, len: 0, code: '', think: thinkCount(json), rawlen: 0 };
     att.push(a1);
-    if (json.stop_reason !== 'end_turn') { a1.code = 'STOP'; log.push('[문장' + tag + '] stop_reason ' + json.stop_reason + ' → 템플릿'); return { ok: false, reason: 'STOP_' + String(json.stop_reason || '').slice(0, 20), tokens: tokens }; }
     const raw = responseText(json);
-    a1.sents = sentCount(raw); a1.ph = phCount(raw);
+    a1.sents = sentCount(raw); a1.ph = phCount(raw); a1.rawlen = raw.length;
+    // 끝까지 못 쓴 회차(max_tokens·refusal 등) — 글은 쓰지 않고 수만 남긴다. 다시 부를지는 아래에서 정한다(출력 상한일 때만 한 번 — 38-C374)
+    if (json.stop_reason !== 'end_turn') {
+      a1.code = 'STOP';
+      const sr = String(json.stop_reason || '').slice(0, 20);
+      // 첫 회차가 출력 상한이면 아래에서 한 번 더 부를 수 있어 '→ 템플릿'을 붙이지 않는다(월 상한에 막히면 그 줄이 따로 남는다)
+      log.push('[문장' + tag + '] stop_reason ' + sr + '(출력 ' + ts2.out + '토큰 · 생각 블록 ' + a1.think + ' · 글 ' + a1.rawlen + '자)' + (sr === 'max_tokens' && !tag ? '' : ' → 템플릿'));
+      return { ok: false, reason: 'STOP_' + sr, tokens: tokens };
+    }
     const v1 = verifyModelText(raw, f);
     if (!v1.ok) { a1.code = v1.code; log.push('[문장' + tag + '] 자기검증(채우기 전) ' + v1.code + ' → 템플릿'); return { ok: false, reason: 'VERIFY_' + v1.code, tokens: tokens }; }
     const filled = fillText(raw, f);
@@ -444,18 +458,20 @@ async function sentence(st, f, today, log) {
   };
   const a = await once(body, '');
   if (a.ok) return { mode: 'claude', reason: '', text: a.text, tokens: a.tokens, retry: 0, len_fail: [], att: att.slice() };
-  if (!a.lenFail) return tpl(a.reason, a.tokens);
-  // 길이로만 떨어졌을 때 한 번 다시 — 월 상한(CAP_CLAUDE_TOKENS) 안에서만(첫 호출 토큰까지 더해 넘으면 재요청 없이 템플릿). 상한 값은 그대로.
-  if ((usage.claude_tokens || 0) + a.tokens >= CAP_CLAUDE_TOKENS) { log.push('[문장] 월 상한 — 재요청 없이 템플릿'); return tpl('VERIFY_LENGTH', a.tokens); }
-  const rb = retryBody(f, a.raw, a.lenFail);
+  const cut = a.reason === 'STOP_max_tokens';   // 출력 상한에 걸려 글을 못 끝냄(38-C374) — 다른 끝남(refusal 등)·숫자 검사 실패는 다시 부르지 않는다
+  if (!a.lenFail && !cut) return tpl(a.reason, a.tokens);
+  // 한 번 다시 — 길이로 떨어졌을 때, 또는 출력 상한에 걸렸을 때만(둘 중 어느 쪽이든 생성 한 번에 1회 그대로). 월 상한(CAP_CLAUDE_TOKENS) 안에서만(첫 호출 토큰까지 더해 넘으면 재요청 없이 템플릿). 상한 값은 그대로.
+  if ((usage.claude_tokens || 0) + a.tokens >= CAP_CLAUDE_TOKENS) { log.push('[문장] 월 상한 — 재요청 없이 템플릿'); return tpl(a.reason, a.tokens); }
+  // 출력 상한에 걸린 날은 같은 요청 그대로 한 번 더(돌려줄 첫 글이 없다). 생각은 끄지 않는다 — 기록 42줄에서 토큰이 적어 생각이 거의 없던 것으로 보이는 첫 글 15번은 한 번도 통과하지 못했다(길이 14·숫자 1 — 12/10 읽음)
+  const rb = cut ? body : retryBody(f, a.raw, a.lenFail);
   const sc2 = scrubPayload(rb, forb);
-  if (!sc2.ok) { log.push('[문장] 재요청 scrub 걸림 → 템플릿'); return tpl('VERIFY_LENGTH', a.tokens); }
+  if (!sc2.ok) { log.push('[문장] 재요청 scrub 걸림 → 템플릿'); return tpl(cut ? a.reason : 'VERIFY_LENGTH', a.tokens); }
   retried = true;
-  log.push('[문장] 길이 재요청 1회(' + (a.lenFail.dir === 'short' ? '더 길게' : '더 짧게') + ')');
+  log.push(cut ? '[문장] 출력 상한 재요청 1회(같은 요청)' : '[문장] 길이 재요청 1회(' + (a.lenFail.dir === 'short' ? '더 길게' : '더 짧게') + ')');
   const b2 = await once(rb, ' 재요청');
   const tok = a.tokens + (b2.tokens || 0);
   if (b2.ok) return { mode: 'claude', reason: '', text: b2.text, tokens: tok, retry: 1, len_fail: lenFail.slice(), att: att.slice() };
-  if (b2.lenFail) log.push('[문장 재요청] 길이 또 벗어남 → 템플릿');
+  if (b2.lenFail) log.push('[문장 재요청] 길이 ' + (cut ? '' : '또 ') + '벗어남 → 템플릿');
   return tpl(b2.reason, tok);
 }
 
@@ -556,7 +572,7 @@ function playlogPush(items, entry) { const a = (Array.isArray(items) ? items : [
 module.exports = { PAIR_TTL_MS, PAIR_MAX, DEV_MAX, PLAYLOG_KEEP, PLAY_KINDS, hOk, secretOk, secretHash, playCodeOk, pairLive, pairNewCode, quietAt, devPublic, hEq, playlogPush,
   SETTINGS_KEY, PROVIDERS, RATES, CAP_AZURE_CHARS, CAP_CLAUDE_TOKENS, ADMIN_RUNS_PER_DAY, MODEL, LEN_MIN, LEN_MAX,
   kstToday, kstDate, hhmm, dayDiff, shiftDay, prevWeekday, koDate, fmtWon, computeFacts, fillsOf, templateText, claudeBody, retryBody, bareRange, fillChars, LEN_AIM, verifyModelText, fillText, verifyFilled, xmlEsc, ssmlOf,
-  HAS_KEYS, hasCount, sentMax, RE_NUM_GROUP, numShape, tokenSplit, sentCount, phCount,
+  HAS_KEYS, hasCount, sentMax, RE_NUM_GROUP, numShape, tokenSplit, sentCount, phCount, thinkCount, MAX_TOKENS, TIMEOUT_MS,
   CAP_ELEVEN_CHARS, MP3_KEEP_DAYS, mp3Expired, mp3Prune,
   settingsDefaults, settingsValid, settingsNormalize, settingsRead, settingsPublic, azureEnv, azureVoices, azureTts, elevenTts, ensureVoices,
   usageRead, usageAdd, capState, logAppend, logRead, generate };
