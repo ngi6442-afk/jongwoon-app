@@ -2216,7 +2216,7 @@
 
 ## v593 — 38-T321 — 집 PC 잠금해제 때 아침 브리핑 한 번 소리(체크 38 D2)
 - [x] (AI 운영 확인 — 38-T321) 집 PC 작업 JW-Brief 등록·짝 코드 등록 뒤 잠금해제 1회: 관리자 카드 재생 기록 맨 위 '소리' · 기기 '마지막 소리' 시각 · `C:\jw-brief\brief.log` LAUNCH 한 줄 — ✓ AI 12/7 운영 읽기만(쓰기 0): 작업 JW-Brief 등록·마지막 실행 18:36:44 결과 0 · brief.log 18:36:45 LAUNCH 1줄(크롬 Program Files) · 기기 1대 등록 18:39:14 · 18:39:16 재생 기록 '소리'(등록 2초 뒤 자동 재생 — AUTOPLAY_BLOCKED 없음) · 18:39:32 '소리' 1건 더([다시 듣기]로 보임) · 그날 표식·기기 '마지막 소리' 18:39:32 · 운영책임자 '소리 났다'(18:40, 출력 장치 말씀 없음). 이번 실행이 잠금해제였는지 수동 실행이었는지는 기록으로 가리지 못함(작업 스케줄러 기록 꺼짐) — 잠금해제 트리거는 다음 칸(같은 날 다시 잠금해제)에서 확인
-- [ ] (AI 운영 확인 — 38-T321) 같은 날 다시 잠금해제: 재생 기록 '글만 PLAYED' · 창 하나(brief.log REOPEN) · 평소 크롬 창·탭 그대로
+- [ ] (AI 운영 확인 — 38-T321) 같은 날 다시 잠금해제: 재생 기록 '글만 PLAYED' · 창 하나(brief.log REOPEN) · 평소 크롬 창·탭 그대로 — (일부 확인 · AI 12/10 읽기만 · 운영 쓰기 0) 12/10 그날 첫 실행 LAUNCH → 재생 기록 '소리' · 같은 날 잠금해제 때 brief.log REOPEN closed=1 + LAUNCH 1줄 → 1초 뒤 재생 기록 '글만 PLAYED'(같은 기기) — '글만 PLAYED'와 '창 하나'는 확인. 남은 것 = '평소 크롬 창·탭 그대로': 화면을 본 기록이 없어 못 가림(코드상 brief.ps1은 전용 프로필 명령줄의 프로세스만 닫음) — 평소 크롬을 연 채 잠금해제한 날의 기록으로 닫음. 시각과 근거는 사내 보고 파일 12/10 절
 - [ ] (AI 운영 확인 — 38-T321) [오늘 표식 지우기] → 잠금해제를 3회 되풀이: 3회 모두 재생 기록 '소리'(자동 재생이 막히면 AUTOPLAY_BLOCKED로 남음)
 - [ ] (AI 운영 확인 — 38-T321) 카드에서 기기 [폐기] 뒤 잠금해제: 창에 새 짝 코드 · 기기 길 401
 - [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 38D2_게이트_배포전_1130.txt
@@ -2252,13 +2252,13 @@
 - [x] (AI) `uismoke` C360 블록(결함 사본 4 모두 ✗) · servertest 'C360' · 좁은 독립 확인
 
 ## v599 — 38-C355 — 아침 브리핑 글 김 수리(숫자 묶음·길이 먼저·문장 수 지시·회차 기록)
-- [ ] (AI 운영 확인 — 38-C355) 배포 다음 날 아침부터 운영 `brief:day:<날짜>`·`brief:log`: `claude.att`에 회차마다 in·out·sents·ph·len·code(NUMBER면 shape)가 있고, 글·금액·제목·건수 값은 기록에 없음 · `claude.has`·`sent_max` 있음
+- [x] (AI 운영 확인 — 38-C355) 배포 다음 날 아침부터 운영 `brief:day:<날짜>`·`brief:log`: `claude.att`에 회차마다 in·out·sents·ph·len·code(NUMBER면 shape)가 있고, 글·금액·제목·건수 값은 기록에 없음 · `claude.has`·`sent_max` 있음 — ✓ AI 12/10 운영 읽기만(쓰기 0): `brief:day:2026-12-10` claude 칸 = att·has·len_fail·model·retry·sent_max·tokens · att 1회 {in 1142 · out 4000 · sents 0 · ph 0 · len 0 · code STOP} · has 9 · sent_max 13 · `brief:log` 마지막 줄에도 has·att · att에 글 값 칸 0(수와 코드뿐). 이날은 첫 회차가 출력 상한(max_tokens 4000)에 걸려 틀 문장으로 넘어간 날이라 sents·ph·len은 재기 전 값 0이고, 정상 회차의 값과 NUMBER 꼴(shape)은 운영에서 아직 못 봄(다음 날부터의 줄은 아래 14일 칸에서 이어 읽음). 근거 25_사용자인식AI\38_운영읽기_1210.txt
 - [ ] (AI 운영 확인 — 38-C355) 배포 뒤 14일(12/10~12/23) 운영 기록: 재요청 날 수 · 틀 문장 날 수 · 첫 시도 글 길이와 문장 수(att[0].len·sents)를 v475 뒤 19일(재요청 6 · 틀 문장 2)과 나란히 — 판정은 운영책임자 결정 몫(상한 300/400/470·재요청 2회)의 자료로만
 - [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` · `brieftest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 25_사용자인식AI\38C355_게이트_배포전_1209.txt
 - [x] (AI) brieftest C355 6(숫자 묶음 끝 문장부호 통과 · 꼴 joined·joined_punct·other · 길이 먼저 · 문장 수·자리표시 수·토큰 나눔(캐시 둘 다) · 문장 상한 있음 + 4·최소 6 · 꼴 셈 1초 안) · servertest 'C355' ①~⑥(결함 사본 8 모두 깨짐) · 'P1 판11' 그대로 · 좁은 독립 확인 1회
 
 ## v600 — 38-T326 — 아침 브리핑 보관 mp3 7일 정리 · ElevenLabs 길 월 상한
-- [ ] (AI 운영 확인 — 38-T326) 배포 다음 날 아침 생성 뒤 운영 `brief:log` 마지막 줄에 `mp3_pruned`·`mp3_prune_ok`가 있고, `brief:mp3:` 목록이 오늘 포함 7일치 이하 · `brief:day:` 글 문서는 그대로
+- [x] (AI 운영 확인 — 38-T326) 배포 다음 날 아침 생성 뒤 운영 `brief:log` 마지막 줄에 `mp3_pruned`·`mp3_prune_ok`가 있고, `brief:mp3:` 목록이 오늘 포함 7일치 이하 · `brief:day:` 글 문서는 그대로 — ✓ AI 12/10 운영 읽기만(쓰기 0): `brief:log` 마지막 줄(12/10 06:31:12 · cron) mp3_pruned 31 · mp3_prune_ok true · `brief:mp3:` 목록 7개(12/04~12/10 · 12/04보다 앞선 것 0) · `brief:day:` 38개(11/03~12/10 — 12/04보다 앞선 글 문서 31개 그대로). 근거 25_사용자인식AI\38_운영읽기_1210.txt
 - [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` · `brieftest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 25_사용자인식AI\38T326_게이트_배포전_1209.txt
 - [x] (AI) brieftest T326 2(지난 mp3 고르기·월 넘김 · ElevenLabs 상한 8천 capState) · servertest 'T326' ①~④(결함 사본 4 모두 깨짐) · 좁은 독립 확인 1회
 
