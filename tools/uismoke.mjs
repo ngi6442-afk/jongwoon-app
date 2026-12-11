@@ -27607,6 +27607,9 @@ try {
     'function loadReceivables(){ ENV.loads++; return Promise.resolve().then(function(){ receivables.push.apply(receivables, ENV.later.splice(0)); }); }',
     fnA1(H, 'csNum'), fnA1(H, 'csDetId'), fnA1(H, 'apprBossOnly'), fnA1(H, 'apprGradeOf'), fnA1(H, 'apprCanDecide'),
     ((H.match(/\n  var CS_KS_ASK = [^\n]*/) || [''])[0]),   // 31-C384 판 B: 상신 창 두 번째 칸 글(있는 판만)
+    ((H.match(/\n  var CS_KS_STAGE_NAME = [^\n]*/) || [''])[0]), ((H.match(/\n  var CS_KS_NONE = [^\n]*/) || [''])[0]),
+    (H.indexOf('  function csKsKind(') >= 0 ? fnA1(H, 'csKsKind') + '\n' + fnA1(H, 'csKsQ') : ''),
+    'var confirmA1 = confirm; confirm = function(m){ if (/단계가 있습니까/.test(m)){ ENV.confirms.push(m); return true; } return confirmA1(m); };',   // 31-C384 판 B: 실적 단계 물음 = 있음(이 블록은 청구 금액 시험 — 고른 값 시험은 판 B 블록)
     fnA1(H, 'csBillAmt0'), (H.indexOf('  function csBillAmtRead(') >= 0 ? fnA1(H, 'csBillAmtRead') : ''), fnA1(H, 'csApprSubmit'), fnA1(H, 'csDoneStage'), fnA1(H, 'conBillToRec'), fnA1(H, 'conBillNew'), fnA1(H, 'conBillLinkSoon'), fnA1(H, 'conBillLink'), fnA1(H, 'csApprTake'),
     'return { submit: csApprSubmit, done: csDoneStage, can: apprCanDecide, bill: conBillToRec, take: csApprTake, isNew: conBillNew, creates: function(){ return apprPendingCreates; }, recs: function(){ return receivables; } };'].join('\n'))(ENVA1);
   let ENVA1 = null;
@@ -28192,7 +28195,7 @@ try {
   const mkC4 = (H) => new Function('ENV', [
     'var tasks = ENV.tasks, contracts = ENV.cons, apprPendingCreates = [], currentTab = "tasks";',
     'var PROC_TEMPLATES = { dredge: { label: "준설", pipes: [] }, waste: { label: "운반", pipes: [] } };',
-    lineC4(H, /\n  var CON_APPR_KINDS = [^\n]*/), lineC4(H, /\n  var CS_KS_STAGE_NAME = [^\n]*/), lineC4(H, /\n  var CS_KS_ASK = [^\n]*/),
+    lineC4(H, /\n  var CON_APPR_KINDS = [^\n]*/), lineC4(H, /\n  var CS_KS_STAGE_NAME = [^\n]*/), lineC4(H, /\n  var CS_KS_ASK = [^\n]*/), lineC4(H, /\n  var CS_KS_NONE = [^\n]*/),
     'function findTask(id){ for (var i = 0; i < tasks.length; i++) if (tasks[i].id === id) return tasks[i]; return null; }',
     'function findProc(id){ for (var i = 0; i < contracts.length; i++) if (contracts[i].id === id) return contracts[i]; return null; }',
     'function canDo(k){ return ENV.perm[k] === "do"; } function canActTask(){ return true; } function vehDueAsk(){ return false; } function isAdmin(){ return !!ENV.me.admin; }',
@@ -28207,10 +28210,10 @@ try {
     'function materializeStage(c, pipe){ while (pipe.cur < pipe.stages.length && pipe.stages[pipe.cur].status === "skipped") pipe.cur++; var s = pipe.stages[pipe.cur];',
     '  /* 위 첫 줄 = 실제 materializeStage 첫 줄(건너뛴 단계는 지시 없이 지나감) */',
     ' if (!s || s.task_id) return; var t = { id: "t_" + c.id + "_" + pipe.cur, title: s.name, who_id: c.who_id || "", who: memberName(c.who_id || ""), from_id: ENV.from, status: "open", proc_id: c.id, pipe: pipe.key, stage_i: pipe.cur, stage_name: s.name }; s.task_id = t.id; s.status = "open"; tasks.push(t); if (typeof csStagePush === "function") csStagePush(t); }',
-    fnC4(H, 'canApproveTask'), fnC4(H, 'toggleTaskDone'), fnC4(H, 'completeStageNow'), fnC4(H, 'advanceProc'), fnC4(H, 'csTaskOne'), fnC4(H, 'csIsKsStage'), fnC4(H, 'csKsAfterBill'), fnC4(H, 'csFromBill'),
+    fnC4(H, 'canApproveTask'), fnC4(H, 'toggleTaskDone'), fnC4(H, 'completeStageNow'), fnC4(H, 'advanceProc'), fnC4(H, 'csTaskOne'), fnC4(H, 'csKsKind'), fnC4(H, 'csKsQ'), fnC4(H, 'csKsAfterBill'), fnC4(H, 'csFromBill'),
     fnC4(H, 'csApprKind'), fnC4(H, 'csApprKindOf'), fnC4(H, 'csNum'), fnC4(H, 'csBillAmt0'), fnC4(H, 'csBillAmtRead'), fnC4(H, 'csApprSubmit'), fnC4(H, 'csDoneStage'), fnC4(H, 'csApprApply'),
     fnC4(H, 'csStageNew'), fnC4(H, 'csMain'), fnC4(H, 'startProcess'), fnC4(H, 'csWhoEmpty'), fnC4(H, 'csWhoChip'), fnC4(H, 'csWhoSet'), fnC4(H, 'csStagePush'), fnC4(H, 'csStagePushFlush'),
-    'return { toggle: toggleTaskDone, csn: completeStageNow, done: csDoneStage, apply: csApprApply, start: startProcess, who: csWhoSet, empty: csWhoEmpty, chip: csWhoChip, approve: function(t){ t.status = "done"; return advanceProc(t); }, one: csTaskOne };'].join('\n'))(EC);
+    'return { toggle: toggleTaskDone, csn: completeStageNow, done: csDoneStage, apply: csApprApply, start: startProcess, who: csWhoSet, empty: csWhoEmpty, chip: csWhoChip, approve: function(t){ t.status = "done"; return advanceProc(t); }, one: csTaskOne, kind: csKsKind, q: csKsQ };'].join('\n'))(EC);
   const envC4 = (x) => Object.assign({ tasks: [], cons: [], me: { id: 'uW', name: '담당자', admin: false }, perm: { con: 'do' }, names: { uW: '담당자', uX: '다른직원', uB: '지시자' }, from: 'uB', push: [], taskSaves: 0, conSaves: 0, ondone: [],
     toasts: [], confirms: [], confirmAns: [], prompts: [], promptAns: [], alerts: [], gid: 0 }, x || {});
   const conC4 = (id, names, cur, x) => Object.assign({ id: id, type: 'dredge', label: '준설', client: '가짜발주', title: '가짜공사', settle_amount: 4800, who_id: 'uW', who: '담당자', scen: { v: 1 }, status: 'active',
@@ -28250,10 +28253,19 @@ try {
     EC = envC4({ confirmAns: [true] }); A = mkC4(H); c = conC4('kc8', PRI5, 4); EC.cons.push(c); firstTask(A, c); EC.promptAns = ['1,000'];
     A.done(c, c.pipes[0], 4);
     const s8 = c.pipes[0].stages[4];
-    const yes = c.ks_stage && c.ks_stage.v === 'yes' && c.ks_stage.cid === s8.appr.cid && c.ks_stage.by_id === 'uW' && c.ks_stage.at === '2026-12-11' && EC.confirms.length === 1 && /실적신고·대장 종결 단계가 있는 계약/.test(EC.confirms[0]);
-    EC = envC4({ confirmAns: [false] }); A = mkC4(H); const c9 = conC4('kc9', PRI6, 4); EC.cons.push(c9); firstTask(A, c9); EC.promptAns = ['1,000'];
+    const yes = c.ks_stage && c.ks_stage.v === 'yes' && c.ks_stage.cid === s8.appr.cid && c.ks_stage.by_id === 'uW' && c.ks_stage.at === '2026-12-11' && EC.confirms.length === 1 && /"실적신고·대장 종결" 단계가 있습니까/.test(EC.confirms[0]);
+    // 검토 AC: [취소] = 없음 → 한 번 더 확인 · 그 확인 [확인] = 없음으로 상신 · [취소] = 상신 그만두기(창 2 · 상신·ks_stage 없음)
+    EC = envC4({ confirmAns: [false, true] }); A = mkC4(H); const c9 = conC4('kc9', PRI6, 4); EC.cons.push(c9); firstTask(A, c9); EC.promptAns = ['1,000'];
     A.done(c9, c9.pipes[0], 4);
-    o.ask = !!(yes && c9.ks_stage && c9.ks_stage.v === 'none' && c9.pipes[0].stages[4].appr && c9.ks_stage.cid === c9.pipes[0].stages[4].appr.cid);
+    const noneOk = !!(c9.ks_stage && c9.ks_stage.v === 'none' && c9.pipes[0].stages[4].appr && c9.ks_stage.cid === c9.pipes[0].stages[4].appr.cid) && EC.confirms.length === 2 && /단계 없이, 청구 검수가 승인되면 계약을 종결/.test(EC.confirms[1]) && /없음/.test(EC.alerts[EC.alerts.length - 1] || '');
+    EC = envC4({ confirmAns: [false, false] }); A = mkC4(H); const c10 = conC4('kc10', PRI6, 4); EC.cons.push(c10); firstTask(A, c10); EC.promptAns = ['1,000'];
+    A.done(c10, c10.pipes[0], 4);
+    const quit = !c10.ks_stage && !c10.pipes[0].stages[4].appr && EC.confirms.length === 2 && EC.alerts.length === 0;
+    // 검토 AD: 다른 일이 함께 든 실적 단계(완료보고 및 실적보고)가 있는 계약 = 묻지 않고 종전 상신(ks_stage 없음)
+    EC = envC4({ confirmAns: [false, false] }); A = mkC4(H); const c11 = conC4('kc11', ['석면 조사', '계약서 작성', '공사 수행', '청구 및 입금확인', '완료보고 및 실적보고'], 3, { type: 'asbestos' }); EC.cons.push(c11); firstTask(A, c11); EC.promptAns = ['1,000'];
+    A.done(c11, c11.pipes[0], 3);
+    const mixNo = EC.confirms.length === 0 && !c11.ks_stage && !!c11.pipes[0].stages[3].appr;
+    o.ask = !!(yes && noneOk && quit && mixNo);
     // ⑥ 승인 뒤(csApprApply — 지시 닫힘 길 · advanceProc — 지시 길): 있음 + 실적 단계 없는 목록 = 끝에 붙이고 그 지시 · 없음 = 건너뜀 → 종결 · 있음 + 이미 있음 = 그 단계로(붙이지 않음) · 상신 번호가 다르면(옛 값) 종전
     const appr = (cc) => { const s = cc.pipes[0].stages[4]; s.appr.status = '승인'; };
     EC = envC4(); A = mkC4(H); c = conC4('kd1', PRI5, 4); EC.cons.push(c); c.pipes[0].stages[4].appr = { cid: 'q1', kind: '청구 검수', status: '대기' }; c.ks_stage = { v: 'yes', cid: 'q1', by: '담당자', by_id: 'uW', at: '2026-12-11' }; appr(c);
@@ -28271,7 +28283,31 @@ try {
     EC = envC4(); A = mkC4(H); c = conC4('kd5', PRI7, 5); EC.cons.push(c); c.pipes[0].stages[5].appr = { cid: 'q5', kind: '청구 검수', status: '승인' }; c.ks_stage = { v: 'yes', cid: 'q5' };
     A.apply(c, c.pipes[0], 5);
     const seven = c.pipes[0].stages.length === 8 && c.pipes[0].stages[7].name === '실적신고·대장 종결' && c.pipes[0].cur === 6 && c.pipes[0].stages[6].name === '(폐기물 처리)';
-    o.after = add && none && have && stale && seven;
+    // 검토 AD: 없음이어도 다른 일이 함께 든 실적 단계(mix)는 건너뛰지 않음 · 있음이어도 mix가 있으면 덧붙이지 않음
+    const MIX = ['석면 조사', '계약서 작성', '공사 수행', '청구 및 입금확인', '완료보고 및 실적보고'];
+    EC = envC4(); A = mkC4(H); c = conC4('kd6', MIX, 3, { type: 'asbestos' }); EC.cons.push(c); c.pipes[0].stages[3].appr = { cid: 'q6', kind: '청구 검수', status: '승인' }; c.ks_stage = { v: 'none', cid: 'q6' };
+    A.apply(c, c.pipes[0], 3);
+    const mixKeep = c.pipes[0].stages[4].status !== 'skipped' && c.pipes[0].cur === 4 && c.status === 'active' && EC.tasks.some((x) => x.stage_i === 4);
+    EC = envC4(); A = mkC4(H); c = conC4('kd7', MIX, 3, { type: 'asbestos' }); EC.cons.push(c); c.pipes[0].stages[3].appr = { cid: 'q7', kind: '청구 검수', status: '승인' }; c.ks_stage = { v: 'yes', cid: 'q7' };
+    A.apply(c, c.pipes[0], 3);
+    const mixNoAdd = c.pipes[0].stages.length === 5 && c.pipes[0].cur === 4;
+    o.after = add && none && have && stale && seven && mixKeep && mixNoAdd;
+    // ⑨ 검토 AB·AF: 변경계약 줄(chg)·금액 변경(aw amt) 단계 지시 = 종전 완료 → 승인 대기 · 이미 승인 대기(결재함 상신 등)인 지시는 한 번 완료가 건드리지 않음
+    EC = envC4(); A = mkC4(H); c = conC4('kf1', PRI6, 2); c.pipes.push({ key: 'chg', cur: 0, stages: [{ name: '변경계약 1차', status: 'open', aw: 'amt', aid: 'change_contract', task_id: 'tchg' }] }); EC.cons.push(c);
+    const tc = { id: 'tchg', title: '변경계약', who_id: 'uW', from_id: 'uB', status: 'open', proc_id: 'kf1', pipe: 'chg', stage_i: 0 }; EC.tasks.push(tc); A.toggle('tchg');
+    const chgKeep = tc.status === 'review' && !tc.approved_by && c.pipes[1].stages[0].status === 'open' && c.pipes[0].cur === 2;
+    EC = envC4(); A = mkC4(H); c = conC4('kf2', PRI6, 2); c.pipes[0].stages[2].aw = 'amt'; EC.cons.push(c); t = firstTask(A, c); A.toggle(t.id);
+    const amtKeep = t.status === 'review' && c.pipes[0].cur === 2;
+    EC = envC4(); A = mkC4(H); c = conC4('kf3', PRI6, 2); EC.cons.push(c); t = firstTask(A, c); t.status = 'review'; t.done_by = '결재함 상신(가짜)';
+    const rvNo = A.one(t) === false && A.one(Object.assign({}, t, { status: 'done' })) === false && A.one(Object.assign({}, t, { status: 'open' })) === true;
+    o.chg = chgKeep && amtKeep && rvNo && t.done_by === '결재함 상신(가짜)';
+    // ⑩ 검토 AD 판정 표: 전용 단계 = '실적신고·대장 종결'만 · 묻는 계약 = 준설 관급·준설 사급(상수 꼴·운영 7단계 사본 꼴)·폐기물 관급 · 묻지 않음 = 폐기물 사급·석면·철거·혼합(사급·관급)
+    const SC = new Function(lineC4(H, /\n  var CON_SCEN = \{[\s\S]*?\n  \};/) + '\n return CON_SCEN;')();
+    const qOf = (names) => { const cc = conC4('kq', names, 0); const p = cc.pipes[0], bi = names.findIndex((n) => /청구/.test(n)); return A.q(cc, p, bi); };
+    const askK = ['dredge:pub', 'dredge:pri', 'waste:pub'].every((k) => qOf(SC[k]) === '실적신고·대장 종결') && qOf(PRI7) === '실적신고·대장 종결';
+    const noK = ['waste:pri', 'asbestos:pri', 'asbestos:pub', 'demolition:pri', 'demolition:pub', 'combo:pri', 'combo:pub'].every((k) => qOf(SC[k]) === '');
+    const kinds = A.kind({ name: '실적신고·대장 종결' }) === 'ks' && A.kind({ name: '실적신고 · 대장 종결' }) === 'ks' && A.kind({ name: '완료보고 및 실적보고' }) === 'mix' && A.kind({ name: '처리확인서 발부 및 실적보고' }) === 'mix' && A.kind({ name: '실적보고' }) === 'mix' && A.kind({ name: '청구 및 입금확인' }) === '';
+    o.ksq = askK && noK && kinds && Object.keys(SC).length === 10;
     // ⑦ 직접 생성 '작업이 끝난 건': 청구 앞 단계 건너뜀(계약서 결재 단계 포함 — 이 단계부터와 같은 꼴) · 청구 단계 지시 하나만 · 체크 없으면 첫 단계 · 청구 단계 없는 목록 = 종전
     EC = envC4(); A = mkC4(H);
     const nc = A.start('dredge', { who: 'uW', stages: PRI6, fromBill: true });
@@ -28294,21 +28330,28 @@ try {
     o.who = sw && nt && selfNo && A.empty({ who_id: '', who: '' }) === true && A.empty({ who_id: 'uW' }) === false && /담당 없음/.test(A.chip());
     return o;
   };
-  const okC4 = (o) => Object.keys(o).length === 8 && Object.keys(o).every((k) => o[k] === true);
+  const okC4 = (o) => Object.keys(o).length === 10 && Object.keys(o).every((k) => o[k] === true);
   const RC = await chkC4(html);
-  T('31-C384 판 B 계약 단계 흐름(실행 — 실제 toggleTaskDone·completeStageNow·advanceProc·csTaskOne·csKsAfterBill·csApprSubmit·csDoneStage·csApprApply·startProcess·csFromBill·csWhoSet): ① 담당 [완료] 한 번 = 끝남(완료자·승인자 본인)·다음 단계 지시·승인 요청 푸시 없음 · ② 계약서·청구 결재 단계 = 결재 없이 안 넘어감 · ③ 일반 지시·계약 보기 권한·남의 지시·이미 승인 대기 = 종전 · ④ 단계 카드 [완료]도 한 번 · ⑤ 청구 상신 창 = 금액 뒤 confirm 한 번(있음/없음 · 계약 ks_stage에 상신 번호와) · ⑥ 승인 뒤 있음 = 없으면 끝에 붙임·있으면 그대로 · 없음 = 건너뜀 → 종결 · 다른 상신 번호 = 종전 · 7단계 옛 사본도 · ⑦ 직접 생성 청구부터 = 앞 단계 건너뜀·청구 지시 하나 · ⑧ 담당 바꾸기 = 열린 단계 지시 같이·알림 1통·본인 0 · 담당 없음 칩',
+  T('31-C384 판 B 계약 단계 흐름(실행 — 실제 toggleTaskDone·completeStageNow·advanceProc·csTaskOne·csKsAfterBill·csApprSubmit·csDoneStage·csApprApply·startProcess·csFromBill·csWhoSet): ① 담당 [완료] 한 번 = 끝남(완료자·승인자 본인)·다음 단계 지시·승인 요청 푸시 없음 · ② 계약서·청구 결재 단계 = 결재 없이 안 넘어감 · ③ 일반 지시·계약 보기 권한·남의 지시·이미 승인 대기 = 종전 · ④ 단계 카드 [완료]도 한 번 · ⑤ 청구 상신 창 = 금액 뒤 confirm(있음 = 1번 · 없음 = 한 번 더 확인 뒤 상신 · 그 확인 [취소] = 상신 그만두기 · 계약 ks_stage에 상신 번호와 · mix 단계 계약 = 묻지 않음) · ⑥ 승인 뒤 있음 = 없으면 끝에 붙임·있으면 그대로 · 없음 = 전용 단계만 건너뜀 → 종결 · mix 단계는 건너뛰지도 덧붙이지도 않음 · 다른 상신 번호 = 종전 · 7단계 옛 사본도 · ⑦ 직접 생성 청구부터 = 앞 단계 건너뜀·청구 지시 하나 · ⑧ 담당 바꾸기 = 열린 단계 지시 같이·알림 1통·본인 0 · 담당 없음 칩 · ⑨ 검토 AB·AF 변경계약 줄·금액 변경 단계 지시 = 종전 승인 대기 · 이미 승인 대기 지시는 안 건드림 · ⑩ 검토 AD 판정 표(CON_SCEN 10목록 + 운영 7단계 사본 꼴 · 이름 판정 ks/mix)',
     okC4(RC), JSON.stringify(RC));
   const MC4 = [
     ['    } else if (typeof csTaskOne === "function" && csTaskOne(t)){', '    } else if (false){'],
     ['    return !!((t.who_id && t.who_id === myId()) || canApproveTask(t));', '    return true;'],
-    ['    if (typeof canDo !== "function" || !canDo("con") || !findProc(t.proc_id)) return false;', ''],
+    ['    if (typeof canDo !== "function" || !canDo("con")) return false;', ''],
+    ['    if (!s || s.aw === "amt" || s.aid === "change_contract") return false;', '    if (!s) return false;'],   // 검토 AB: 금액 변경 단계 거름 걷음
+    ['t.pipe !== "main" || typeof t.stage_i', 't.pipe === "zz" || typeof t.stage_i'],   // 검토 AB: 변경계약 줄 거름 걷음
+    ['t.del === 1 || t.status === "review" || t.status === "done") return false;', 't.del === 1) return false;'],   // 검토 AF: 승인 대기 거름 걷음
     ['      if(canApproveTask(t) || (typeof csTaskOne === "function" && csTaskOne(t))){', '      if(canApproveTask(t)){'],
-    ['        var ks = confirm(CS_KS_ASK) ? "yes" : "none";', '        var ks = "yes";'],
+    ['          ks = confirm(CS_KS_ASK.split("{n}").join(ksN)) ? "yes" : "none";', '          ks = "yes";'],
+    ['          if (ks === "none" && !confirm(CS_KS_NONE.split("{n}").join(ksN))) return;', ''],   // 검토 AC: 없음 두 번째 확인 걷음
+    ['    for (j = 0; j < p.stages.length; j++){ k = csKsKind(p.stages[j]); if (k === "mix") return "";', '    for (j = 0; j < p.stages.length; j++){ k = csKsKind(p.stages[j]);'],   // 검토 AD: mix 계약도 물음
+    ['return n === CS_KS_STAGE_NAME.replace(/\\s+/g, "") ? "ks" : (/실적/.test(n) ? "mix" : ""); }', 'return /실적/.test(n) ? "ks" : ""; }'],   // 검토 AD: 옛 '실적' 이름 판정
     ['    if (ks) c.ks_stage = { v: ks, cid: cid,', '    if (ks) c.ks_stage = { v: ks, cid: "x",'],
     ['    if (typeof csKsAfterBill === "function") csKsAfterBill(c, pipe, t.stage_i);', ''],
     ['p.cur = i + 1; if (typeof csKsAfterBill === "function") csKsAfterBill(c, p, i);', 'p.cur = i + 1;'],
-    ['    if (!p.stages.some(csIsKsStage)){', '    if (true){'],
-    ['    if (k.v === "none"){ later.forEach(', '    if (k.v === "nonex"){ later.forEach('],
+    ['    if (!p.stages.some(function(x){ return csKsKind(x) !== ""; })){', '    if (true){'],
+    ['    if (k.v === "none"){ for (j = i + 1;', '    if (k.v === "nonex"){ for (j = i + 1;'],
+    ['if (csKsKind(st) !== "ks" || st.status === "done"', 'if (st.status === "done"'],   // 검토 AD: 없음이 mix까지 건너뜀
     ['    if(opts.fromBill && opts.stages && opts.stages.length) csFromBill(c);', ''],
     ['    for (j = p.cur || 0; j < b; j++){ s = p.stages[j]; if (s.status === "done") continue; s.status = "skipped"; s.done_at = todayStr(); }', ''],
     ['      t.who_id = who; t.who = memberName(who); t.updated = todayStr(); moved.push(t);', '      moved.push(t);'],
@@ -28319,8 +28362,8 @@ try {
   // 배선(정적): 상신 창 confirm이 금액 뒤 · 직접 생성 체크 칸·창 · 담당 바꾸기 창·버튼 · 견적 승격 담당 · 결재 검사(conappr)는 손대지 않음
   const wire = /id="conFromBill"/.test(html) && /fromBill:fromBill,/.test(fnC4(html, 'saveConStart')) && /id="conWhoBackdrop"/.test(html) && /id="conWhoSel"/.test(html) && /data-cs-who="/.test(fnC4(html, 'csOverviewHtml'))
     && /who:\(typeof memberIdByName === "function" \? memberIdByName\(q\.by\|\|""\) : ""\)/.test(fnC4(html, 'quoteToContract')) && /getElementById\("conWhoSave"\)\.addEventListener\("click", csWhoSave\)/.test(html)
-    && fnC4(html, 'csDoneStage').indexOf('bv = csBillAmtRead(bt);') < fnC4(html, 'csDoneStage').indexOf('confirm(CS_KS_ASK)');
-  T('31-C384 판 B 결함 사본 ' + KC4.length + '개(한 번 완료 걷음 · 담당 판정 열림 · 권한 검사 걷음 · 카드 길 종전 · 창 고정 있음 · 상신 번호 틀림 · 지시 길 실적 적용 걷음 · 결재 길 걷음 · 늘 붙임 · 없음 무시 · 청구부터 걷음 · 건너뜀 걷음 · 지시 담당 안 바꿈 · 알림 걷음 · 칩 걷음) 전부 잡힘 · 배선(체크 칸·담당 창·버튼·견적 담당·금액 뒤 confirm)',
+    && fnC4(html, 'csDoneStage').indexOf('bv = csBillAmtRead(bt);') < fnC4(html, 'csDoneStage').indexOf('confirm(CS_KS_ASK');
+  T('31-C384 판 B 결함 사본 ' + KC4.length + '개(한 번 완료 걷음 · 담당 판정 열림 · 권한 검사 걷음 · 금액 변경 거름·변경계약 줄 거름·승인 대기 거름 걷음(AB·AF) · 카드 길 종전 · 창 고정 있음 · 없음 두 번째 확인 걷음(AC) · mix 계약도 물음·옛 「실적」 판정·없음이 mix까지(AD) · 상신 번호 틀림 · 지시 길 실적 적용 걷음 · 결재 길 걷음 · 늘 붙임 · 없음 무시 · 청구부터 걷음 · 건너뜀 걷음 · 지시 담당 안 바꿈 · 알림 걷음 · 칩 걷음) 전부 잡힘 · 배선(체크 칸·담당 창·버튼·견적 담당·금액 뒤 confirm)',
     KC4.every((v) => v === false) && wire, JSON.stringify({ KC4, wire }));
 } catch (e) { T('31-C384 판 B 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
 

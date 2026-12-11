@@ -18371,25 +18371,39 @@
   // ---- 31-C384 판 B(운영책임자 12/11 — 계약 단계 흐름) ----
   // ① 계약 단계 지시는 [완료] 한 번: materializeStage가 만든 지시(proc_id·pipe·stage_i) · 이 기기가 그 계약을 넘길 수 있음(계약 수행 · 계약이 이 기기에 있음) · 누른 사람이 그 지시 담당이거나 승인권자(관리자·지시자).
   //   결재가 걸린 단계(계약서·청구)는 advanceProc가 종전처럼 막음 · 이미 승인 대기로 걸린 지시는 종전 [승인](소급 없음) · 사람이 준 지시·자동 지시는 대상 아님(proc_id 없음)
+  //   검토 AB·AF: 원 계약 줄(main)의 일반 단계 지시만 — 변경계약 줄(chg)·금액 변경(aw amt) 단계 지시와 이미 승인 대기(review)·끝난 지시는 종전 흐름
   function csTaskOne(t){
-    if (!t || !t.proc_id || !t.pipe || typeof t.stage_i !== "number" || t.del === 1) return false;
-    if (typeof canDo !== "function" || !canDo("con") || !findProc(t.proc_id)) return false;
+    if (!t || !t.proc_id || t.pipe !== "main" || typeof t.stage_i !== "number" || t.del === 1 || t.status === "review" || t.status === "done") return false;
+    if (typeof canDo !== "function" || !canDo("con")) return false;
+    var c = findProc(t.proc_id), p = null, s = null, j;
+    for (j = 0; c && c.pipes && j < c.pipes.length; j++) if (c.pipes[j] && c.pipes[j].key === "main"){ p = c.pipes[j]; break; }
+    s = p && p.stages ? p.stages[t.stage_i] : null;
+    if (!s || s.aw === "amt" || s.aid === "change_contract") return false;
     return !!((t.who_id && t.who_id === myId()) || canApproveTask(t));
   }
   // ② 실적신고·대장 종결 단계 — 청구 검수 상신 창에서 고른 값(계약 ks_stage = {v:"yes"|"none", cid, by, by_id, at})을 그 상신의 청구 단계가 끝나는 순간에 씀.
-  //   실적 단계 판정 = 이름에 '실적'(앱·서버에 따로 선 판정 함수가 없어 새로 — CON_SCEN 전 이름 대조: 완료보고 및 실적보고 · 실적보고 · 처리확인서 발부 및 실적보고 · 실적신고·대장 종결)
-  //   있음 = 청구 단계 뒤에 실적 단계가 없으면 끝에 '실적신고·대장 종결'(준설 관급 목록과 같은 이름)을 붙임 · 없음 = 뒤의 실적 단계를 건너뜀(csSkipStage와 같은 꼴 — 고른 사람·날은 ks_stage)
+  //   검토 AD: 묻고 건너뛰는 대상은 전용 단계 '실적신고·대장 종결'만(준설 관급·준설 사급·폐기물 관급 상수의 그 단계 · '있음'으로 끝에 붙인 그 단계).
+  //   판정은 csKsKind 한 곳 — "ks" = 전용 단계 · "mix" = 다른 일과 함께 든 실적 단계(완료보고 및 실적보고 · 처리확인서 발부 및 실적보고 · 실적보고) · "" = 실적 아님
+  //   mix 단계가 있는 계약은 묻지 않음(그 단계는 늘 진행) · 덧붙이지도 않음(실적 일이 이미 그 단계에 있음)
+  //   있음 = 전용·mix 단계가 목록 어디에도 없으면 끝에 '실적신고·대장 종결'을 붙임 · 없음 = 청구 뒤 전용 단계만 건너뜀(csSkipStage와 같은 꼴 — 고른 사람·날은 ks_stage)
   //   고른 값이 없거나 그 상신 번호(appr.cid)와 다르면(배포 전 상신·다른 상신) 아무것도 안 함(종전)
   var CS_KS_STAGE_NAME = "실적신고·대장 종결";
-  var CS_KS_ASK = "실적신고·대장 종결 단계가 있는 계약입니까?\n\n[확인] = 있음(기본) — 청구 검수가 승인되면 실적신고·대장 종결 지시가 담당에게 갑니다.\n[취소] = 없음(예외) — 그 단계를 건너뛰고 계약을 종결합니다.";
-  function csIsKsStage(s){ return !!(s && /실적/.test(s.name || "")); }
+  var CS_KS_ASK = '이 계약에 "{n}" 단계가 있습니까?\n\n[확인] = 있음(기본) — 청구 검수가 승인되면 "{n}" 지시가 담당에게 갑니다.\n[취소] = 없음(예외) — 한 번 더 확인합니다.';
+  var CS_KS_NONE = '"{n}" 단계 없이, 청구 검수가 승인되면 계약을 종결합니다.\n\n[확인] = 없음으로 상신\n[취소] = 상신 그만두기';
+  function csKsKind(s){ var n = String((s && s.name) || "").replace(/\s+/g, ""); return n === CS_KS_STAGE_NAME.replace(/\s+/g, "") ? "ks" : (/실적/.test(n) ? "mix" : ""); }
+  // 청구 검수 상신 때 물을지: 반환 = 보일 단계 이름(물음) · "" = 묻지 않음(mix 단계가 있는 계약)
+  function csKsQ(c, p, i){
+    var j, k, ks = "";
+    if (!c || !c.scen || !p || p.key !== "main" || !p.stages) return "";
+    for (j = 0; j < p.stages.length; j++){ k = csKsKind(p.stages[j]); if (k === "mix") return ""; if (k === "ks" && j > i && !ks) ks = p.stages[j].name; }
+    return ks || CS_KS_STAGE_NAME;
+  }
   function csKsAfterBill(c, p, i){
-    var s = p && p.stages ? p.stages[i] : null, k = c ? c.ks_stage : null, later = [], j;
+    var s = p && p.stages ? p.stages[i] : null, k = c ? c.ks_stage : null, j;
     if (!c || !c.scen || !s || p.key !== "main" || csApprKindOf(c, s) !== "청구 검수") return false;
     if (!k || typeof k !== "object" || (k.v !== "yes" && k.v !== "none") || !k.cid || !s.appr || k.cid !== s.appr.cid) return false;
-    for (j = i + 1; j < p.stages.length; j++) if (csIsKsStage(p.stages[j])) later.push(j);
-    if (k.v === "none"){ later.forEach(function(x){ var st = p.stages[x]; if (st.status === "done" || st.status === "skipped") return; st.status = "skipped"; st.done_at = todayStr(); }); return true; }
-    if (!p.stages.some(csIsKsStage)){ p.stages.push(csStageNew({ name: CS_KS_STAGE_NAME })); return true; }   // 목록 어디에도 실적 단계가 없을 때만(지금 상수는 모두 청구 뒤 끝 — 사람이 앞에 둔 목록도 붙이지 않음)
+    if (k.v === "none"){ for (j = i + 1; j < p.stages.length; j++){ var st = p.stages[j]; if (csKsKind(st) !== "ks" || st.status === "done" || st.status === "skipped") continue; st.status = "skipped"; st.done_at = todayStr(); } return true; }
+    if (!p.stages.some(function(x){ return csKsKind(x) !== ""; })){ p.stages.push(csStageNew({ name: CS_KS_STAGE_NAME })); return true; }   // 목록 어디에도 실적 단계(전용·mix)가 없을 때만
     return false;
   }
   // ③ 직접 생성 '작업이 끝난 건(청구부터)': 청구 단계(결재 '청구 검수') 앞 단계를 건너뜀(이 단계부터 csJumpStage와 같은 꼴 — status skipped · done_at · 계약서 결재 단계도 같은 규칙으로 지나감)으로 두고 청구 단계에서 시작
@@ -19538,9 +19552,15 @@
           if (bv > 0) break;
           alert(bv === 0 ? "청구 금액을 넣어 주세요 — 0원·빈 금액은 상신하지 않습니다." : "청구 금액은 원 단위 숫자로만 넣어 주세요(쉼표·띄어쓰기·끝의 '원'만 됨 · 소수점·'-'·다른 글자·13자리 넘는 금액은 안 됨).");
         }
-        var ks = confirm(CS_KS_ASK) ? "yes" : "none";   // 31-C384 판 B: 같은 창 흐름의 두 번째 칸 — 실적신고·대장 종결 단계 있음(기본)/없음(예외) · 반려 뒤 [다시 상신]이면 다시 고름
+        // 31-C384 판 B: 같은 창 흐름의 두 번째 칸 — 실적신고·대장 종결 단계 있음(기본)/없음(예외) · 반려 뒤 [다시 상신]이면 다시 고름
+        //   검토 AC: '없음'은 한 번 더 확인 — 그 확인의 [취소] = 상신 그만두기 · 검토 AD: 전용 단계를 물을 계약만(mix 단계가 있으면 묻지 않음 — ks 빈 값 = 종전 상신)
+        var ksN = (typeof csKsQ === "function") ? csKsQ(c, p, i) : "", ks = "";
+        if (ksN){
+          ks = confirm(CS_KS_ASK.split("{n}").join(ksN)) ? "yes" : "none";
+          if (ks === "none" && !confirm(CS_KS_NONE.split("{n}").join(ksN))) return;
+        }
       } else if (!confirm('"' + s.name + '" 단계를 결재함에 상신합니다(' + ak + '). 승인되면 다음 단계가 자동으로 생성됩니다.')) return;
-      if (csApprSubmit(c, p, i, bv, ks)){ alert("상신했습니다 — 결재함(" + ak + ")에서 승인되면 단계가 넘어갑니다." + (ks ? "\n실적신고·대장 종결 단계: " + (ks === "yes" ? "있음" : "없음(승인되면 건너뛰고 종결)") : "")); renderContracts(); }
+      if (csApprSubmit(c, p, i, bv, ks)){ alert("상신했습니다 — 결재함(" + ak + ")에서 승인되면 단계가 넘어갑니다." + (ks ? "\n" + ksN + " 단계: " + (ks === "yes" ? "있음" : "없음(승인되면 건너뛰고 종결)") : "")); renderContracts(); }
       return;
     }
     if (ak && s.appr && s.appr.status === "승인"){ var tl = s.task_id ? findTask(s.task_id) : null; if (!tl || tl.status === "done"){ csApprApply(c, p, i); renderContracts(); return; } }   // v402 검토 1·11: 승인됐는데 지시가 없거나 닫힌 단계(변경계약 잠금 뒤 재개)
