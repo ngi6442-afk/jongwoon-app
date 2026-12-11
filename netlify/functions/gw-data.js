@@ -815,6 +815,8 @@ async function handleSave(event, d, R) {
       const s = Object.assign({}, x);
       if (o) { s.paid = (o.paid != null) ? o.paid : null; s.invoice = !!o.invoice; if (o.reviewed) s.reviewed = o.reviewed; else delete s.reviewed; }
       else { s.paid = null; s.invoice = false; delete s.reviewed; }   // 신규 청구는 항상 미입금·미발행·미검수로 시작
+      // 31-C383 재확인 Y: 입금 창이 붙인 발행 표시(inv_by_pay — 미수전환 때 발행을 함께 걷는 표식)도 돈 상태 — 직전 서버 값(직전에 없으면 뺌)
+      if (o && Object.prototype.hasOwnProperty.call(o, 'inv_by_pay')) s.inv_by_pay = o.inv_by_pay; else delete s.inv_by_pay;
       if (o && recProcessed(o) && o.del !== 1 && s.del === 1) { if (o.del == null) delete s.del; else s.del = o.del; recDelKept++; }   // 처리된 줄 지우기 = 원본 상태로
       if (x.id) seenRec[x.id] = 1;
       return s;

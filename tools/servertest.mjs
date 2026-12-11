@@ -20433,8 +20433,11 @@ function J91a(x) { return JSON.stringify(x); }
     // ⑤ 비관리자 저장은 종전 그대로(돈 상태 통째 서버 값) — 검수 ✓ p1 입금도 되돌림
     resetC();
     const L5 = base(); L5[0].paid = D;
+    // 재확인 Y: 입금 창 발행 표시(inv_by_pay)도 비관리자 저장은 직전 서버 값 — 손 발행 줄에 붙여 보냄 = 뺌 · 서버 1을 0으로 보냄 = 1 그대로
+    L5[3].invoice = true; L5[3].inv_by_pay = 1;
+    mem.gw_data['col:receivables'].items[2] = Object.assign({}, mem.gw_data['col:receivables'].items[2], { invoice: true, inv_by_pay: 1 }); L5[2].invoice = true; L5[2].inv_by_pay = 0;
     const r5 = await save(L5, tS);
-    o.staff = r5.code === 200 && it('p1').paid === null;
+    o.staff = r5.code === 200 && it('p1').paid === null && !('inv_by_pay' in it('p4')) && it('p3').inv_by_pay === 1;
     // ⑥ 검토 V: 입금일이 새로 생기거나 바뀐 줄만 날짜 확인 — 글자·없는 날·앞날(한국 날짜 +1일 넘음) = 그 칸만 직전 값 · 내일(한국 날짜 +1)까지 받음 · 지나간 줄을 앞날로 바꾸면 직전 날짜로 · 손 안 댄 지나간 값은 안 봄
     resetC();
     const kNow = new Date(Date.now() + 9 * 3600000), dPlus = (n) => new Date(kNow.getTime() + n * 86400000).toISOString().slice(0, 10);
@@ -20484,10 +20487,13 @@ function J91a(x) { return JSON.stringify(x); }
       [["  dateBad.forEach(function (x) { const o = x.id ? oldBy[x.id] : null; x.paid = (o && o.paid) || null; });", "  dateBad.forEach(function (x) { x.paid = null; });"]],
       [["  if (col === 'contracts' && !c.member.admin && Array.isArray(doc.items)) conPaidKept = ", "  if (false) conPaidKept = "]],
       [["    if (has) x.rec_paid = JSON.parse(JSON.stringify(o.rec_paid)); else delete x.rec_paid;", "    if (has) x.rec_paid = JSON.parse(JSON.stringify(o.rec_paid));"]],
-      [["    if (JSON.stringify(has ? o.rec_paid : undefined) === JSON.stringify(x.rec_paid)) return;", "    if (!has || JSON.stringify(o.rec_paid) === JSON.stringify(x.rec_paid)) return;"]]];
+      [["    if (JSON.stringify(has ? o.rec_paid : undefined) === JSON.stringify(x.rec_paid)) return;", "    if (!has || JSON.stringify(o.rec_paid) === JSON.stringify(x.rec_paid)) return;"]],
+      // 반영분 재확인 Y
+      [["s.inv_by_pay = o.inv_by_pay; else delete s.inv_by_pay;", "s.inv_by_pay = o.inv_by_pay;"]],
+      [["      if (o && Object.prototype.hasOwnProperty.call(o, 'inv_by_pay')) s.inv_by_pay = o.inv_by_pay;", "      if (false) s.inv_by_pay = o.inv_by_pay;"]]];
     const KC = [];
     for (const pairs of MC) { const src = mutC(pairs); let v; try { v = okC(await chkC(compC(src))); } catch (e) { v = false; } KC.push(v); }
-    T('31-C383 판 A2 결함 사본 ' + KC.length + '개(막기 안 부름 · 발행을 검수로 안 봄 · 검수를 안 봄 · 지나간 입금도 되돌림 · 응답 칸 없음 · 감사 없음 · 검토 반영: 날짜 안 봄 · 앞날 여유 큼 · 없는 날 받음 · 손 안 댄 값도 봄 · 직전 값 대신 비움 · 계약 칸 보호 안 부름 · 새로 붙인 칸 남김 · 직전에 없던 칸 안 봄) = 모두 ✗', KC.every((v) => v === false), JSON.stringify(KC));
+    T('31-C383 판 A2 결함 사본 ' + KC.length + '개(막기 안 부름 · 발행을 검수로 안 봄 · 검수를 안 봄 · 지나간 입금도 되돌림 · 응답 칸 없음 · 감사 없음 · 검토 반영: 날짜 안 봄 · 앞날 여유 큼 · 없는 날 받음 · 손 안 댄 값도 봄 · 직전 값 대신 비움 · 계약 칸 보호 안 부름 · 새로 붙인 칸 남김 · 직전에 없던 칸 안 봄 · 재확인 Y: 직원이 붙인 입금 창 발행 표시 남김 · 서버 표시를 직원 값으로) = 모두 ✗', KC.every((v) => v === false), JSON.stringify(KC));
   } catch (e) { T('31-C383 판 A2 검사 실행', false, String(e && e.stack || e).slice(0, 500)); }
   finally { blobsMock.hooks.failGet = failGetKeepC; const kp = JSON.parse(keepC); mem.gw_users = kp.u; mem.gw_data = kp.d; }
 }
