@@ -146,11 +146,11 @@ T('azureEnv: 키·지역 없으면 ok false(값 노출 없음)', (() => { const 
     T('C377 잠금 대기 시험(brief_test.ps1): 48항목 이상 모두 통과 · 결함 사본 23개 이상 모두 잡힘 · 종료 코드 0', r.status === 0 && !!m && Number(m[1]) >= 48 && Number(m[2]) === 0 && m[3] === m[4] && Number(m[4]) + skip >= 25 && Number(m[4]) >= 23,
       (m ? m[0] : '결과 줄 없음') + ' · 건너뜀 ' + skip + ' · exit ' + r.status + (bad.length ? ' | ' + bad.join(' | ') : '') + (r.error ? ' | ' + r.error.message : ''));
     if (m) console.log('    (' + m[0] + (skip ? ' · 건너뜀 ' + skip : '') + ')');
-    // 갱신 도구(update_brief.ps1) — 임시 폴더에서만 돌고 작업 자리는 대역 스크립트가 맡음. 잠긴 PC에서는 '쓰는 중'이 필요한 13가지를 건너뜀(skip).
+    // 갱신 도구(update_brief.ps1) — 임시 폴더에서만 돌고 작업 자리·잠금 자리는 대역 스크립트가 맡음(PC를 잠그지 않음 — 38-C379 v604). 잠긴 PC에서는 '쓰는 중'이 필요한 17가지를 건너뜀(skip).
     const u = spawnSync('powershell.exe', PSA.concat([join(PC, 'update_test.ps1'), '-Quiet']), { encoding: 'utf8', windowsHide: true, timeout: 600000 });
     const uout = String(u.stdout || ''), um = uout.match(/RESULT pass=(\d+) fail=(\d+) skip=(\d+) mutants=(\d+)\/(\d+)/);
     const ubad = uout.split(/\r?\n/).filter((l) => /^\s*FAIL /.test(l)).slice(0, 6).map((l) => l.trim());
-    T('C377 갱신 도구 시험(update_test.ps1): 24가지(통과 + 잠긴 PC라 건너뜀) · 옛 파일 거절 등 잠금과 무관한 11가지 이상 통과 · 실패 0 · 종료 코드 0', u.status === 0 && !!um && Number(um[2]) === 0 && Number(um[1]) + Number(um[3]) >= 24 && Number(um[1]) >= 11,
+    T('C377 갱신 도구 시험(update_test.ps1): 30가지(통과 + 잠긴 PC라 건너뜀 — C379 스스로 잠금 6가지 포함) · 옛 파일 거절·잠금 보호 확인 등 잠금과 무관한 13가지 이상 통과 · 실패 0 · 종료 코드 0', u.status === 0 && !!um && Number(um[2]) === 0 && Number(um[1]) + Number(um[3]) >= 30 && Number(um[1]) >= 13,
       (um ? um[0] : '결과 줄 없음') + ' · exit ' + u.status + (ubad.length ? ' | ' + ubad.join(' | ') : '') + (u.error ? ' | ' + u.error.message : ''));
     if (um) console.log('    (' + um[0] + ')');
   } else console.log('  (C377 잠금 대기·갱신 도구 시험 건너뜀 — Windows PowerShell에서만 돕니다)');

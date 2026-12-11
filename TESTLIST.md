@@ -2287,3 +2287,8 @@
 - [ ] (AI 운영 확인 — 38-C377) 오피스 컴: 운영책임자께서 그 자리에서 같은 1줄을 돌리신 뒤 OneDrive로 넘어온 결과 파일 update_result_<PC>.txt가 `RESULT : PASS`인지 읽음
 - [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` · `brieftest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 25_사용자인식AI\38C377_게이트_배포전_1211.txt
 - [x] (AI) PC 재생기 시험 `tools/brief_pc/brief_test.ps1` 48항목(판정 표 15 · 기다림 흐름 15 · 고장 대비 4 · 실제 시계 4 · 이 PC의 실제 신호 2 · 작업이 부르는 꼴 직접 실행 3 등) + 결함 사본 25 모두 잡힘 · 갱신 도구 시험 `tools/brief_pc/update_test.ps1` 24가지(임시 폴더 · 옛 파일 거절·되돌림·자리 시험 판정 — `C:\jw-brief`·예약 작업은 안 건드림) + 결함 사본 10 모두 잡힘(`-Mutants`) · brieftest C377 3 · 독립 확인 1회(막을 결함 1·고칠 것 3 반영) + 반영분 재확인 1회(막을 결함 0 · 사소 1 반영)
+
+## v604 — 38-C379 — 갱신 도구의 잠금 시험은 도구가 스스로 잠금(키를 누르지 않아도 됨)
+- [ ] (AI 운영 확인 — 38-C379) 운영책임자께서 새 도구로 같은 1줄(`update_brief.ps1 -LockTest`)을 돌리신 뒤 결과 파일 25_사용자인식AI\오피스컴_설치\update_result_<PC>.txt에 `Locked :` 줄(잠긴 화면에서 읽힌 신호 값 — 첫 실측)과 `RESULT : PASS`가 남는지 읽음 · `LOCK NOT READ`·`UNEXPECTED`·`NOT TESTED`면 그 줄의 값으로 까닭을 판정(v603 운영 확인 칸 1·3과 같은 실행으로 닫음)
+- [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` · `brieftest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 25_사용자인식AI\38C379_게이트_배포전_1211.txt
+- [x] (AI) 갱신 도구 시험 `tools/brief_pc/update_test.ps1` 30가지(v603의 24 + 잠금 보호 확인 · 신호를 못 읽으면 잠그지 않음 · 늦게·세 신호 중 둘로 걸리는 잠금도 PASS · 잠긴 채 창이 뜨면 `UNEXPECTED` · `LOCK NOT READ`면 작업을 안 돌림 · 대역 없는 시험은 멈춤 — 임시 폴더·대역 스크립트로만, 실제 PC는 잠그지 않음) + 결함 사본 16 모두 잡힘(`-Mutants`) · 실제 잠금 줄이 보호 조건의 else 가지에만 있는지 uismoke v604 블록과 시험 파일이 봄 · 독립 확인 1회(막을 결함 0 · 고칠 것 5 반영 · 사소 6 가운데 3 반영)

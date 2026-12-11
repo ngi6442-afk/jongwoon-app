@@ -27487,9 +27487,9 @@ try {
       && d.up.lastIndexOf('$src') === iSnap + 'Copy-Item -Force -LiteralPath '.length && d.up.indexOf('$words = @(Get-LogWords $fresh)') > 0 && !/[^\x00-\x7F]/.test(d.up);
     const rm = d.rm.indexOf('STILL_LOCKED') > 0 && d.rm.indexOf('update_brief.ps1') > 0 && d.rm.indexOf('-LockTest') > 0;
     const bt = d.bt.indexOf("join(PC, 'brief_test.ps1')") > 0 && d.bt.indexOf("join(PC, 'update_test.ps1')") > 0 && d.bt.indexOf("process.platform === 'win32'") > 0;
-    const ok = /기준: v603 \(2026-12-11\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 5 && gate.length === 1 && scr.length === 3 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 603 && ftv.length > 0 && mF.length === 0 && cb.length === 5 && gate.length === 1 && scr.length === 3 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**38-C377(v603') > 0 && src && up && rm && bt
-      && /SHELL_CACHE = 'jw-shell-v603'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 603;   // v604(38-C379)부터 이상 비교
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, src, up, rm, bt } };
   };
   const r603 = chk603(D603);
@@ -27518,6 +27518,67 @@ try {
   T('v603 문서·판 번호(정확 검사): FEATURES 기준 v603 (2026-12-11)·v603 절(38-C377) · TESTLIST v603 칸 5(운영 확인 3 · 게이트 [x] 1 · 시험 [x] 1) · CLAUDE.md 한 줄 · sw jw-shell-v603 · brief.ps1 잠김 판정 둘 이상·기다림 95초·잠겨 있으면 안 띄움·앞 창 닫기는 풀린 뒤·띄우기 직전 한 번 더(다시 잠겼으면 다시 기다림)·확인 예외는 풀림으로·끝내기 전 한 번 더·끝 보호 줄·ASCII · 갱신 도구는 사본을 떠서 검사한 그 사본만 넣음(거절이 설치·불러오기보다 앞)·로그 한 줄도 낱말로 · README·brieftest 연결(재생기·갱신 도구 시험) · 결함 사본 모두 ✗',
     r603.ok && M603.every((v) => v === false), JSON.stringify({ r: r603.info, mut: M603 }));
 } catch (e) { console.log('  (v603 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v604(38-C379 갱신 도구의 잠금 시험은 도구가 스스로 잠금): 실행 검사는 brieftest C377(tools/brief_pc/update_test.ps1 27가지) · 여기는 문서·판 번호 정확 검사 + 갱신 도구의 잠금 보호 조건·순서 자리(실제 잠금은 진짜 실행에서만 · 잠김을 읽은 뒤에만 작업 시작) + 시험 파일이 PC를 잠그지 못하게 하는 자리
+try {
+  const rd604 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D604 = { ft: rd604('FEATURES.md'), tl: rd604('TESTLIST.md'), sw: rd604('sw.js'), cl: rd604('CLAUDE.md'), up: rd604('tools/brief_pc/update_brief.ps1'), ut: rd604('tools/brief_pc/update_test.ps1'), rm: rd604('tools/brief_pc/README.txt'), bt: rd604('tools/brieftest.mjs') };
+  const chk604 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v604 (12/11)', '\n### '), tlv = cut(d.tl, '\n## v604 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ['`LockWorkStation`', '`Locked :`', '`LOCK NOT READ`', '`JW_BRIEF_DRY`', '`-LockCmd`', '원장 38-C379'];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    // 실제 잠금 줄은 파일에 하나 — Lock-ThisPc 안에서 보호 조건 넷(-NoTask·-StandIn·기본 폴더 아님·JW_BRIEF_DRY)이면 대역(없으면 멈춤), 아닐 때(else)만 실제 잠금
+    const fnRe = /function Lock-ThisPc \{\r?\n  if \(\$script:NoTask -or \$script:StandIn -or \(\$script:Root -ne 'C:\\jw-brief'\) -or \$env:JW_BRIEF_DRY\) \{\r?\n    if \(-not \$script:LockCmd\) \{ throw 'dry test without -LockCmd - a test never locks the PC' \}\r?\n    & powershell\.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File \$script:LockCmd \| Out-Null\r?\n  \} else \{\r?\n    & \(Join-Path \$env:SystemRoot 'System32\\rundll32\.exe'\) 'user32\.dll,LockWorkStation'\r?\n  \}\r?\n\}\r?\n/;
+    const once = (s, x) => s.split(x).length === 2;
+    // 순서: (신호를 미리 못 읽었으면 잠그지 않고 건너뜀) → 잠금(또는 대역) → 설치된 재생기로 잠김 읽기 → 안 읽히면 작업을 돌리지 않음 → 작업 시작
+    const iFn = d.up.search(fnRe), iSkip = d.up.indexOf('if ($LockTest -and ($code -ne 0)) {'), iCall = d.up.indexOf('    Lock-ThisPc   # the real lock'), iWatch = d.up.indexOf('$seen = @(& powershell.exe'), iNot = d.up.indexOf("if ($lastSeen -notmatch '^L[23]/') {"), iRun = d.up.indexOf('schtasks /Run /TN JW-Brief');
+    const lock = iFn > 0 && once(d.up, 'LockWorkStation') && once(d.up, 'rundll32') && d.up.split('Lock-ThisPc').length === 3 && once(d.up, 'schtasks /Run')
+      && iFn < iSkip && iSkip < iCall && iCall < iWatch && iWatch < iNot && iNot < iRun && d.up.indexOf('  } elseif ($LockTest) {') > iSkip && /param\(\[string\]\$Root = 'C:\\jw-brief', /.test(d.up) && !/[^\x00-\x7F]/.test(d.up);
+    // 시험 파일: 맨 앞에서 JW_BRIEF_DRY 표식 · 돌리기 전에 갱신 도구의 Lock-ThisPc가 글자까지 그대로인지 봄(다르면 아무것도 안 돌림 — 결함 사본도 만들기 전에 한 번 더) · 갱신 도구는 늘 -Root(임시 폴더) + -NoTask로 부름 · 결함 사본 목록은 보호 조건·잠금 줄을 건드리지 않음(그 사본을 돌리면 PC가 잠김)
+    const calls = d.ut.split(/\r?\n/).filter((l) => l.indexOf('-File $c.upd') >= 0), list = cut(d.ut, '$U_list = @(', '\n  )');
+    const iDry = d.ut.indexOf("$env:JW_BRIEF_DRY = '1'"), iGuard = d.ut.indexOf("if (-not (Test-LockGuard $U_tgtText)) { throw 'the lock guard of the updater is not intact - nothing is run' }");
+    const ut = iDry > 0 && iDry < d.ut.indexOf('function T(') && calls.length === 2 && calls.every((l) => /-Root /.test(l) && /-NoTask/.test(l))
+      && d.ut.indexOf('\ntry {') > 0 && iGuard > d.ut.indexOf('\ntry {') && iGuard < d.ut.indexOf('$U_probe = ') && d.ut.indexOf("\n  '  } else {',\n  '    & (Join-Path $env:SystemRoot ''System32\\rundll32.exe'') ''user32.dll,LockWorkStation''',\n  '  }',\n") > 0
+      && d.ut.indexOf('if (-not (Test-LockGuard ($U_src.Replace($m[1], $m[2])))) {') > d.ut.indexOf('$U_list = @(')
+      && list.length > 0 && !/JW_BRIEF_DRY|script:NoTask|script:StandIn|script:Root|script:LockCmd|LockWorkStation|rundll32|else/.test(list);
+    const rm = d.rm.indexOf('스스로 잠') > 0 && d.rm.indexOf('LOCK NOT READ') > 0 && d.rm.indexOf('Ctrl+C') > 0 && d.rm.indexOf('PC 앞에서') > 0;
+    const bt = d.bt.indexOf('Number(um[1]) + Number(um[3]) >= 30 && Number(um[1]) >= 13') > 0;
+    const ok = /기준: v604 \(2026-12-11\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 1 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**38-C379(v604') > 0 && lock && ut && rm && bt
+      && /SHELL_CACHE = 'jw-shell-v604'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, lock, ut, rm, bt } };
+  };
+  const r604 = chk604(D604);
+  const mu604 = (k, f) => chk604(Object.assign({}, D604, { [k]: f(D604[k]) })).ok;
+  const M604 = [mu604('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v603 (')), mu604('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v603'")),
+    mu604('ft', (s) => s.split('`LOCK NOT READ`').join('LOCK NOT READ')),
+    mu604('cl', (s) => s.replace('**38-C379(v604', '38-C379(')),
+    mu604('up', (s) => s.replace(' -or $env:JW_BRIEF_DRY) {', () => ') {')),
+    mu604('up', (s) => s.replace('if ($script:NoTask -or $script:StandIn -or ', () => 'if ($script:StandIn -or ')),
+    mu604('up', (s) => s.replace("($script:Root -ne 'C:\\jw-brief') -or ", () => '')),
+    mu604('up', (s) => s.replace("  } else {\n    & (Join-Path $env:SystemRoot", () => "  }\n  if ($true) {\n    & (Join-Path $env:SystemRoot")),
+    mu604('up', (s) => s.replace("if (-not $script:LockCmd) { throw 'dry test without -LockCmd - a test never locks the PC' }", () => 'if (-not $script:LockCmd) { }')),
+    mu604('up', (s) => s.replace('if ($LockTest -and ($code -ne 0)) {', () => 'if ($false) {')),
+    mu604('ut', (s) => s.replace('if (-not (Test-LockGuard $U_tgtText)) { throw', () => 'if ($false) { throw')),
+    mu604('ut', (s) => s.replace('if (-not (Test-LockGuard ($U_src.Replace($m[1], $m[2])))) {', () => 'if ($false) {')),
+    mu604('ut', (s) => s.replace("\n  '  } else {',\n", () => "\n  '  }',\n  '  if ($true) {',\n")),
+    mu604('ut', (s) => s.replace("@('an older brief.ps1 is not refused', ", () => "@('lock line reachable', '  } else {', '  }; if ($true) {'),\n    @('an older brief.ps1 is not refused', ")),
+    mu604('rm', (s) => s.split('PC 앞에서').join('PC에서')),
+    mu604('up', (s) => s.replace('    Lock-ThisPc   # the real lock', () => '    # no lock').replace("& cmd.exe /c 'schtasks /Run /TN JW-Brief >nul 2>nul'", () => "Lock-ThisPc   # the real lock\n& cmd.exe /c 'schtasks /Run /TN JW-Brief >nul 2>nul'")),
+    mu604('up', (s) => s.replace("if ($lastSeen -notmatch '^L[23]/') {", () => 'if ($false) {')),
+    mu604('up', (s) => s.replace(/('user32\.dll,LockWorkStation'\r?\n  \}\r?\n\}\r?\n)/, (m, a) => a + "& rundll32.exe 'user32.dll,LockWorkStation'\n")),
+    mu604('up', (s) => s.replace("[string]$Root = 'C:\\jw-brief', ", () => "[string]$Root = 'C:\\jw-brief2', ")),
+    mu604('ut', (s) => s.replace("$env:JW_BRIEF_DRY = '1'", () => "$env:JW_BRIEF_DRYX = '1'")),
+    mu604('ut', (s) => s.replace('-File $c.upd -Root $c.root -NoTask @extra', () => '-File $c.upd -Root $c.root @extra')),
+    mu604('ut', (s) => s.replace("@('an older brief.ps1 is not refused', ", () => "@('guard off', ' -or $env:JW_BRIEF_DRY) {', ') {'),\n    @('an older brief.ps1 is not refused', ")),
+    mu604('rm', (s) => s.split('LOCK NOT READ').join('LOCK')),
+    mu604('bt', (s) => s.replace('>= 30', '>= 27')),
+    mu604('tl', (s) => s.replace('\n- [x] (AI) 갱신 도구 시험', '\n- (AI) 갱신 도구 시험'))];
+  T('v604 문서·판 번호(정확 검사): FEATURES 기준 v604 (2026-12-11)·v604 절(38-C379) · TESTLIST v604 칸 3(운영 확인 1 · 게이트 [x] 1 · 시험 [x] 1) · CLAUDE.md 한 줄 · sw jw-shell-v604 · 갱신 도구의 실제 잠금 줄은 하나이고 보호 조건 넷의 else 가지에만 · 신호를 못 읽으면 건너뜀 → 잠금 → 잠김 읽기 → 작업 시작 순서 · 시험 파일은 환경 표식을 세우고 잠금 함수가 글자까지 그대로인지 본 뒤에만, 늘 임시 폴더·-NoTask로 부름 · 결함 사본 목록은 보호 조건을 건드리지 않음 · README·brieftest 기준 30 · 결함 사본 모두 ✗',
+    r604.ok && M604.every((v) => v === false), JSON.stringify({ r: r604.info, mut: M604 }));
+} catch (e) { console.log('  (v604 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);
