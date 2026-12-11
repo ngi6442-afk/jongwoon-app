@@ -3308,8 +3308,19 @@
     <span class="fld-label">시작일</span>
     <input type="date" id="conStart">
     <select id="conWho" class="who-sel"></select>
+    <label id="conFromBillWrap" style="font-size:13px;display:flex;align-items:center;gap:6px;margin:2px 0 6px;"><input type="checkbox" id="conFromBill"> 작업이 끝난 건(청구부터) — 앞 단계는 건너뜀으로 두고 청구 단계에서 시작</label>
     <button class="primary" id="conStartSave">시작</button>
     <button class="secondary" id="conStartCancel">취소</button>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="conWhoBackdrop">
+  <div class="modal">
+    <h3 id="conWhoTitle">담당 바꾸기</h3>
+    <span class="fld-label">계약 담당 — 열려 있는 이 계약의 단계 지시 담당도 같이 바뀝니다</span>
+    <select id="conWhoSel" class="who-sel"></select>
+    <button class="primary" id="conWhoSave">바꾸기</button>
+    <button class="secondary" id="conWhoCancel">취소</button>
   </div>
 </div>
 
@@ -6543,6 +6554,9 @@
       t.status = "open"; t.done_at = null; t.done_by = null; t.approved_by = null; t.approved_at = null;
     } else if (t.status === "review"){        // 완료요청 취소 → 열림
       t.status = "open"; t.done_at = null; t.done_by = null;
+    } else if (typeof csTaskOne === "function" && csTaskOne(t)){   // 31-C384 판 B: 계약 단계 지시 = [완료] 한 번(승인 대기 없음 — 완료자·승인자 = 누른 사람). 결재 단계면 advanceProc가 종전처럼 승인 대기로 되돌리고 안내
+      t.status = "done"; t.done_at = todayStr(); t.done_by = myName() || "익명"; t.approved_by = myName() || ""; t.approved_at = todayStr(); t.updated = todayStr();
+      advanceProc(t);
     } else {                                  // 담당자 완료 체크 → 승인 대기
       t.status = "review"; t.done_at = todayStr(); t.done_by = myName() || "익명";
       // 승인권자에게 푸시: 지시자 우선, 없거나 본인이면 관리자 전원
@@ -8426,6 +8440,9 @@
   document.getElementById("conCombo").addEventListener("change", renderConScen);
   document.getElementById("conQualMan").addEventListener("change", renderConScen);   // v402 카드 9 적격심사 수동
   document.getElementById("conStartCancel").addEventListener("click", function(){ document.getElementById("conStartBackdrop").classList.remove("show"); });
+  document.getElementById("conWhoSave").addEventListener("click", csWhoSave);   // 31-C384 판 B 담당 바꾸기 창
+  document.getElementById("conWhoCancel").addEventListener("click", csWhoClose);
+  document.getElementById("conWhoBackdrop").addEventListener("click", function(e){ if (e.target === this) csWhoClose(); });
   document.getElementById("docGenBtn").addEventListener("click", openDocGen);
   document.getElementById("dgParty").addEventListener("change", dgToggleParty);
   document.getElementById("dgDocType").addEventListener("change", dgToggleDocType);
@@ -13514,7 +13531,7 @@
       if(s.aid==="change_contract" && (pat===CS_CON_STAGE_RE || pat.source==="계약")) continue;   // v402 검토 3: 계약서 판독·작성 툴은 변경계약 단계를 대신 완료하지 않음(7번 고정 대안 포함)
       var t=s.task_id?findTask(s.task_id):null;
       if(!t || t.status==="done") return "none";
-      if(canApproveTask(t)){
+      if(canApproveTask(t) || (typeof csTaskOne === "function" && csTaskOne(t))){   // 31-C384 판 B: 계약 단계 지시는 담당도 한 번에(승인권자와 같은 줄)
         t.status="done"; t.done_at=todayStr(); t.done_by=myName()||"자동"; t.approved_by=myName()||""; t.approved_at=todayStr(); t.updated=todayStr();
         var adv=advanceProc(t);
         saveTasksCache(); scheduleTasksSave(); renderTasks(); renderSummary(); renderContracts();
@@ -16571,9 +16588,9 @@
     "combo:pri": ["석면조사","계약서 작성","배출신고 서류 작성","노동부 신고 서류 작성","해체 신고 서류 작성","필증 수령. 공사수행. 공기질 농도 측정","해체완료신고서류 작성","청구 및 입금확인","완료보고 및 실적보고"],
     "combo:pub": ["석면조사","계약서류","착공서류","(배출신고)","노동부 신고 서류 작성","(해체신고)","(필증수령) 공사수행. 공기질 농도측정","(해체완료신고)","준공서류 작성","청구 및 입금확인","완료보고 및 실적보고"],
     "waste:pri": ["(폐기물 성분분석)","계약서 작성","배출신고서류 작성","필증수령, 용역 수행","청구 및 입금확인","처리확인서 발부 및 실적보고"],
-    "waste:pub": ["계약서류 작성","착수서류 작성","배출신고 서류 작성","필증 수령. 용역수행","준공서류 작성(처리확인서 포함)","청구 및 입금확인"],
+    "waste:pub": ["계약서류 작성","착수서류 작성","배출신고 서류 작성","필증 수령. 용역수행","준공서류 작성(처리확인서 포함)","청구 및 입금확인","실적신고·대장 종결"],
     "dredge:pub": ["견적·수의계약","계약서류 작성","착공서류 작성","작업 수행","준설토 계량·반입","준공서류 작성","청구 및 입금확인","실적신고·대장 종결"],
-    "dredge:pri": ["요청·견적","(계약서·발주서)","작업 수행","(폐기물 처리)","청구 및 입금확인"]
+    "dredge:pri": ["요청·견적","(계약서·발주서)","작업 수행","(폐기물 처리)","청구 및 입금확인","실적신고·대장 종결"]
   };
   var CON_ADDED = { stages: [], lists: [], bad: [], src: "", keys: [] };   // v402 카드 9 신설 — conProcLoad가 거울 켜짐+active+두 층 status applied+검증 통과분만 채움(비면 v401과 바이트 동일)
   function conScenKey(type, pub, combo){ return ((combo && (type==="asbestos"||type==="demolition")) ? "combo" : type) + ":" + (pub ? "pub" : "pri"); }
@@ -17956,14 +17973,16 @@
     return Number(d);
   }
   function csBillAmt0(c){ return conAmtEff(c); }   // 31-C382 판 A1: [청구 검수 상신] 창 청구 금액 기본값 = 정산액 → 계약서 금액 → 낙찰액(conAmtEff 순서 그대로 · 시트 구간 밖에 둠 — 시트의 목록 금액은 csListAmt)
-  function csApprSubmit(c, p, i, billAmt){
+  function csApprSubmit(c, p, i, billAmt, ksPick){
     var s = p.stages[i], kind = csApprKindOf(c, s); if (!kind) return false;
     var bill = kind === "청구 검수" ? csNum(billAmt) : 0; if (kind === "청구 검수" && !bill) return false;   // 31-C382 판 A1: 청구 검수는 청구 금액(1원 이상)이 있어야 상신 — 승인되면 서버가 이 금액으로 기성 건(검수 ✓)을 만든다
+    var ks = (kind === "청구 검수" && (ksPick === "yes" || ksPick === "none")) ? ksPick : "";   // 31-C384 판 B: 실적신고·대장 종결 단계 있음/없음(상신 창에서 고른 값 — 결재함 사본에는 싣지 않음: 서버가 읽지 않음 · 본문 글만)
     var cid = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), amt = conAmtEff(c);
     apprPendingCreates.push({ cid: cid, mid: myId(), kind: kind, title: ("[계약] " + (c.client || c.label || "") + " · " + csStageLabel(s)).slice(0, 120),
-      body: (s.aw === "amt" ? csChgApprBody(c, s) : "") + (bill ? "청구 금액 " + fmtAmount(bill) + "원 · " : "") + (csTitle(c) ? "공사명 " + csTitle(c) + " · " : "") + (amt ? "금액 " + fmtAmount(amt) + "원 · " : "") + (c.who ? "담당 " + dispName(c.who) + " · " : "") + csPub(c) + " " + csKind(c), ref: csApprRef(c, p, i), snap: (s.aw === "amt" ? { chg_amt: (s.vals || {}).chg_amt == null ? "" : s.vals.chg_amt, chg_end: (s.vals || {}).chg_end == null ? "" : s.vals.chg_end } : (bill ? { bill_amt: String(bill) } : undefined)) });   // P1 판24-③ 재검토: 같은 사본을 결재함 카드에도(서버가 받아 두고 승인 뒤 못 바꿈 — 계약 저장 때 단계 사본과 맞춤 · 아래 s.appr.snap과 같은 식) · 31-C382 판 A1: 청구 검수 = 청구 금액 사본
+      body: (s.aw === "amt" ? csChgApprBody(c, s) : "") + (bill ? "청구 금액 " + fmtAmount(bill) + "원 · " : "") + (ks ? "실적신고·대장 종결 단계 " + (ks === "yes" ? "있음" : "없음") + " · " : "") + (csTitle(c) ? "공사명 " + csTitle(c) + " · " : "") + (amt ? "금액 " + fmtAmount(amt) + "원 · " : "") + (c.who ? "담당 " + dispName(c.who) + " · " : "") + csPub(c) + " " + csKind(c), ref: csApprRef(c, p, i), snap: (s.aw === "amt" ? { chg_amt: (s.vals || {}).chg_amt == null ? "" : s.vals.chg_amt, chg_end: (s.vals || {}).chg_end == null ? "" : s.vals.chg_end } : (bill ? { bill_amt: String(bill) } : undefined)) });   // P1 판24-③ 재검토: 같은 사본을 결재함 카드에도(서버가 받아 두고 승인 뒤 못 바꿈 — 계약 저장 때 단계 사본과 맞춤 · 아래 s.appr.snap과 같은 식) · 31-C382 판 A1: 청구 검수 = 청구 금액 사본
     apprSavePending(); apprFlushCreates();
     s.appr = { cid: cid, kind: kind, at: new Date().toISOString(), by: myName() || "", by_id: myId(), status: "대기" };
+    if (ks) c.ks_stage = { v: ks, cid: cid, by: myName() || "", by_id: myId(), at: todayStr() };   // 31-C384 판 B: 계약 한 칸(그 상신 번호와 함께 — 청구 단계가 끝날 때 csKsAfterBill이 같은 번호일 때만 씀 · 다시 상신 = 새 값)
     if (bill) s.appr.bill_amt = bill;   // 31-C382 판 A1: 상신한 청구 금액(재상신 = 새 값) — 승인 뒤 화면이 '서버가 만든 줄에 잇기'로 가는 표시(conBillNew). 계약 저장 대조(conappr — chg_amt·chg_end만)와 무관
     if (s.aw === "amt"){ var sv = s.vals || {}; s.appr.snap = { chg_amt: sv.chg_amt == null ? "" : sv.chg_amt, chg_end: sv.chg_end == null ? "" : sv.chg_end }; }   // 판10 검토 ①: 상신 때 금액·종료일 사본 — 유효 값(conChgEff)은 승인된 차수의 이 사본만 읽는다(상신 뒤·승인 뒤 입력 칸을 고쳐도 새지 않게, 재상신 = 새 사본) · 위 상신 요청 snap과 같은 식
     var t = s.task_id ? findTask(s.task_id) : null;
@@ -18347,7 +18366,42 @@
     var s = p.stages[i], t = s.task_id ? findTask(s.task_id) : null;
     var chgA = csChgOpenAt(c, p, i); if (chgA){ if (typeof apprToastShow === "function") apprToastShow("변경계약 " + chgA + "건이 처리 중이라 승인된 단계를 아직 넘기지 않았습니다 — 변경계약을 끝낸 뒤 단계 카드 [완료]"); return; }   // v402 검토 1: 지시 없음·닫힘 분기도 본 줄 잠금
     if (t && t.status !== "done"){ t.status = "done"; t.done_at = todayStr(); t.done_by = t.done_by || (s.appr.by || "결재"); t.approved_by = s.appr.decided_by || "결재함"; t.approved_at = s.appr.decided_at || todayStr(); t.updated = todayStr(); saveTasksCache(); scheduleTasksSave(); advanceProc(t); renderTasks(); renderSummary(); }
-    else { s.status = "done"; s.done_at = todayStr(); if (i === p.cur){ p.cur = i + 1; materializeStage(c, p, todayStr()); } c.status = (c.pipes||[]).every(function(q){ return q.cur >= q.stages.length; }) ? "done" : "active"; c.updated = todayStr(); if (c.status === "done") csOnDone(c); scheduleContractSave(); renderContracts(); if (/청구/.test(s.name || "") && typeof conBillToRec === "function") setTimeout(function(){ conBillToRec(c); }, 150); }
+    else { s.status = "done"; s.done_at = todayStr(); if (i === p.cur){ p.cur = i + 1; if (typeof csKsAfterBill === "function") csKsAfterBill(c, p, i); /* 31-C384 판 B: advanceProc와 같은 자리 */ materializeStage(c, p, todayStr()); } c.status = (c.pipes||[]).every(function(q){ return q.cur >= q.stages.length; }) ? "done" : "active"; c.updated = todayStr(); if (c.status === "done") csOnDone(c); scheduleContractSave(); renderContracts(); if (/청구/.test(s.name || "") && typeof conBillToRec === "function") setTimeout(function(){ conBillToRec(c); }, 150); }
+  }
+  // ---- 31-C384 판 B(운영책임자 12/11 — 계약 단계 흐름) ----
+  // ① 계약 단계 지시는 [완료] 한 번: materializeStage가 만든 지시(proc_id·pipe·stage_i) · 이 기기가 그 계약을 넘길 수 있음(계약 수행 · 계약이 이 기기에 있음) · 누른 사람이 그 지시 담당이거나 승인권자(관리자·지시자).
+  //   결재가 걸린 단계(계약서·청구)는 advanceProc가 종전처럼 막음 · 이미 승인 대기로 걸린 지시는 종전 [승인](소급 없음) · 사람이 준 지시·자동 지시는 대상 아님(proc_id 없음)
+  function csTaskOne(t){
+    if (!t || !t.proc_id || !t.pipe || typeof t.stage_i !== "number" || t.del === 1) return false;
+    if (typeof canDo !== "function" || !canDo("con") || !findProc(t.proc_id)) return false;
+    return !!((t.who_id && t.who_id === myId()) || canApproveTask(t));
+  }
+  // ② 실적신고·대장 종결 단계 — 청구 검수 상신 창에서 고른 값(계약 ks_stage = {v:"yes"|"none", cid, by, by_id, at})을 그 상신의 청구 단계가 끝나는 순간에 씀.
+  //   실적 단계 판정 = 이름에 '실적'(앱·서버에 따로 선 판정 함수가 없어 새로 — CON_SCEN 전 이름 대조: 완료보고 및 실적보고 · 실적보고 · 처리확인서 발부 및 실적보고 · 실적신고·대장 종결)
+  //   있음 = 청구 단계 뒤에 실적 단계가 없으면 끝에 '실적신고·대장 종결'(준설 관급 목록과 같은 이름)을 붙임 · 없음 = 뒤의 실적 단계를 건너뜀(csSkipStage와 같은 꼴 — 고른 사람·날은 ks_stage)
+  //   고른 값이 없거나 그 상신 번호(appr.cid)와 다르면(배포 전 상신·다른 상신) 아무것도 안 함(종전)
+  var CS_KS_STAGE_NAME = "실적신고·대장 종결";
+  var CS_KS_ASK = "실적신고·대장 종결 단계가 있는 계약입니까?\n\n[확인] = 있음(기본) — 청구 검수가 승인되면 실적신고·대장 종결 지시가 담당에게 갑니다.\n[취소] = 없음(예외) — 그 단계를 건너뛰고 계약을 종결합니다.";
+  function csIsKsStage(s){ return !!(s && /실적/.test(s.name || "")); }
+  function csKsAfterBill(c, p, i){
+    var s = p && p.stages ? p.stages[i] : null, k = c ? c.ks_stage : null, later = [], j;
+    if (!c || !c.scen || !s || p.key !== "main" || csApprKindOf(c, s) !== "청구 검수") return false;
+    if (!k || typeof k !== "object" || (k.v !== "yes" && k.v !== "none") || !k.cid || !s.appr || k.cid !== s.appr.cid) return false;
+    for (j = i + 1; j < p.stages.length; j++) if (csIsKsStage(p.stages[j])) later.push(j);
+    if (k.v === "none"){ later.forEach(function(x){ var st = p.stages[x]; if (st.status === "done" || st.status === "skipped") return; st.status = "skipped"; st.done_at = todayStr(); }); return true; }
+    if (!p.stages.some(csIsKsStage)){ p.stages.push(csStageNew({ name: CS_KS_STAGE_NAME })); return true; }   // 목록 어디에도 실적 단계가 없을 때만(지금 상수는 모두 청구 뒤 끝 — 사람이 앞에 둔 목록도 붙이지 않음)
+    return false;
+  }
+  // ③ 직접 생성 '작업이 끝난 건(청구부터)': 청구 단계(결재 '청구 검수') 앞 단계를 건너뜀(이 단계부터 csJumpStage와 같은 꼴 — status skipped · done_at · 계약서 결재 단계도 같은 규칙으로 지나감)으로 두고 청구 단계에서 시작
+  //   새 계약이라 닫을 지시가 없음 — startProcess가 지시를 만들기 전에 부름. 청구 단계가 없는 목록이면 false(종전 시작)
+  function csFromBill(c){
+    var p = csMain(c), b = -1, j, s;
+    if (!p || !p.stages) return false;
+    for (j = 0; j < p.stages.length; j++){ if (csApprKindOf(c, p.stages[j]) === "청구 검수"){ b = j; break; } }
+    if (b <= (p.cur || 0)) return false;
+    for (j = p.cur || 0; j < b; j++){ s = p.stages[j]; if (s.status === "done") continue; s.status = "skipped"; s.done_at = todayStr(); }
+    p.cur = b;
+    return true;
   }
   // ---- v384 현장 대장 연결(설계 §6) — 계약 시작 때 같은 종류·공사명(또는 발주처+현장/시작일)의 대장을 찾아 연결, 없으면 새 대장(운반은 대장 없음). 종결 때 대장 done·ks 초안·2/15 실적신고 할 일
   // 검토(10/13) 반영: 대장을 못 받은 기기는 받은 뒤 처리(loadAsb → csSiteHooksRetry) · 종결된 옛 대장에는 붙이지 않음 · 부분 포함 매칭 제거 · 삭제된 대장은 다시 연결
@@ -18809,6 +18863,7 @@
       pipes:pipes,
       status:"active", who_id:opts.who||"", who:memberName(opts.who||""), created:today, updated:today };
     contracts.push(c);
+    if(opts.fromBill && opts.stages && opts.stages.length) csFromBill(c);   // 31-C384 판 B 직접 생성 '작업이 끝난 건(청구부터)' — 지시를 만들기 전에 앞 단계 건너뜀(새 칸 없음)
     c.pipes.forEach(function(p){ materializeStage(c, p, c.start); });
     if(opts.scen){ try { csLinkSiteLater(c, opts.handStart || ""); } catch(e){} }   // v384 현장 대장 자동 연결(새 시나리오 계약만, 현장 권한) — 대장을 못 받았으면 받은 뒤 · 원장 C256: 대장 시작일은 착공일(d2)·직접 생성 창에서 사람이 고친 시작일(handStart)만
     scheduleContractSave();
@@ -18837,6 +18892,7 @@
     }
     s.status="done"; s.done_at=todayStr();
     pipe.cur = t.stage_i + 1;
+    if (typeof csKsAfterBill === "function") csKsAfterBill(c, pipe, t.stage_i);   // 31-C384 판 B: 청구 단계가 끝나는 순간 — 상신 때 고른 실적신고·대장 종결 단계(있음 = 없으면 끝에 붙임 · 없음 = 건너뜀)
     if(pipe.cur < pipe.stages.length){ materializeStage(c, pipe, todayStr()); }
     c.status = c.pipes.every(function(p){ return p.cur >= p.stages.length; }) ? "done" : "active";
     c.updated=todayStr();
@@ -18945,6 +19001,41 @@
   function csSiteText(c){ var t = csTitle(c); return (c.site || "") + ((t && t !== c.site) ? ((c.site ? " · " : "") + t) : ""); }
   function csEnd(c){ return ((c.contract_info || {}).d3) || ""; }
   function csMain(c){ var ps = c.pipes || [], i; for (i = 0; i < ps.length; i++){ if (ps[i].key === "main") return ps[i]; } return ps[0] || null; }
+  // ④ 담당 — '담당 없음' 칩 · [담당 바꾸기](계약 수행): 계약 담당 + 열린(완료·지움 아님) 그 계약 단계 지시 담당을 같이 · 바뀐 담당에게 v607 단계 지시 알림 길(csStagePush — 본인·빈 담당 안 보냄),
+  //   열린 단계 지시가 없으면 같은 사람에게 pushNotify 한 통
+  function csWhoEmpty(c){ return !(c && (c.who_id || c.who)); }
+  function csWhoChip(){ return '<span class="need-chip" title="계약 담당이 비어 있습니다 — 개요의 [담당 바꾸기]로 정해 주세요">담당 없음</span>'; }
+  var csWhoCid = null;
+  function csWhoOpen(cid){
+    var c = findProc(cid), bd = document.getElementById("conWhoBackdrop");
+    if (!c || !canDo("con") || !bd) return;
+    csWhoCid = c.id;
+    document.getElementById("conWhoTitle").textContent = "담당 바꾸기 — " + (c.client || c.site || c.label || "");
+    fillMemberSelect(document.getElementById("conWhoSel"), c.who_id || "");
+    bd.classList.add("show");
+  }
+  function csWhoClose(){ var bd = document.getElementById("conWhoBackdrop"); if (bd) bd.classList.remove("show"); csWhoCid = null; }
+  function csWhoSet(c, who){
+    var moved = [];
+    c.who_id = who; c.who = memberName(who); c.updated = todayStr();
+    (c.pipes || []).forEach(function(p){ ((p && p.stages) || []).forEach(function(s){
+      var t = (s && s.task_id) ? findTask(s.task_id) : null;
+      if (!t || t.del === 1 || t.status === "done" || t.proc_id !== c.id || (t.who_id || "") === who) return;
+      t.who_id = who; t.who = memberName(who); t.updated = todayStr(); moved.push(t);
+    }); });
+    if (moved.length){ saveTasksCache(); scheduleTasksSave(); moved.forEach(function(t){ csStagePush(t); }); }
+    else if (who && who !== myId() && who !== "__all__") pushNotify(who, "계약 담당: " + String(c.client || c.site || c.label || "").slice(0, 40), "담당으로 정해졌습니다 · 바꾼 사람 " + (myName() || ""), "con-who-" + c.id);
+    scheduleContractSave();
+    return moved.length;
+  }
+  function csWhoSave(){
+    var c = csWhoCid ? findProc(csWhoCid) : null, sel = document.getElementById("conWhoSel"), who = sel ? String(sel.value || "") : "";
+    if (!c || !canDo("con")){ csWhoClose(); return; }
+    if (who === (c.who_id || "")){ csWhoClose(); return; }
+    var n = csWhoSet(c, who);
+    csWhoClose(); renderContracts(); renderTasks(); renderSummary();
+    apprToastShow("담당을 " + (who ? dispName(memberName(who)) : "없음") + "(으)로 바꿨습니다" + (n ? " — 열린 단계 지시 " + n + "건도 같이" : ""));
+  }
   function csStageInfo(c){
     var p = csMain(c);
     if (!p || !p.stages || !p.stages.length) return { pos:"", name:"", frac:(c.status === "done" ? 1 : 0), due:"", total:0, cur:0, atEnd:true, hasTask:false };
@@ -19036,7 +19127,7 @@
       else if (col.k === "amount"){ amt = csListAmt(c); cells += '<td class="' + cls + ' cs-num">' + (amt ? esc(fmtAmount(amt)) : '') + '</td>'; }
       else if (col.k === "stage"){ st = csStageInfo(c); cells += '<td class="' + cls + '" title="' + esc(st.name) + (st.due ? ' · 기한 ' + esc(st.due) : '') + '"><span class="cs-bar"><i style="width:' + Math.round(st.frac * 100) + '%"></i></span>' + esc(st.pos) + (st.name ? ' · ' + esc(st.name) : '') + ((mc = (typeof csMoneyChip === "function") ? csMoneyChip(c) : "") ? ' ' + mc : '') + '</td>'; }   // 31-C383 판 A2 돈 칩
       else if (col.k === "end"){ ec = csEndCell(c); ed = conEffEnd(c); edd = ed ? vehDday(ed) : null; cells += '<td class="' + cls + (ec.cls ? ' ' + ec.cls : '') + '" title="' + ec.html.replace(/<[^>]*>/g, "") + '"><span class="cs-end-f">' + ec.html + '</span><span class="cs-end-d">' + (c.status === "done" ? "완료" : (!edd ? "-" : (edd.diff < 0 ? "D+" + (-edd.diff) : "D-" + edd.diff))) + '</span></td>'; }   // C330: 마우스 올림 글 = 칸 글 전문 · 폰(859 이하)은 D 표기만(.cs-end-d — 차량 폰 만기 칸과 같은 꼴 · 전체는 상세 카드)
-      else if (col.k === "who") cells += '<td class="' + cls + '">' + (c.who ? esc(dispName(c.who)) : '<span style="color:#9AA09C;">-</span>') + '</td>';
+      else if (col.k === "who") cells += '<td class="' + cls + '">' + (c.who ? esc(dispName(c.who)) : ((typeof csWhoEmpty === "function" && csWhoEmpty(c)) ? csWhoChip() : '<span style="color:#9AA09C;">-</span>')) + '</td>';   // 31-C384 판 B '담당 없음' 칩
     }
     return '<tr class="vs-r' + (c.status === "done" ? ' grey' : '') + (open ? ' open' : '') + '" data-cs-row="' + esc(c.id) + '">' + cells + '</tr>';
   }
@@ -19250,7 +19341,7 @@
         else if (ak && s.appr && s.appr.status === "보류") act += '<span class="vs-chip" style="cursor:default;opacity:.7;">결재 보류(' + esc(ak) + ')</span>';
         else if (ak && s.appr && s.appr.status === "반려") act += '<button type="button" class="vs-chip" data-cs-done="' + esc(c.id) + '|' + esc(key) + '">다시 상신(' + esc(ak) + ')</button>';
         else if (ak && !(s.appr && s.appr.status === "승인")) act += '<button type="button" class="vs-chip" data-cs-done="' + esc(c.id) + '|' + esc(key) + '">' + esc(ak) + ' 상신</button>';
-        else if (!review) act += '<button type="button" class="vs-chip" data-cs-done="' + esc(c.id) + '|' + esc(key) + '">' + (canApproveTask(t) ? '완료' : '완료 요청') + '</button>';
+        else if (!review) act += '<button type="button" class="vs-chip" data-cs-done="' + esc(c.id) + '|' + esc(key) + '">' + ((canApproveTask(t) || (typeof csTaskOne === "function" && csTaskOne(t))) ? '완료' : '완료 요청') + '</button>';   // 31-C384 판 B
         else act += '<span class="vs-chip" style="cursor:default;opacity:.7;">승인 대기 중</span>';
       }
       if (flds.length) act += '<button type="button" class="vs-chip" data-cs-fsave="' + esc(c.id) + '|' + esc(key) + '">입력 저장</button>';
@@ -19447,8 +19538,9 @@
           if (bv > 0) break;
           alert(bv === 0 ? "청구 금액을 넣어 주세요 — 0원·빈 금액은 상신하지 않습니다." : "청구 금액은 원 단위 숫자로만 넣어 주세요(쉼표·띄어쓰기·끝의 '원'만 됨 · 소수점·'-'·다른 글자·13자리 넘는 금액은 안 됨).");
         }
+        var ks = confirm(CS_KS_ASK) ? "yes" : "none";   // 31-C384 판 B: 같은 창 흐름의 두 번째 칸 — 실적신고·대장 종결 단계 있음(기본)/없음(예외) · 반려 뒤 [다시 상신]이면 다시 고름
       } else if (!confirm('"' + s.name + '" 단계를 결재함에 상신합니다(' + ak + '). 승인되면 다음 단계가 자동으로 생성됩니다.')) return;
-      if (csApprSubmit(c, p, i, bv)){ alert("상신했습니다 — 결재함(" + ak + ")에서 승인되면 단계가 넘어갑니다."); renderContracts(); }
+      if (csApprSubmit(c, p, i, bv, ks)){ alert("상신했습니다 — 결재함(" + ak + ")에서 승인되면 단계가 넘어갑니다." + (ks ? "\n실적신고·대장 종결 단계: " + (ks === "yes" ? "있음" : "없음(승인되면 건너뛰고 종결)") : "")); renderContracts(); }
       return;
     }
     if (ak && s.appr && s.appr.status === "승인"){ var tl = s.task_id ? findTask(s.task_id) : null; if (!tl || tl.status === "done"){ csApprApply(c, p, i); renderContracts(); return; } }   // v402 검토 1·11: 승인됐는데 지시가 없거나 닫힌 단계(변경계약 잠금 뒤 재개)
@@ -19535,7 +19627,8 @@
       ["건축물대장", bi ? ((bi.site || "") + " · " + (bi.total_floor || 0) + "㎡ · " + (bi.dongs || 0) + "동" + (bi.auto ? " (자동)" : "")) : (conNeedsBldg(c) ? "필요 — [대장]으로 조회" : "")],
       ["등록", c.created], ["상태", c.status === "done" ? "완료" : "진행 중"]];
     var mc = (typeof csMoneyChip === "function") ? csMoneyChip(c) : "";   // 31-C383 판 A2 돈 칩(칩이 있을 때만 한 칸 · 함수만 떼어 돌리는 시험 틀은 칩 없이)
-    return '<div class="vs-kv">' + kv.map(function(p){ return '<div><div class="k">' + p[0] + '</div><div class="v">' + (p[1] ? esc(String(p[1])) : '<span style="color:#9AA09C;">-</span>') + '</div></div>'; }).join("") + (mc ? '<div><div class="k">청구·입금</div><div class="v">' + mc + '</div></div>' : '') + '</div>';
+    var wb = (typeof csWhoChip === "function") ? ((csWhoEmpty(c) ? csWhoChip() : "") + (canDo("con") ? ' <button type="button" class="vs-chip" data-cs-who="' + esc(c.id) + '">담당 바꾸기</button>' : "")) : "";   // 31-C384 판 B 담당 칸: '담당 없음' 칩 · [담당 바꾸기](계약 수행) — 함수만 떼어 돌리는 시험 틀은 종전 글
+    return '<div class="vs-kv">' + kv.map(function(p){ return '<div><div class="k">' + p[0] + '</div><div class="v">' + (p[1] ? esc(String(p[1])) : (wb && p[0] === "담당" ? "" : '<span style="color:#9AA09C;">-</span>')) + (wb && p[0] === "담당" ? wb : "") + '</div></div>'; }).join("") + (mc ? '<div><div class="k">청구·입금</div><div class="v">' + mc + '</div></div>' : '') + '</div>';
   }
   function csLinksHtml(c){
     var r = csRec(c), ci = c.contract_info || {}, bi = c.bldg_info, items = [];
@@ -19716,6 +19809,7 @@
       bindConActions(root);
       Array.prototype.forEach.call(root.querySelectorAll("[data-cs-tab]"), function(el){ el.addEventListener("click", function(e){ e.stopPropagation(); conDetTab = el.getAttribute("data-cs-tab") || "ov"; renderContracts(); }); });
       Array.prototype.forEach.call(root.querySelectorAll("[data-cs-close]"), function(el){ el.addEventListener("click", function(e){ e.stopPropagation(); conOpenId = null; renderContracts(); }); });
+      Array.prototype.forEach.call(root.querySelectorAll("[data-cs-who]"), function(el){ el.addEventListener("click", function(e){ e.stopPropagation(); csWhoOpen(el.getAttribute("data-cs-who")); }); });   // 31-C384 판 B 담당 바꾸기
       Array.prototype.forEach.call(root.querySelectorAll("[data-cs-sdoc]"), function(el){ el.addEventListener("click", function(e){ e.stopPropagation(); var p = el.getAttribute("data-cs-sdoc").split("|"); openStageDoc(p[0], p[1]); }); });
       // v382 단계: 펼침·완료·건너뜀·이 단계부터·입력 저장·작업현황 · v427 머리 줄 버튼·[접기]로만 펼침/접힘(본문 클릭은 안 접음 — v382 검토 9 입력 중 값 보호)
       Array.prototype.forEach.call(root.querySelectorAll("[data-cs-stg]"), function(el){ el.addEventListener("click", function(e){
@@ -19806,6 +19900,7 @@
     fillMemberSelect(document.getElementById("conWho"), "");
     var cb0=document.getElementById("conCombo"); if(cb0) cb0.checked=false;
     var qm0=document.getElementById("conQualMan"); if(qm0) qm0.checked=false;   // v402
+    var fb0=document.getElementById("conFromBill"); if(fb0) fb0.checked=false;   // 31-C384 판 B
     renderConScen();
     document.getElementById("conStartBackdrop").classList.add("show");
   }
@@ -19843,15 +19938,17 @@
     }
     if(amt){ if(bcinfo) bcinfo.amount=amt; else bcinfo={ title:"", amount:amt, d1:"", d2:"", d3:"", client:"", site:"", guarantee:0, from:"직접 생성", checked:todayStr() }; }   // v427 창에 친 금액(낙찰 건은 낙찰 금액을 미리 채워 둠 — 고치면 고친 값)
     var handStart=(start!==conStartDef && start!==todayStr()) ? start : "";   // 원장 C256: 사람이 시작일 칸을 고친 때만 대장 시작일로(미리 넣어 둔 오늘 그대로면 등록일이라 넘기지 않음)
+    var fromBill=!!((document.getElementById("conFromBill")||{}).checked);   // 31-C384 판 B '작업이 끝난 건(청구부터)'
     var nc=startProcess(type, {client:client, site:site, start:start, handStart:handStart, who:who, docType:docType,
-      title:btitle, cinfo:bcinfo,
+      title:btitle, cinfo:bcinfo, fromBill:fromBill,
       stages:stages, elems:elems, scen:conScenTag({type:type, pub:pub, combo:combo, ver:1}, stages), bid_id:(lastBidForCon?lastBidForCon.id:"")});
     if(!nc){ alert("계약 생성 실패 — 유형 템플릿(" + type + ") 누락. 관리자에게 문의."); return; }
     if(!amt && amtTbd){ nc.amount_tbd=todayStr(); scheduleContractSave(); }   // v427 금액 미정으로 시작한 계약 — 개요 '계약액'에 미정 표시
+    var fbM=fromBill ? csMain(nc) : null, fbN=(fbM && fbM.cur>0 && csApprKindOf(nc, fbM.stages[fbM.cur])==="청구 검수") ? fbM.cur : 0;
     document.getElementById("conStartBackdrop").classList.remove("show");
     renderContracts();
     switchTab("tasks");
-    sbAfter(function(){ alert("계약 시작 — 각 파이프라인 첫 단계 지시가 생성되었습니다."); }, { cols: ["tasks", "contracts", "asbestos"] });   // C331 판 B-2: 계약·지시 저장 다 200 뒤
+    sbAfter(function(){ if (fbN){ alert("계약 시작 — 앞 단계 " + fbN + "개를 건너뜀(해당 없음)으로 두고 청구 단계 지시를 만들었습니다."); return; } alert("계약 시작 — 각 파이프라인 첫 단계 지시가 생성되었습니다."); }, { cols: ["tasks", "contracts", "asbestos"] });   // C331 판 B-2: 계약·지시 저장 다 200 뒤
   }
 
   // ---- 서류 출력(입력 폼 → 템플릿 자동생성 → 인쇄/PDF) · 실제 양식 확정 시 아래 템플릿만 교체 ----
@@ -23971,7 +24068,7 @@
     if(!confirm("["+(q.no||"")+"] 견적서를 계약으로 승격할까요?\n"+(qdf?("견적 단계는 완료 처리하고 \""+((qst[1]||{}).name||"")+"\"부터 시작합니다."):("\""+((qst[0]||{}).name||"")+"\" 단계부터 시작합니다(이 시나리오엔 견적 단계가 없습니다).")))) return;
     var elems=conModalElems(type, false);   // v400: 요소는 CON_TYPE_ELEMS 한 곳(거울 적용 경로) — 종전 리터럴 {asb,labor,wst}/{dredge}와 같은 값
     var amt=qtAmt(q);
-    var nc=startProcess(type, {client:q.recv||"", site:"", start:q.date||todayStr(), who:"", docType:"public",
+    var nc=startProcess(type, {client:q.recv||"", site:"", start:q.date||todayStr(), who:(typeof memberIdByName === "function" ? memberIdByName(q.by||"") : ""), docType:"public",   // 31-C384 판 B: 담당 기본값 = 견적을 올린 사람(견적은 이름만 적음 — 회원을 못 찾으면 빈칸 = '담당 없음')
       title:q.title||"", cinfo:{ title:q.title||"", amount:amt, d1:"", d2:"", d3:"", client:q.recv||"", site:"",
         guarantee:0, from:"견적서("+(q.no||"")+")", checked:todayStr() },
       stages:qst, scen:conScenTag({type:type, pub:true, combo:false, ver:1}, qst), doneFirst:qdf, elems:elems, bid_id:""});

@@ -20498,4 +20498,84 @@ function J91a(x) { return JSON.stringify(x); }
   finally { blobsMock.hooks.failGet = failGetKeepC; const kp = JSON.parse(keepC); mem.gw_users = kp.u; mem.gw_data = kp.d; }
 }
 
+{ // ---- 31-C384 판 B 계약 단계 흐름(운영책임자 12/11): 서버는 바꾸지 않음 — 앱의 새 저장 꼴이 지금 서버 검사를 그대로 지나는지·결재 검사는 그대로 막는지 ----
+  //   ① 비관리자 담당이 계약 단계 지시를 [완료] 한 번(open → done · 승인자 = 본인) = 받음(taskguard 연결 지시 갈래) ② 결재 없는 단계 완료 = 받음
+  //   ③ 직접 생성 '청구부터'(계약서 결재 단계 포함 앞 단계 skipped) 새 계약 = 받음 ④ 청구 결재 승인 뒤 '실적신고·대장 종결' 덧붙임 · '없음' 건너뜀 = 받음
+  //   ⑤ 대조: 계약서 단계를 결재 없이 done = 400 CON_APPR_REQUIRED(그대로). 결함 사본 = _lib/taskguard·_lib/conappr 한 곳씩(지금 판정이 이 판 꼴을 받치는 자리)
+  //   시험 자료는 지어낸 값(회원 'uADd'·'uSTd' · 계약 'kd*')
+  const fsD = require('fs'), ModD = require('module');
+  const GWPD = join(FN, 'gw-data.js'), SRCD = fsD.readFileSync(GWPD, 'utf8').replace(/\r\n/g, '\n');
+  const FTG = join(FN, '_lib', 'taskguard.js'), STG = fsD.readFileSync(FTG, 'utf8').replace(/\r\n/g, '\n');
+  const FCAD = join(FN, '_lib', 'conappr.js'), SCAD = fsD.readFileSync(FCAD, 'utf8').replace(/\r\n/g, '\n');
+  const compD = (file, src) => { const m = new ModD(file); m.filename = file; m.paths = ModD._nodeModulePaths(dirname(file)); m._compile(src, file); return m.exports; };
+  const mutD = (src, f, t) => { if (src.split(f).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + f.slice(0, 60)); return src.replace(f, () => t); };
+  const clD = (mod) => async (body, tok, dev) => { const r = await mod.handler({ httpMethod: 'POST', headers: Object.assign({ authorization: tok ? 'Bearer ' + tok : '' }, dev ? { 'x-device-id': dev } : {}), body: JSON.stringify(body) }); return { code: r.statusCode, body: JSON.parse(r.body || '{}') }; };
+  const keepD = JSON.stringify({ u: mem.gw_users, d: mem.gw_data }), failGetKeepD = blobsMock.hooks.failGet;
+  const ADd = { id: 'uADd', name: '관리가짜D', admin: true, perms: {}, tier: 'admin' }, STd = { id: 'uSTd', name: '공무가짜D', admin: false, perms: { con: 'do', tasks: 'do' } };
+  const sg = (name, status, x) => Object.assign({ name, due: 'manual', status, task_id: null, done_at: null, opt: 0 }, x || {});
+  const PRI = (cur) => ['요청·견적', '(계약서·발주서)', '작업 수행', '(폐기물 처리)', '청구 및 입금확인'].map((n, k) => sg(n, k < cur ? 'done' : (k === cur ? 'open' : 'pending')));
+  const kd = (id, cur, x) => Object.assign({ id, type: 'dredge', scen: { type: 'dredge', pub: false, ver: 1 }, status: 'active', who_id: 'uSTd', updated: '2026-12-11', pipes: [{ key: 'main', cur, stages: PRI(cur) }] }, x || {});
+  const cpD = (x) => JSON.parse(JSON.stringify(x));
+  const resetD = (cons, tasks, aps) => {
+    mem.gw_users = { 'device:dev1': { status: 'approved' } };
+    [ADd, STd].forEach((m) => { mem.gw_users['member:' + m.id] = cpD(m); });
+    mem.gw_data = { 'col:contracts': { schema: 1, items: cons, updated_at: 30 }, 'col:tasks': { schema: 1, items: tasks || [], updated_at: 40 }, 'col:approvals': { schema: 1, items: aps || [], updated_at: 5 } };
+  };
+  const chkD = async (mod) => {
+    const call = clD(mod), o = {}, tS = issueSession(STd).token;
+    const conSaveD = (items) => call({ action: 'save', collection: 'contracts', base: mem.gw_data['col:contracts'].updated_at, doc: { schema: 1, items } }, tS, 'dev1');
+    const taskSaveD = (items) => call({ action: 'save', collection: 'tasks', base: mem.gw_data['col:tasks'].updated_at, doc: { schema: 1, items } }, tS, 'dev1');
+    const conOf = (id) => mem.gw_data['col:contracts'].items.find((x) => x.id === id) || {};
+    // ① 지시 [완료] 한 번: 담당 본인이 open → done(완료자·승인자 = 본인) — 서버 값 done
+    const t1 = { id: 'td1', title: '작업 수행', who_id: 'uSTd', from_id: 'uADd', status: 'open', proc_id: 'kd1', pipe: 'main', stage_i: 2, stage_name: '작업 수행' };
+    resetD([kd('kd1', 2)], [t1]);
+    let L = [cpD(t1)]; Object.assign(L[0], { status: 'done', done_at: '2026-12-11', done_by: '공무가짜D', approved_by: '공무가짜D', approved_at: '2026-12-11' });
+    let r = await taskSaveD(L); const s1 = (mem.gw_data['col:tasks'].items.find((x) => x.id === 'td1') || {});
+    o.task = r.code === 200 && s1.status === 'done' && s1.approved_by === '공무가짜D';
+    // ② 결재 없는 단계(작업 수행) 완료 저장 = 받음
+    resetD([kd('kd1', 2)]);
+    let C = [kd('kd1', 2)]; C[0].pipes[0].stages[2].status = 'done'; C[0].pipes[0].stages[2].done_at = '2026-12-11'; C[0].pipes[0].cur = 3; C[0].pipes[0].stages[3].status = 'open';
+    r = await conSaveD(C); o.stage = r.code === 200 && conOf('kd1').pipes[0].cur === 3;
+    // ③ 직접 생성 '청구부터': 새 계약 — 앞 4단계(계약서 결재 단계 포함) skipped · cur 4 = 받음
+    resetD([kd('kd1', 2)]);
+    const nf = kd('kd2', 4); nf.pipes[0].stages.slice(0, 4).forEach((s) => { s.status = 'skipped'; s.done_at = '2026-12-11'; });
+    r = await conSaveD([kd('kd1', 2), nf]); o.fromBill = r.code === 200 && conOf('kd2').pipes[0].stages[1].status === 'skipped' && conOf('kd2').pipes[0].cur === 4;
+    // ④ 청구 결재 승인(결재함 승인 항목) 뒤: 있음 = 끝에 '실적신고·대장 종결' 덧붙임·그 단계 열림 · 없음(실적 단계 있는 목록) = 건너뜀·종결
+    const apB = { id: 'apd1', kind: '청구 검수', title: 't', ref: 'con:kd3|main|4', cid: 'cb1', status: '승인', by: { id: 'uSTd', name: '공무가짜D' }, created: '2026-12-11T00:00:00Z', snap: { bill_amt: '1000' } };
+    const k3 = kd('kd3', 4); k3.pipes[0].stages[4].appr = { cid: 'cb1', kind: '청구 검수', status: '대기', bill_amt: 1000 };
+    resetD([k3], [], [apB]);
+    C = [cpD(k3)]; const sb = C[0].pipes[0].stages[4]; sb.appr.status = '승인'; sb.status = 'done'; sb.done_at = '2026-12-11'; C[0].pipes[0].stages.push(sg('실적신고·대장 종결', 'open')); C[0].pipes[0].cur = 5; C[0].ks_stage = { v: 'yes', cid: 'cb1', by: '공무가짜D', by_id: 'uSTd', at: '2026-12-11' };
+    r = await conSaveD(C); const yes = r.code === 200 && conOf('kd3').pipes[0].stages.length === 6 && conOf('kd3').pipes[0].cur === 5 && conOf('kd3').ks_stage && conOf('kd3').ks_stage.v === 'yes';
+    const k4 = kd('kd3', 4); k4.pipes[0].stages.push(sg('실적신고·대장 종결', 'pending')); k4.pipes[0].stages[4].appr = { cid: 'cb1', kind: '청구 검수', status: '대기', bill_amt: 1000 };
+    resetD([k4], [], [apB]);
+    C = [cpD(k4)]; const sb2 = C[0].pipes[0].stages[4]; sb2.appr.status = '승인'; sb2.status = 'done'; sb2.done_at = '2026-12-11'; C[0].pipes[0].stages[5].status = 'skipped'; C[0].pipes[0].stages[5].done_at = '2026-12-11'; C[0].pipes[0].cur = 6; C[0].status = 'done'; C[0].ks_stage = { v: 'none', cid: 'cb1' };
+    r = await conSaveD(C); o.ks = yes && r.code === 200 && conOf('kd3').status === 'done' && conOf('kd3').pipes[0].stages[5].status === 'skipped';
+    // ⑤ 대조(그대로): 계약서 단계를 결재 없이 done = 400 CON_APPR_REQUIRED
+    resetD([kd('kd5', 1)]);
+    C = [kd('kd5', 1)]; C[0].pipes[0].stages[1].status = 'done'; C[0].pipes[0].cur = 2;
+    r = await conSaveD(C); o.gate = r.code === 400 && r.body.error_code === 'CON_APPR_REQUIRED' && conOf('kd5').pipes[0].stages[1].status === 'open';
+    return o;
+  };
+  const RPT = require.resolve(FTG), RPC = require.resolve(FCAD), savedT = require.cache[RPT], savedCA = require.cache[RPC];
+  const withD = async (tgSrc, caSrc) => {
+    if (tgSrc) require.cache[RPT] = { id: RPT, filename: RPT, loaded: true, exports: compD(FTG, tgSrc) };
+    if (caSrc) require.cache[RPC] = { id: RPC, filename: RPC, loaded: true, exports: compD(FCAD, caSrc) };
+    try { return await chkD(compD(GWPD, SRCD)); } finally { require.cache[RPT] = savedT; require.cache[RPC] = savedCA; }
+  };
+  const okD = (o) => Object.keys(o).length === 5 && Object.keys(o).every((k) => o[k] === true);
+  try {
+    const R0 = await withD(null, null);
+    T('31-C384 판 B 서버(실제 gw-data·taskguard·conappr — 서버 무변경): ① 담당 [완료] 한 번(open → done·승인자 본인) 계약 단계 지시 저장 = 받음 · ② 결재 없는 단계 완료 = 받음 · ③ 직접 생성 청구부터(계약서 결재 단계 포함 앞 단계 건너뜀) = 받음 · ④ 청구 결재 승인 뒤 실적신고·대장 종결 덧붙임(있음)·건너뜀 종결(없음) = 받음 · ⑤ 계약서 단계 결재 없이 완료 = 400 CON_APPR_REQUIRED(그대로)',
+      okD(R0), JSON.stringify(R0));
+    const MD = [
+      [mutD(STG, "  if (o.proc_id && perm.con !== 'hide') return true;", '  if (false) return true;'), null],
+      [null, mutD(SCAD, "if (s.status === 'done' && !(os && os.status === 'done') && kind)", "if ((s.status === 'done' || s.status === 'skipped') && !(os && os.status === 'done') && kind)")],
+      [null, mutD(SCAD, "if (s.status === 'done' && !(os && os.status === 'done') && kind)", "if (s.status === 'done' && !(os && os.status === 'done'))")]];
+    const KD = [];
+    for (const [tg, ca] of MD) { let v; try { v = okD(await withD(tg, ca)); } catch (e) { v = false; } KD.push(v); }
+    T('31-C384 판 B 서버 결함 사본 ' + KD.length + '개(연결 지시 갈래 걷음 = 한 번 완료 되돌려짐 · 건너뜀도 결재 요구 = 청구부터 거절 · 결재 종류 무시 = 덧붙인 단계·작업 단계 거절) = 모두 ✗', KD.every((v) => v === false), JSON.stringify(KD));
+  } catch (e) { T('31-C384 판 B 서버 검사 실행', false, String(e && e.stack || e).slice(0, 500)); }
+  finally { blobsMock.hooks.failGet = failGetKeepD; const kp = JSON.parse(keepD); mem.gw_users = kp.u; mem.gw_data = kp.d; }
+}
+
 console.log(fail ? '\n실패 ' + fail + ' / 통과 ' + pass : '\n서버 테스트 전 항목 통과 (' + pass + ')');process.exit(fail ? 1 : 0);
