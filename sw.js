@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'jw-shell-v602';
+const SHELL_CACHE = 'jw-shell-v603';
 const SHELL_FILES = [
   './',
   './index.html',

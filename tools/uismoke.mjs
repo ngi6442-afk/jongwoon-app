@@ -27447,9 +27447,9 @@ try {
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const src = /const MAX_TOKENS = 8000;/.test(d.bj) && /const TIMEOUT_MS = 120000;/.test(d.bj) && d.bj.indexOf("const cut = a.reason === 'STOP_max_tokens';") > 0
       && d.bj.indexOf('const rb = cut ? body : retryBody(f, a.raw, a.lenFail);') > 0 && d.bj.indexOf('think: thinkCount(json), rawlen: 0 }') > 0;
-    const ok = /기준: v602 \(2026-12-10\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 1 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 602 && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 1 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**38-C374(v602') > 0 && src
-      && /SHELL_CACHE = 'jw-shell-v602'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 602;   // v603(38-C377)부터 이상 비교
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, src } };
   };
   const r602 = chk602(D602);
@@ -27464,6 +27464,60 @@ try {
   T('v602 문서·판 번호(정확 검사): FEATURES 기준 v602 (2026-12-10)·v602 절(38-C374) · TESTLIST v602 칸 3(운영 확인 1 · 게이트 [x] 1 · 시험 [x] 1) · CLAUDE.md 한 줄 · sw jw-shell-v602 · brief.js 출력 상한 8,000·시간 한도 120초·상한 재요청·회차 기록 두 칸 · 결함 사본 모두 ✗',
     r602.ok && M602.every((v) => v === false), JSON.stringify({ r: r602.info, mut: M602 }));
 } catch (e) { console.log('  (v602 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v603(38-C377 아침 브리핑은 잠금이 풀린 뒤에만 창): 실행 검사는 brieftest C377(tools/brief_pc/brief_test.ps1·update_test.ps1) · 여기는 문서·판 번호 정확 검사 + brief.ps1 원천 열 곳 + 갱신 도구의 사본 검사·옛 파일 거절 자리 + README·brieftest 연결
+try {
+  const rd603 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D603 = { ft: rd603('FEATURES.md'), tl: rd603('TESTLIST.md'), sw: rd603('sw.js'), cl: rd603('CLAUDE.md'), ps: rd603('tools/brief_pc/brief.ps1'), up: rd603('tools/brief_pc/update_brief.ps1'), rm: rd603('tools/brief_pc/README.txt'), bt: rd603('tools/brieftest.mjs') };
+  const chk603 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v603 (12/11)', '\n### '), tlv = cut(d.tl, '\n## v603 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ['`WAIT`', '`UNLOCKED`', '`STILL_LOCKED`', '`RELOCKED`', '`LOCKCHECK_ERROR`', '`$WaitBudgetSec`', '`update_brief.ps1`', '원장 38-C377'];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const iGate = d.ps.indexOf('if (-not $go) { return }'), iOpen = d.ps.indexOf('$open = @(Get-BriefOpen)'), iLook = d.ps.indexOf('if ($v2.locked) {'), iAgain = d.ps.indexOf('if (-not (Enter-BriefGate)) { return }'), iWin = d.ps.indexOf('$p = Start-BriefWindow $chrome');
+    const src = /^param\(\[switch\]\$NoRun\)/m.test(d.ps) && /^\$WaitBudgetSec = 95\r?$/m.test(d.ps) && d.ps.indexOf('locked = ($L -ge 2);') > 0
+      && iGate > 0 && iGate < iOpen && iOpen < iLook && iLook < iAgain && iAgain < iWin
+      && /function Enter-BriefGate \{\r?\n  try \{ return \(Wait-BriefUnlock\) \}\r?\n  catch \{\r?\n[^}]*LOCKCHECK_ERROR[^\n]*\r?\n    return \$true\r?\n  \}\r?\n\}/.test(d.ps) && d.ps.indexOf('if (-not $last.locked) {') > 0
+      && /\nif \(-not \$NoRun\) \{\r?\n  Invoke-BriefMain\r?\n  exit 0\r?\n\}\r?\n$/.test(d.ps) && !/[^\x00-\x7F]/.test(d.ps);
+    // 갱신 도구: 옆 파일을 설치 폴더에 사본으로 한 번 뜨고(그 뒤 옆 파일은 다시 읽지 않음) 그 사본이 잠금을 아는 재생기인지 읽어 본 다음 그 사본을 넣음 — 거절이 .bak 남기기·설치·불러오기보다 앞
+    const SNAP = 'Copy-Item -Force -LiteralPath $src -Destination $tmp';
+    const iSnap = d.up.indexOf(SNAP), iChk = d.up.indexOf('$fault = Get-PlayerFault $tmp'), iFault = d.up.indexOf('if ($fault) { throw'), iBak = d.up.indexOf("-Destination ($dst + '.bak')"), iInst = d.up.indexOf('Copy-Item -Force -LiteralPath $tmp -Destination $dst');
+    const up = iSnap > 0 && iSnap < iChk && iChk < iFault && iFault < iBak && iBak < iInst && iInst < d.up.indexOf('$probe = ')
+      && d.up.lastIndexOf('$src') === iSnap + 'Copy-Item -Force -LiteralPath '.length && d.up.indexOf('$words = @(Get-LogWords $fresh)') > 0 && !/[^\x00-\x7F]/.test(d.up);
+    const rm = d.rm.indexOf('STILL_LOCKED') > 0 && d.rm.indexOf('update_brief.ps1') > 0 && d.rm.indexOf('-LockTest') > 0;
+    const bt = d.bt.indexOf("join(PC, 'brief_test.ps1')") > 0 && d.bt.indexOf("join(PC, 'update_test.ps1')") > 0 && d.bt.indexOf("process.platform === 'win32'") > 0;
+    const ok = /기준: v603 \(2026-12-11\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 5 && gate.length === 1 && scr.length === 3 && !cb.some((l) => /\(PM/.test(l))
+      && d.cl.indexOf('**38-C377(v603') > 0 && src && up && rm && bt
+      && /SHELL_CACHE = 'jw-shell-v603'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, src, up, rm, bt } };
+  };
+  const r603 = chk603(D603);
+  const mu603 = (k, f) => chk603(Object.assign({}, D603, { [k]: f(D603[k]) })).ok;
+  const M603 = [mu603('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v602 (')), mu603('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v602'")),
+    mu603('ft', (s) => s.split('`STILL_LOCKED`').join('STILL_LOCKED')),
+    mu603('cl', (s) => s.replace('**38-C377(v603', '38-C377(')),
+    mu603('ps', (s) => s.replace('if (-not $go) { return }', '')),
+    mu603('ps', (s) => s.replace('$WaitBudgetSec = 95', '$WaitBudgetSec = 115')),
+    mu603('ps', (s) => s.replace('locked = ($L -ge 2);', 'locked = ($L -ge 1);')),
+    mu603('ps', (s) => s.replace(/(LOCKCHECK_ERROR '[^\n]*\r?\n    return )\$true/, '$1$false')),
+    mu603('ps', (s) => s.replace('if (-not $last.locked) {', 'if ($false) {')),
+    mu603('ps', (s) => s.replace('if ($v2.locked) {', 'if ($false) {')),
+    mu603('ps', (s) => s.replace('if (-not (Enter-BriefGate)) { return }', '[void](Enter-BriefGate)')),
+    mu603('up', (s) => s.replace('if ($fault) { throw', 'if ($false) { throw')),
+    mu603('up', (s) => s.replace('Copy-Item -Force -LiteralPath $tmp -Destination $dst', 'Copy-Item -Force -LiteralPath $src -Destination $dst')),
+    mu603('up', (s) => s.replace('$fault = Get-PlayerFault $tmp', '$fault = Get-PlayerFault $src')),
+    mu603('up', (s) => s.replace('$words = @(Get-LogWords $fresh)', '$words = Get-LogWords $fresh')),
+    mu603('bt', (s) => s.replace("join(PC, 'update_test.ps1')", "join(PC, 'none.ps1')")),
+    mu603('ps', (s) => s.replace('if (-not $go) { return }', '').replace('$p = Start-BriefWindow $chrome', 'if (-not $go) { return }\n    $p = Start-BriefWindow $chrome')),
+    mu603('ps', (s) => s.replace('# ASCII only on purpose', '# 한글 only on purpose')),
+    mu603('ps', (s) => s.replace('\nif (-not $NoRun) {', '\nif ($true) {')),
+    mu603('rm', (s) => s.split('STILL_LOCKED').join('STILL')),
+    mu603('bt', (s) => s.replace("join(PC, 'brief_test.ps1')", "join(PC, 'none.ps1')")),
+    mu603('tl', (s) => s.replace('\n- [x] (AI) PC 재생기 시험', '\n- (AI) PC 재생기 시험'))];
+  T('v603 문서·판 번호(정확 검사): FEATURES 기준 v603 (2026-12-11)·v603 절(38-C377) · TESTLIST v603 칸 5(운영 확인 3 · 게이트 [x] 1 · 시험 [x] 1) · CLAUDE.md 한 줄 · sw jw-shell-v603 · brief.ps1 잠김 판정 둘 이상·기다림 95초·잠겨 있으면 안 띄움·앞 창 닫기는 풀린 뒤·띄우기 직전 한 번 더(다시 잠겼으면 다시 기다림)·확인 예외는 풀림으로·끝내기 전 한 번 더·끝 보호 줄·ASCII · 갱신 도구는 사본을 떠서 검사한 그 사본만 넣음(거절이 설치·불러오기보다 앞)·로그 한 줄도 낱말로 · README·brieftest 연결(재생기·갱신 도구 시험) · 결함 사본 모두 ✗',
+    r603.ok && M603.every((v) => v === false), JSON.stringify({ r: r603.info, mut: M603 }));
+} catch (e) { console.log('  (v603 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);

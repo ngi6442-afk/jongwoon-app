@@ -2,10 +2,13 @@
 // 커버: 날짜 보조 / 집계(결재 PM·대표 큐, 금액, 지시, 입찰 창, 차량 30일·경과·매각 제외, 인허가, 운반일지 그저께) / 템플릿 길이·숫자 /
 //       모델 요청 본문에 금액·제목 0(scrubPayload) / 자기검증 6종(DIGIT·KO_NUM·UNKNOWN·REPEAT·STOP·LENGTH) / 채우기 / SSML 엔티티 / 설정 검증 / 상한.
 //       D2(체크 38): 짝·기기 순수 함수(secretHash·hOk·hEq·pairLive·pairNewCode·quietAt·devPublic·playCodeOk·playlogPush).
+//       38-C377(v603): PC 재생기 잠금 대기 — tools/brief_pc/brief_test.ps1·update_test.ps1을 Windows PowerShell로 돌림(크롬 창·실제 설치 폴더·예약 작업은 안 건드림 · 약 3분).
 // 실행: node tools/brieftest.mjs
 import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import { readFileSync } from 'fs';
+import { spawnSync } from 'child_process';
 const require = createRequire(import.meta.url);
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const B = require(join(ROOT, 'netlify/functions/_lib/brief.js'));
@@ -125,6 +128,32 @@ T('azureEnv: 키·지역 없으면 ok false(값 노출 없음)', (() => { const 
   T('D2 playCodeOk: 대문자·숫자·_ 0~32자만', B.playCodeOk('') && B.playCodeOk('MP3_HTTP_404') && !B.playCodeOk('mp3') && !B.playCodeOk('A'.repeat(33)) && !B.playCodeOk(5));
   let pl = []; for (let i = 0; i < 65; i++) pl = B.playlogPush(pl, { i });
   T('D2 playlogPush: 최근 60개', pl.length === 60 && pl[0].i === 5 && pl[59].i === 64 && B.PLAYLOG_KEEP === 60 && B.DEV_MAX === 5 && B.PAIR_MAX === 3 && B.PAIR_TTL_MS === 600000);
+}
+
+// 8) 38-C377(v603) PC 재생기 — 잠금이 풀린 뒤에만 창(tools/brief_pc/brief.ps1). 흐름 시험은 brief_test.ps1(가짜 시계·대역 신호 + 실제 시계·직접 실행 · 결함 사본),
+//    갱신 도구 시험은 update_test.ps1(임시 폴더 · 옛 파일 거절 · 되돌림 · 자리 시험 판정).
+{
+  const PC = join(ROOT, 'tools/brief_pc');
+  const scan = ['brief.ps1', 'brief_test.ps1', 'update_brief.ps1', 'update_test.ps1'].map((f) => { const b = readFileSync(join(PC, f)); let non = 0; for (const x of b) if (x > 127) non++; return f + ':' + non; });
+  T('C377 PC 스크립트 4종 ASCII만(BOM·한글 없음 — Windows PowerShell 5.1은 BOM 없는 파일을 ANSI로 읽음)', scan.every((s) => /:0$/.test(s)), scan.join(' '));
+  if (process.platform === 'win32') {
+    const PSA = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File'];
+    const r = spawnSync('powershell.exe', PSA.concat([join(PC, 'brief_test.ps1'), '-Quiet']), { encoding: 'utf8', windowsHide: true, timeout: 600000 });
+    const out = String(r.stdout || ''), m = out.match(/RESULT pass=(\d+) fail=(\d+) mutants=(\d+)\/(\d+)/);
+    const bad = out.split(/\r?\n/).filter((l) => /^\s*FAIL /.test(l)).slice(0, 6).map((l) => l.trim());
+    const skip = out.split(/\r?\n/).filter((l) => /^\s*skip defect copy/.test(l)).length;
+    // 결함 사본 25: 잠긴 PC·크롬 없는 PC에서는 직접 실행으로만 보이는 1개와, 쓰는 중인 PC의 실제 신호로만 보이는 1개를 건너뜀(skip) — 그때는 23
+    T('C377 잠금 대기 시험(brief_test.ps1): 48항목 이상 모두 통과 · 결함 사본 23개 이상 모두 잡힘 · 종료 코드 0', r.status === 0 && !!m && Number(m[1]) >= 48 && Number(m[2]) === 0 && m[3] === m[4] && Number(m[4]) + skip >= 25 && Number(m[4]) >= 23,
+      (m ? m[0] : '결과 줄 없음') + ' · 건너뜀 ' + skip + ' · exit ' + r.status + (bad.length ? ' | ' + bad.join(' | ') : '') + (r.error ? ' | ' + r.error.message : ''));
+    if (m) console.log('    (' + m[0] + (skip ? ' · 건너뜀 ' + skip : '') + ')');
+    // 갱신 도구(update_brief.ps1) — 임시 폴더에서만 돌고 작업 자리는 대역 스크립트가 맡음. 잠긴 PC에서는 '쓰는 중'이 필요한 13가지를 건너뜀(skip).
+    const u = spawnSync('powershell.exe', PSA.concat([join(PC, 'update_test.ps1'), '-Quiet']), { encoding: 'utf8', windowsHide: true, timeout: 600000 });
+    const uout = String(u.stdout || ''), um = uout.match(/RESULT pass=(\d+) fail=(\d+) skip=(\d+) mutants=(\d+)\/(\d+)/);
+    const ubad = uout.split(/\r?\n/).filter((l) => /^\s*FAIL /.test(l)).slice(0, 6).map((l) => l.trim());
+    T('C377 갱신 도구 시험(update_test.ps1): 24가지(통과 + 잠긴 PC라 건너뜀) · 옛 파일 거절 등 잠금과 무관한 11가지 이상 통과 · 실패 0 · 종료 코드 0', u.status === 0 && !!um && Number(um[2]) === 0 && Number(um[1]) + Number(um[3]) >= 24 && Number(um[1]) >= 11,
+      (um ? um[0] : '결과 줄 없음') + ' · exit ' + u.status + (ubad.length ? ' | ' + ubad.join(' | ') : '') + (u.error ? ' | ' + u.error.message : ''));
+    if (um) console.log('    (' + um[0] + ')');
+  } else console.log('  (C377 잠금 대기·갱신 도구 시험 건너뜀 — Windows PowerShell에서만 돕니다)');
 }
 
 console.log(fail ? '\n실패 ' + fail + ' / 통과 ' + pass : '\n브리핑 순수 함수 전 항목 통과 (' + pass + ')');

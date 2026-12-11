@@ -2277,6 +2277,13 @@
 - [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorules` 게이트(판6 코드 머리 c528953 · 밑판 ffa3908 v600) uismoke 1112 · servertest 1681 · 14종 0 · node --check 112 · paycalc 10 · autorules 9 · 인라인 파싱 오류 0 · CR 0 · 독립 검토 고칠 것 6건 반영 — ✓ AI 12/9
 
 ## v602 — 38-C374 — 아침 브리핑 출력 상한 수리(상한 8,000 · 걸리면 같은 요청 한 번 더 · 회차 기록 생각 블록 수·글 자 수)
-- [ ] (AI 운영 확인 — 38-C374) 배포 다음 날 아침부터 운영 `brief:day:<날짜>`·`brief:log`: `claude.att` 회차마다 `think`·`rawlen` 칸이 있고(수만), 12/11~12/23 기록에서 틀 문장 `STOP_max_tokens` 날 수 · 출력 상한 재요청 날 수 · 출력 토큰 최댓값(상한 8,000 대비)을 읽음 — v599 14일 칸과 같이
+- [ ] (AI 운영 확인 — 38-C374) 배포 다음 날 아침부터 운영 `brief:day:<날짜>`·`brief:log`: `claude.att` 회차마다 `think`·`rawlen` 칸이 있고(수만), 12/11~12/23 기록에서 틀 문장 `STOP_max_tokens` 날 수 · 출력 상한 재요청 날 수 · 출력 토큰 최댓값(상한 8,000 대비)을 읽음 — v599 14일 칸과 같이 — (일부 확인 · AI 12/11 읽기만 · 운영 쓰기 0 · 원장 38-C376) 첫 실제 회차 12/11: 모델 글(틀 문장 아님) · 회차 1 · `think` 1 · `rawlen` 383 · 출력 4,166토큰(상한 8,000의 52% — 옛 상한 4,000이었으면 또 끊겼을 양) · `STOP_max_tokens` 0 · 재요청 0 · 글 274자 — 12/23까지 이어 읽음
 - [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` · `brieftest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 25_사용자인식AI\38C374_게이트_배포전_1210.txt
 - [x] (AI) brieftest C374 2(출력 상한 8,000·시간 한도 120초·effort low 그대로 · 생각 블록 수) · servertest 'C374' ①~⑦(결함 사본 17 모두 깨짐 — 호출 실패·다른 끝남은 다시 부르지 않음 · 시간 한도가 실제 호출에 넘어감 · 이상한 응답 꼴에 던지지 않음 포함) · 'P1 판11' ④ refusal로 바꿈 · 독립 확인 1회(세 갈래 검토 + 지적 반박 검증 · 막을 결함 0 · 지적 반영)
+
+## v603 — 38-C377 — 아침 브리핑은 잠금이 풀린 뒤에만 창(PC 재생기가 잠긴 동안 기다림)
+- [ ] (AI 운영 확인 — 38-C377) 집 PC: 운영책임자께서 갱신 1줄(`update_brief.ps1 -LockTest`)을 돌리신 뒤 결과 파일 25_사용자인식AI\오피스컴_설치\update_result_<PC>.txt가 `RESULT : PASS`이고 `C:\jw-brief\brief.log`에 `WAIT locked` → `UNLOCKED waited=` → `LAUNCH … lock=` 순서(잠긴 동안 `LAUNCH` 없음)로 남았는지 읽음 — 잠긴 화면에서 읽힌 신호 값(L·U 수 · `wts`·`ui`·`dsk`)도 같이 적음(풀린 상태 값만 재고 올린 판이라 잠긴 값은 이 줄이 첫 실측)
+- [ ] (AI 운영 확인 — 38-C377) 집 PC가 켜지며 저절로 잠긴 날 1회: brief.log가 `WAIT locked`로 시작하고 `LAUNCH`는 잠금을 푼 뒤에만 있는지 · 운영 재생 기록의 '소리' 시각도 푼 뒤인지 — Windows 로그온·잠금해제 기록과 대조
+- [ ] (AI 운영 확인 — 38-C377) 오피스 컴: 운영책임자께서 그 자리에서 같은 1줄을 돌리신 뒤 OneDrive로 넘어온 결과 파일 update_result_<PC>.txt가 `RESULT : PASS`인지 읽음
+- [x] (AI) `uismoke` · `servertest` · `paycalc_check` · `autorulestest` · `brieftest` 게이트(운영 머리 위 판) — 결과는 배포 전 전체 게이트 기록 25_사용자인식AI\38C377_게이트_배포전_1211.txt
+- [x] (AI) PC 재생기 시험 `tools/brief_pc/brief_test.ps1` 48항목(판정 표 15 · 기다림 흐름 15 · 고장 대비 4 · 실제 시계 4 · 이 PC의 실제 신호 2 · 작업이 부르는 꼴 직접 실행 3 등) + 결함 사본 25 모두 잡힘 · 갱신 도구 시험 `tools/brief_pc/update_test.ps1` 24가지(임시 폴더 · 옛 파일 거절·되돌림·자리 시험 판정 — `C:\jw-brief`·예약 작업은 안 건드림) + 결함 사본 10 모두 잡힘(`-Mutants`) · brieftest C377 3 · 독립 확인 1회(막을 결함 1·고칠 것 3 반영) + 반영분 재확인 1회(막을 결함 0 · 사소 1 반영)
