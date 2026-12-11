@@ -20387,7 +20387,7 @@ function J91a(x) { return JSON.stringify(x); }
   const mutC = (pairs) => { let s = SRCC; for (const [f, t] of pairs) { if (s.split(f).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + f.slice(0, 60)); s = s.replace(f, () => t); } return s; };
   const clC = (mod) => async (body, tok, dev) => { const r = await mod.handler({ httpMethod: 'POST', headers: Object.assign({ authorization: tok ? 'Bearer ' + tok : '' }, dev ? { 'x-device-id': dev } : {}), body: JSON.stringify(body) }); return { code: r.statusCode, body: JSON.parse(r.body || '{}') }; };
   const keepC = JSON.stringify({ u: mem.gw_users, d: mem.gw_data }), failGetKeepC = blobsMock.hooks.failGet;
-  const ADc = { id: 'uADc', name: '관리가짜C', admin: true, perms: {}, tier: 'admin' }, STc = { id: 'uSTc', name: '공무가짜C', admin: false, perms: { rec: 'do' } };
+  const ADc = { id: 'uADc', name: '관리가짜C', admin: true, perms: {}, tier: 'admin' }, STc = { id: 'uSTc', name: '공무가짜C', admin: false, perms: { rec: 'do', con: 'do' } };
   const RV = { by: '관리가짜C', date: '2026-12-01' };
   const base = () => [
     { id: 'p1', client: '가', amount: 1, paid: null, invoice: false, reviewed: RV },              // 검수 ✓ 미입금
@@ -20435,12 +20435,39 @@ function J91a(x) { return JSON.stringify(x); }
     const L5 = base(); L5[0].paid = D;
     const r5 = await save(L5, tS);
     o.staff = r5.code === 200 && it('p1').paid === null;
+    // ⑥ 검토 V: 입금일이 새로 생기거나 바뀐 줄만 날짜 확인 — 글자·없는 날·앞날(한국 날짜 +1일 넘음) = 그 칸만 직전 값 · 내일(한국 날짜 +1)까지 받음 · 지나간 줄을 앞날로 바꾸면 직전 날짜로 · 손 안 댄 지나간 값은 안 봄
+    resetC();
+    const kNow = new Date(Date.now() + 9 * 3600000), dPlus = (n) => new Date(kNow.getTime() + n * 86400000).toISOString().slice(0, 10);
+    mem.gw_data['col:receivables'].items.push({ id: 'p6', client: '바', amount: 8, paid: '2099-01-01', invoice: true });   // 손 안 댄 지나간 이상값
+    const L6 = base().concat([{ id: 'p6', client: '바', amount: 8, paid: '2099-01-01', invoice: true }, { id: 'p7', client: '사', amount: 9, paid: '2026-02-30', invoice: true }, { id: 'p8', client: '아', amount: 9, paid: dPlus(1), invoice: true }]);
+    L6[0].paid = '입금됨'; L6[2].paid = dPlus(5); L6[3].paid = dPlus(2);
+    const auV = auditMock.logs.length;
+    const r6 = await save(L6);
+    o.date = r6.code === 200 && it('p1').paid === null && it('p3').paid === '2026-11-01' && it('p4').paid === null && it('p6').paid === '2099-01-01' && it('p7').paid === null && it('p8').paid === dPlus(1)
+      && JSON.stringify(r6.body.rec_paid_kept) === '["p1","p3","p4","p7"]'
+      && auditMock.logs.slice(auV).some((e) => (e.ev || []).some((x) => x.op === '입금 되돌림' && /입금일 꼴·앞날 4/.test(x.t || '')));
+    // ⑦ 검토 R: 비관리자 계약 저장의 입금일 칸(rec_paid) = 직전 서버 값(바꿈·지움·새로 붙임 모두) · 다른 칸 고침은 받음 · 새 계약은 칸 뺌 · 관리자 저장은 받음
+    resetC();
+    const RP = { id: 'p1', date: '2026-12-01' };
+    const cBase = () => [{ id: 'k1', title: '가', rec_paid: JSON.parse(JSON.stringify(RP)) }, { id: 'k2', title: '나' }, { id: 'k3', title: '다', rec_paid: JSON.parse(JSON.stringify(RP)) }];
+    mem.gw_data['col:contracts'] = { schema: 1, items: cBase(), updated_at: 10 };
+    const cons = () => mem.gw_data['col:contracts'].items, cn = (id) => cons().find((x) => x.id === id) || {};
+    const csave = (L, tok) => call({ action: 'save', collection: 'contracts', doc: { schema: 1, items: L } }, tok, 'dev1');
+    const L7 = cBase(); L7[0].rec_paid = { id: 'p9', date: '2026-12-09' }; L7[0].title = '가고침'; L7[1].rec_paid = { id: 'p2', date: '2026-12-09' }; delete L7[2].rec_paid;
+    L7.push({ id: 'k4', title: '라', rec_paid: { id: 'p3', date: '2026-12-09' } });
+    const r7 = await csave(L7, tS);
+    o.conStaff = r7.code === 200 && JSON.stringify(cn('k1').rec_paid) === JSON.stringify(RP) && cn('k1').title === '가고침' && !('rec_paid' in cn('k2'))
+      && JSON.stringify(cn('k3').rec_paid) === JSON.stringify(RP) && cn('k4').title === '라' && !('rec_paid' in cn('k4'));
+    mem.gw_data['col:contracts'] = { schema: 1, items: cBase(), updated_at: 10 };
+    const L7b = cBase(); L7b[0].rec_paid = { id: 'p9', date: '2026-12-09' }; L7b[2].rec_paid = '';
+    const r7b = await csave(L7b, tA);
+    o.conAdmin = r7b.code === 200 && cn('k1').rec_paid.id === 'p9' && cn('k3').rec_paid === '';
     return o;
   };
   try {
-    const okC = (o) => Object.keys(o).length === 7 && Object.keys(o).every((k) => o[k] === true);
+    const okC = (o) => Object.keys(o).length === 10 &&Object.keys(o).every((k) => o[k] === true);
     const R0 = await chkC(compC(SRCC));
-    T('31-C383 판 A2 검수 전 입금 막기(실제 gw-data · 지어낸 회원·줄): 관리자 저장 — 검수 ✓ 입금 받음 · 검수 대기·검수 칸 없음·새 줄(검수 없음) 입금 = 그 칸만 null(다른 칸 고침은 받음) · 지나간 입금 날짜 고침 받음 · 홈택스 발행 입금 받음 · 응답 rec_paid_kept 3건 · 감사 "입금 되돌림" · 검수·발행과 함께 저장 = 받음·정상 응답에 칸 없음 · 손 안 댄 저장 = 지나간 입금 그대로 · 직전 문서 못 읽음 = 500 PREV_READ_FAILED · 비관리자 = 종전 그대로',
+    T('31-C383 판 A2 검수 전 입금 막기(실제 gw-data · 지어낸 회원·줄): 관리자 저장 — 검수 ✓ 입금 받음 · 검수 대기·검수 칸 없음·새 줄(검수 없음) 입금 = 그 칸만 null(다른 칸 고침은 받음) · 지나간 입금 날짜 고침 받음 · 홈택스 발행 입금 받음 · 응답 rec_paid_kept 3건 · 감사 "입금 되돌림" · 검수·발행과 함께 저장 = 받음·정상 응답에 칸 없음 · 손 안 댄 저장 = 지나간 입금 그대로 · 직전 문서 못 읽음 = 500 PREV_READ_FAILED · 비관리자 = 종전 그대로 · 검토 V: 새로 생기거나 바뀐 입금일만 날짜·앞날(한국 +1일 여유) 확인 → 그 칸만 직전 값 · 검토 R: 비관리자 계약 저장의 입금일 칸 = 서버 값(다른 칸은 받음) · 관리자는 받음',
       okC(R0), JSON.stringify(R0));
     const MC = [
       [['  if (col === \'receivables\' && Array.isArray(doc.items)) recPaidKept = recPaidGuard(', '  if (false) recPaidKept = recPaidGuard(']],
@@ -20448,10 +20475,19 @@ function J91a(x) { return JSON.stringify(x); }
       [['!x.paid || x.reviewed || x.invoice) return false;', '!x.paid || x.invoice) return false;']],
       [['return !(o && o.paid); });', 'return true; });']],
       [['  if (recPaidKept.length) okOut.rec_paid_kept', '  if (false) okOut.rec_paid_kept']],
-      [['    if (recPaidKept.length) ev.push({ op: \'입금 되돌림\'', '    if (false) ev.push({ op: \'입금 되돌림\'']]];
+      [['    if (recPaidKept.length) ev.push({ op: \'입금 되돌림\'', '    if (false) ev.push({ op: \'입금 되돌림\'']],
+      // 검토 반영(R·V)
+      [['    return !recPaidDateOk(x.paid);', '    return false;']],
+      [["  return v <= new Date(Date.now() + 9 * 3600000 + 24 * 3600000)", "  return v <= new Date(Date.now() + 9 * 3600000 + 99 * 24 * 3600000)"]],
+      [["  if (isNaN(t.getTime()) || t.toISOString().slice(0, 10) !== v) return false;", "  if (isNaN(t.getTime())) return false;"]],
+      [['    if (o && o.paid === x.paid) return false;\n    return !recPaidDateOk', '    return !recPaidDateOk']],
+      [["  dateBad.forEach(function (x) { const o = x.id ? oldBy[x.id] : null; x.paid = (o && o.paid) || null; });", "  dateBad.forEach(function (x) { x.paid = null; });"]],
+      [["  if (col === 'contracts' && !c.member.admin && Array.isArray(doc.items)) conPaidKept = ", "  if (false) conPaidKept = "]],
+      [["    if (has) x.rec_paid = JSON.parse(JSON.stringify(o.rec_paid)); else delete x.rec_paid;", "    if (has) x.rec_paid = JSON.parse(JSON.stringify(o.rec_paid));"]],
+      [["    if (JSON.stringify(has ? o.rec_paid : undefined) === JSON.stringify(x.rec_paid)) return;", "    if (!has || JSON.stringify(o.rec_paid) === JSON.stringify(x.rec_paid)) return;"]]];
     const KC = [];
     for (const pairs of MC) { const src = mutC(pairs); let v; try { v = okC(await chkC(compC(src))); } catch (e) { v = false; } KC.push(v); }
-    T('31-C383 판 A2 결함 사본 ' + KC.length + '개(막기 안 부름 · 발행을 검수로 안 봄 · 검수를 안 봄 · 지나간 입금도 되돌림 · 응답 칸 없음 · 감사 없음) = 모두 ✗', KC.every((v) => v === false), JSON.stringify(KC));
+    T('31-C383 판 A2 결함 사본 ' + KC.length + '개(막기 안 부름 · 발행을 검수로 안 봄 · 검수를 안 봄 · 지나간 입금도 되돌림 · 응답 칸 없음 · 감사 없음 · 검토 반영: 날짜 안 봄 · 앞날 여유 큼 · 없는 날 받음 · 손 안 댄 값도 봄 · 직전 값 대신 비움 · 계약 칸 보호 안 부름 · 새로 붙인 칸 남김 · 직전에 없던 칸 안 봄) = 모두 ✗', KC.every((v) => v === false), JSON.stringify(KC));
   } catch (e) { T('31-C383 판 A2 검사 실행', false, String(e && e.stack || e).slice(0, 500)); }
   finally { blobsMock.hooks.failGet = failGetKeepC; const kp = JSON.parse(keepC); mem.gw_users = kp.u; mem.gw_data = kp.d; }
 }

@@ -6185,7 +6185,7 @@ try {
     'impEsc', 'xlsxUnescape', 'xlsxCol', 'xlsxZip', 'xlsxEntry', 'xlsxSS', 'xlsxSheet', 'xlsxRows', 'recImportMap', 'recDayGap', 'recMergeTwins', 'recImportPlan', 'recNewRec', 'recImportApply', 'recMergeInto', 'handleRecImportFile', 'showRecImportPreview', 'confirmRecImport',
     'recPayReviewed', 'recPayOpen', 'recPayClose', 'recPayErr', 'recPaySave', 'recPayConMark', 'recBillWho', 'recBillNotify', 'dateFieldRead'];   // 31-C383 판 A2: [입금완료] = 입금 창(실제 함수) → 창의 [입금 처리](pay40)
   const VARS40 = ['  var CS_PAY_STAGE_RE = ', '  var showRecAging = ','  var recSearchTerm = ', '  var recSort = ', '  var REC_SORTS = ', '  var pendingImport = ', '  var editingRecId = ', '  var REC_MERGE_DAYS = ',
-    '  var REC_PAY_NO_REVIEW = ', '  var recPayId = null', '  var DATE_FIELD_WHY = '].map((h) => line40(html, h));
+    '  var REC_PAY_NO_REVIEW = ', '  var recPayId = null', '  var recPayAfterQ = ', '  var DATE_FIELD_WHY = '].map((h) => line40(html, h));
   const PRE40 = [
     'var receivables = ENV.recs, tasks = ENV.tasks, contracts = ENV.procs, members = ENV.members, vehicles = [];',
     'var clients = ENV.clients, CLI_LINK = null;',   // v464 C081 ②: 거래처별 미수 집계가 거래처 탭 잇기(cliLinkIdx)를 씀
@@ -27784,7 +27784,7 @@ try {
   const fnA2 = (src, name) => { const i = src.indexOf('  function ' + name + '('); if (i < 0) throw new Error('함수 없음: ' + name); let d = 0, st = false; for (let j = i; j < src.length; j++) { const ch = src[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return src.slice(i, j + 1); } } throw new Error('중괄호 짝 안 맞음: ' + name); };
   const lnA2 = (src, head) => { const i = src.indexOf(head); if (i < 0) throw new Error('줄 없음: ' + head); return src.slice(i, src.indexOf('\n', i)); };
   const mutA2 = (from, to) => { const P = Array.isArray(from) ? from : [[from, to]]; let s = html; for (const [f, t] of P) { if (s.split(f).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + f.slice(0, 60)); s = s.replace(f, () => t); } return s; };   // [[from, to], …] = 여러 곳을 함께
-  const FA2 = ['toggleRecPaid', 'toggleRecReview', 'recPayReviewed', 'recPayOpen', 'recPayClose', 'recPayErr', 'recPaySave', 'recPayConMark', 'recBillWho', 'recBillNotify', 'dateFieldRead', 'csMoneyChip', 'csStagePush', 'csStagePushFlush'];
+  const FA2 = ['toggleRecPaid', 'toggleRecReview', 'recPayReviewed', 'recPayOpen', 'recPayClose', 'recPayErr', 'recPaySave', 'recPayAfterRun', 'recPayConMark', 'recBillWho', 'recBillNotify', 'dateFieldRead', 'csMoneyChip', 'csStagePush', 'csStagePushFlush'];
   const mkA2 = (H, me) => {
     const env = { me, pushes: [], alerts: [], confirms: [], log: [], timers: [], tasksDone: [], created: [] };
     const el = (id) => ({ id, value: '', max: '', checked: false, disabled: false, textContent: '', style: { display: '' }, validity: { badInput: false }, classList: { s: new Set(), add(k) { this.s.add(k); }, remove(k) { this.s.delete(k); }, contains(k) { return this.s.has(k); } } });
@@ -27797,7 +27797,7 @@ try {
       { id: 'q4', client: '가짜정', amount: 4000, paid: null, invoice: false, reviewed: null, con_id: 'k2' },
       { id: 'q5', client: '가짜무', amount: 5000, paid: '2026-11-20', invoice: true, con_id: 'k2' }];
     env.cons = [
-      { id: 'k1', title: '가짜공사1', client: '가짜발주1', who_id: 'uWho', pipes: [{ key: 'main', cur: 1, stages: [{ name: '작업', status: 'done' }, { name: '청구 및 입금확인', status: 'open',
+      { id: 'k1', title: '가짜공사1', client: '가짜발주1', who_id: 'uWho', rec_id: 'q1', pipes: [{ key: 'main', cur: 1, stages: [{ name: '작업', status: 'done' }, { name: '청구 및 입금확인', status: 'open',
         appr: { kind: '청구 검수', status: '반려', by_id: 'uOld', at: '2026-11-01T00:00:00Z' } }, { name: '청구 및 입금확인 2', status: 'open', appr: { kind: '청구 검수', status: '승인', by_id: 'uBill', at: '2026-11-02T00:00:00Z' } }] }] },
       { id: 'k2', title: '가짜공사2', client: '가짜발주2', who_id: 'uWho2', pipes: [{ key: 'main', cur: 0, stages: [{ name: '청구 및 입금확인', status: 'open' }] }] }];
     const SRC = [
@@ -27815,9 +27815,12 @@ try {
       'function completeRecTask(r){ ENV.tasksDone.push(r.id); } function reopenRecTask(r){ ENV.log.push("reopen:" + r.id); } function createRecTask(r){ ENV.created.push(r.id); } function removeRecTask(){}',
       'function scheduleContractSave(){ ENV.log.push("conSave"); } function renderContracts(){} function saveRecCache(){} function renderReceivables(){} function renderDashboard(){} function scheduleRecSave(){ ENV.log.push("recSave"); }',
       'function completeStageNow(){ return "none"; } function sbAfter(f){ f(); }',
-      lnA2(H, '  var CS_PAY_STAGE_RE = '), lnA2(H, '  var REC_PAY_NO_REVIEW = '), lnA2(H, '  var recPayId = null'), lnA2(H, '  var DATE_FIELD_WHY = ')]
+      'function findMember(id){ for (var i = 0; i < ENV.members.length; i++) if (ENV.members[i].id === id) return ENV.members[i]; return null; } function memberRetired(m){ return !!(m && m.retired); }',
+      lnA2(H, '  var CS_PAY_STAGE_RE = '), lnA2(H, '  var REC_PAY_NO_REVIEW = '), lnA2(H, '  var recPayId = null'), lnA2(H, '  var recPayAfterQ = '), lnA2(H, '  var DATE_FIELD_WHY = ')]
       .concat(FA2.map((n) => fnA2(H, n)))
-      .concat(['return { paid: toggleRecPaid, review: toggleRecReview, open: recPayOpen, save: recPaySave, close: recPayClose, chip: csMoneyChip, sp: csStagePush, flush: function(){ ENV.timers.splice(0).forEach(function(f){ f(); }); } };']).join('\n');
+      .concat(['return { paid: toggleRecPaid, review: toggleRecReview, open: recPayOpen, save: recPaySave, close: recPayClose, chip: csMoneyChip, sp: csStagePush, who: recBillWho, q: function(){ return recPayAfterQ.length; },',
+        '  after: function(kept){ recPayAfterRun(recPayAfterQ.splice(0), kept || []); }, flush: function(){ ENV.timers.splice(0).forEach(function(f){ f(); }); } };']).join('\n');
+    env.members = [{ id: 'uBill' }, { id: 'uOld' }, { id: 'uWho' }, { id: 'uWho2' }, { id: 'uAdm' }];
     env.api = new Function('ENV', SRC)(env);
     env.rec = (id) => env.recs.find((x) => x.id === id);
     env.con = (id) => env.cons.find((x) => x.id === id);
@@ -27837,28 +27840,44 @@ try {
     o.open = E.shown() && b.rpTitle.textContent === '입금 처리' && b.rpDate.value === '2026-12-11' && b.rpDate.max === '2026-12-11' && b.rpInv.checked === true && b.rpInvWrap.style.display === '' && b.rpInv.disabled === false;
     b.rpDate.value = '2026-12-05'; E.api.save();
     const q1 = E.rec('q1');
-    o.save = !E.shown() && q1.paid === '2026-12-05' && q1.invoice === true && E.created.length === 0 && E.tasksDone.join() === 'q1' && E.con('k1').rec_paid === '2026-12-05' && E.log.indexOf('conSave') >= 0 && E.log.indexOf('recSave') >= 0;
+    // 검토 U: 기성 저장 200 전 = 계약 칸·알림 없음(큐 1) → 200(되돌림 없음) 뒤 계약 칸 {id, date}·알림 · 검토 T: 창이 붙인 발행 표시 = inv_by_pay
+    const pre = E.con('k1').rec_paid === undefined && E.pushes.length === 0 && E.log.indexOf('conSave') < 0 && E.api.q() === 1;
+    E.api.after([]);
+    o.save = pre && E.api.q() === 0 && !E.shown() && q1.paid === '2026-12-05' && q1.invoice === true && q1.inv_by_pay === 1 && E.created.length === 0 && E.tasksDone.join() === 'q1' && JSON.stringify(E.con('k1').rec_paid) === '{"id":"q1","date":"2026-12-05"}' && E.log.indexOf('conSave') >= 0 && E.log.indexOf('recSave') >= 0;
     o.push = E.pushes.length === 1 && E.pushes[0].to === 'uBill' && E.pushes[0].tag === 'rec-paid-q1' && /^입금 확인: 가짜공사1/.test(E.pushes[0].title) && /2026-12-05/.test(E.pushes[0].body) && !/1000|1,000/.test(E.pushes[0].title + E.pushes[0].body);
     // ③ 입금일 고치기(같은 창 · 날짜만): 제목·계산서 칸 숨김 · 앞날 = 거절 글·그대로 · 빈 날짜 = 거절 · 12-01 = 입금일·계약 칸 바뀜 · 알림 0
     E.api.open('q1', true);
     o.fixOpen = E.shown() && b.rpTitle.textContent === '입금일 고치기' && b.rpInvWrap.style.display === 'none' && b.rpDate.value === '2026-12-05';
     b.rpDate.value = '2026-12-12'; E.api.save(); const fut = E.shown() && b.rpErr.classList.contains('show') && /앞날/.test(b.rpErr.textContent) && q1.paid === '2026-12-05';
     b.rpDate.value = ''; E.api.save(); const emp = E.shown() && q1.paid === '2026-12-05';
-    b.rpDate.value = '2026-12-01'; E.api.save();
-    o.fix = fut && emp && !E.shown() && q1.paid === '2026-12-01' && E.con('k1').rec_paid === '2026-12-01' && E.pushes.length === 1;
-    // ④ [미수전환] = 입금 지움·지시 다시·계약 입금일 칸 빈 글
-    E.api.paid('q1');
-    o.unpay = q1.paid === null && E.log.indexOf('reopen:q1') >= 0 && E.con('k1').rec_paid === '';
+    b.rpDate.value = '2026-12-01'; E.api.save(); E.api.after([]);
+    o.fix = fut && emp && !E.shown() && q1.paid === '2026-12-01' && E.con('k1').rec_paid.date === '2026-12-01' && E.pushes.length === 1;
+    // ④ [미수전환] = 입금 지움·지시 다시·(200 뒤) 계약 입금일 칸 빈 글 · 검토 T: 입금 창이 붙인 발행 표시도 걷음
+    E.api.paid('q1'); E.api.after([]);
+    o.unpay = q1.paid === null && E.log.indexOf('reopen:q1') >= 0 && E.con('k1').rec_paid === '' && q1.invoice === false && !('inv_by_pay' in q1);
+    // ④-2 검토 S·T: 계약 칸이 다른 기성 줄(qZ)의 입금이면 이 줄 미수전환이 지우지 않음 · 입금 전에 이미 발행이던 줄은 미수전환 뒤에도 발행 그대로
+    E = mkA2(H, ADM); E.con('k1').rec_paid = { id: 'qZ', date: '2026-11-01' }; E.rec('q1').paid = '2026-12-01'; E.rec('q1').invoice = true;
+    E.api.paid('q1'); E.api.after([]);
+    o.idOnly = E.rec('q1').paid === null && E.rec('q1').invoice === true && E.con('k1').rec_paid.id === 'qZ' && E.log.indexOf('conSave') < 0;
+    // ④-3 검토 U: 서버가 그 줄 입금을 되돌리면(rec_paid_kept) 계약 칸·알림 없음
+    E = mkA2(H, ADM); E.api.paid('q1'); E.api.save(); E.api.after(['q1']);
+    o.kept = E.api.q() === 0 && E.con('k1').rec_paid === undefined && E.pushes.length === 0 && E.log.indexOf('conSave') < 0;
     // ⑤ 계산서 체크 끔 = 발행 표시 없이 입금 · 홈택스 발행 q3(검수 없음) = 창 열림(발행을 검수로 봄)·체크 잠김 · 계약 없는 줄 = 알림 0·계약 저장 0
     E = mkA2(H, ADM); E.api.paid('q3'); const q3open = E.shown() && E.byId.rpInv.disabled === true; E.api.save();
-    E.api.paid('q1'); E.byId.rpInv.checked = false; E.api.save();
-    o.inv = q3open && E.rec('q3').paid === '2026-12-11' && E.rec('q1').paid === '2026-12-11' && E.rec('q1').invoice === false && E.created.length === 0 && E.pushes.length === 1 && E.pushes[0].tag === 'rec-paid-q1';
+    E.api.paid('q1'); E.byId.rpInv.checked = false; E.api.save(); E.api.after([]);
+    o.inv = q3open && E.rec('q3').paid === '2026-12-11' && E.rec('q1').paid === '2026-12-11' && E.rec('q1').invoice === false && !('inv_by_pay' in E.rec('q1')) && E.created.length === 0 && E.pushes.length === 1 && E.pushes[0].tag === 'rec-paid-q1';
     // ⑥ 받는 사람: 청구 검수 결재 없는 계약 k2 = 계약 담당 · 누른 사람이 그 사람이면 0 · 기성 [검수] 계약 연동 줄 = 같은 대상 '검수 ✓' 1통(해제는 0)
     E = mkA2(H, ADM); E.api.review('q4');
     const rv = E.pushes.slice();
     E.rec('q4').reviewed = null; E.confirms.length = 0;
     const E2 = mkA2(H, { id: 'uWho2', name: '담당가짜', admin: true }); E2.api.review('q4');
     o.who = rv.length === 1 && rv[0].to === 'uWho2' && /^검수 ✓: 가짜공사2/.test(rv[0].title) && rv[0].tag === 'rec-rv-q4' && E2.pushes.length === 0;
+    // ⑥-2 검토 W: 승인 상신자 → 퇴사·명부에 없음이면 계약 담당 · 반려(대기)만 남으면 계약 담당
+    E = mkA2(H, ADM); const qa = E.rec('q1'), w0 = E.api.who(qa);
+    E.members[0].retired = true; const w1 = E.api.who(qa); E.members[0].retired = false;
+    E.members.splice(0, 1); const w2 = E.api.who(qa); E.members.unshift({ id: 'uBill' });
+    E.con('k1').pipes[0].stages[2].appr.status = '반려'; const w3 = E.api.who(qa);
+    o.who2 = w0 === 'uBill' && w1 === 'uWho' && w2 === 'uWho' && w3 === 'uWho';
     // ⑦ 관리자 아님 = 창 안 엶·[입금완료] 무시
     E = mkA2(H, STF); E.api.paid('q1'); E.api.open('q5', true);
     o.staff = !E.shown() && E.rec('q1').paid === null && E.alerts.length === 0;
@@ -27866,8 +27885,14 @@ try {
     E = mkA2(H, ADM);
     const k1 = E.con('k1'), st = k1.pipes[0].stages;
     const c1 = E.api.chip(k1); st[2].appr.status = '대기'; const c2 = E.api.chip(k1); st[2].appr.status = '보류'; const c3 = E.api.chip(k1); st[2].appr.status = '반려'; const c4 = E.api.chip(k1);
-    k1.rec_paid = '2026-12-05'; const c5 = E.api.chip(k1); k1.rec_paid = ''; const c6 = E.api.chip(E.con('k2'));
-    o.chip = /class="rec-st ok"[^>]*>검수 ✓</.test(c1) && /class="rec-st wait"[^>]*>검수 대기</.test(c2) && /검수 대기</.test(c3) && c4 === '' && /class="rec-st paid"[^>]*>입금 12-05</.test(c5) && c6 === '';
+    k1.rec_paid = { id: 'q1', date: '2026-12-05' }; const c5 = E.api.chip(k1);
+    // 검토 S: 칸의 줄이 지금 이어진 줄(rec_id)이 아니면 입금 칩 없음 · 새 청구 상신(대기)이 오르면 '검수 대기'가 먼저 · 옛 글 꼴 칸은 입금 칩 없음
+    k1.rec_paid = { id: 'qZ', date: '2026-12-05' }; const c7 = E.api.chip(k1);
+    k1.rec_paid = { id: 'q1', date: '2026-12-05' }; st[2].appr.status = '대기'; const c8 = E.api.chip(k1); st[2].appr.status = '승인'; const c9 = E.api.chip(k1);
+    k1.rec_paid = '2026-12-05'; const c10 = E.api.chip(k1);
+    k1.rec_paid = ''; const c6 = E.api.chip(E.con('k2'));
+    o.chip = /class="rec-st ok"[^>]*>검수 ✓</.test(c1) && /class="rec-st wait"[^>]*>검수 대기</.test(c2) && /검수 대기</.test(c3) && c4 === '' && /class="rec-st paid"[^>]*>입금 12-05</.test(c5) && c6 === ''
+      && c7 === '' && /class="rec-st wait"[^>]*>검수 대기</.test(c8) && /class="rec-st paid"[^>]*>입금 12-05</.test(c9) && /class="rec-st ok"/.test(c10);
     // ⑨ 새 단계 지시 알림: 본인 담당·담당 없음 = 0 · 같은 담당 두 단계 = 한 통('2건') · 다른 담당 = 따로
     E = mkA2(H, ADM);
     E.api.sp({ id: 't1', title: '단계가', who_id: 'uAdm' }); E.api.sp({ id: 't2', title: '단계나', who_id: '' });
@@ -27881,11 +27906,16 @@ try {
       && H.indexOf('    if (!k.hit && typeof csStagePush === "function") csStagePush(t);') >= 0
       && /\(\(mc = \(typeof csMoneyChip === "function"\) \? csMoneyChip\(c\) : ""\) \? ' ' \+ mc : ''\)/.test(fnA2(H, 'csRowHtml')) && /csMoneyChip\(c\)/.test(fnA2(H, 'csOverviewHtml'))
       && /rec_paid_kept: \(res\.body && Array\.isArray\(res\.body\.rec_paid_kept\)\) \? res\.body\.rec_paid_kept : null,/.test(H) && /json\.rec_paid_kept && json\.rec_paid_kept\.length\)\{ gwToast\(/.test(fnA2(H, 'doSaveRec'))
+      && fnA2(H, 'doSaveRec').indexOf('recPayAfterRun(recPayAfterQ.splice(0, payN), json.rec_paid_kept || [])') >= 0
+      && fnA2(H, 'deleteReceivable').indexOf('if (r.paid && typeof recPayConMark === "function") recPayConMark(r, "");') >= 0
+      && fnA2(H, 'recSheetDelete').indexOf('if (r.paid && typeof recPayConMark === "function") recPayConMark(r, "");') >= 0
+      && fnA2(H, 'bulkDelete').indexOf('if(mod==="rec"&&it.paid&&typeof recPayConMark==="function") recPayConMark(it, "");') >= 0
+      && fnA2(H, 'recSheetInvPaid').indexOf('r.invoice = !!on; delete r.inv_by_pay;') >= 0
       && /if \(adm && r\.paid\) b\.push\(recSheetBtn\("payfix"/.test(fnA2(H, 'recSheetDetBtns')) && /else if \(act === "payfix"\)\{ if \(adm && r\.paid\) recPayOpen\(id, true\); \}/.test(fnA2(H, 'recSheetAct'))
       && !/검수 없이 입금 처리할까요/.test(H);
     return o;
   };
-  const okA2 = (o) => Object.keys(o).length === 13 && Object.keys(o).every((k) => o[k] === true);
+  const okA2 = (o) => Object.keys(o).length === 16 &&Object.keys(o).every((k) => o[k] === true);
   const R0A2 = chkA2(html);
   T('31-C383 판 A2 입금 창·알림·돈 칩(실행 — 실제 함수): 검수 전 [입금완료] = 안내·창 안 엶 · 검수 ✓ = 창(오늘·앞날 막음·계산서 체크) → 12-05 저장 = 입금·발행 표시(지시 안 만듦)·연동 지시 완료·계약 입금일 칸·청구 상신자 알림 1통(금액 없음) · 입금일 고치기 = 날짜만·앞날·빈 값 거절·알림 0 · 미수전환 = 계약 칸 비움 · 체크 끔 = 발행 없이 · 홈택스 발행 = 창 열림 · 받는 사람 상신자 → 계약 담당 · 본인 0 · [검수] 계약 줄 1통 · 직원 무시 · 칩 입금/검수 ✓/검수 대기/없음 · 새 단계 지시 담당별 한 통 · 배선',
     okA2(R0A2), JSON.stringify(R0A2));
@@ -27893,19 +27923,30 @@ try {
     [[['      if (!recPayReviewed(r)){ alert(REC_PAY_NO_REVIEW); return; }\n      recPayOpen(id, false);', '      recPayOpen(id, false);'], ['    if (!fix && !recPayReviewed(r)){ alert(REC_PAY_NO_REVIEW); return; }\n', '']]],   // 누름 길·창 열기 두 겹 모두
     ['  function recPayReviewed(r){ return !!(r && (r.reviewed || r.invoice)); }', '  function recPayReviewed(r){ return !!(r && r.reviewed); }'],
     ['    if (v > today){ recPayErr(', '    if (false){ recPayErr('],
-    ['      if (document.getElementById("rpInv").checked && !r.invoice) r.invoice = true;', '      if (document.getElementById("rpInv").checked && !r.invoice){ r.invoice = true; createRecTask(r); }'],
-    ['    recPayConMark(r, v);\n', ''],
-    ['    if (r.paid){ r.paid = null; reopenRecTask(r); recPayConMark(r, ""); }', '    if (r.paid){ r.paid = null; reopenRecTask(r); }'],
+    ['      if (document.getElementById("rpInv").checked && !r.invoice){ r.invoice = true; r.inv_by_pay = 1; }', '      if (document.getElementById("rpInv").checked && !r.invoice){ r.invoice = true; r.inv_by_pay = 1; createRecTask(r); }'],
+    ['      recPayConMark(r, it.v);\n', ''],
+    ['      recPayAfterQ.push({ id: r.id, v: "" });\n', ''],
     ['    return who === myId() ? "" : who;', '    return who;'],
     ['    who = (best && best.by_id) || c.who_id || "";', '    who = c.who_id || "";'],
-    ['      recBillNotify(r, "입금 확인: ", "입금일 " + v, "rec-paid-");', ''],
+    ['      if (it.push && it.v) recBillNotify(r, "입금 확인: ", "입금일 " + it.v, "rec-paid-");', ''],
     ['    if (!t || !t.who_id || t.who_id === myId()) return;', '    if (!t || !t.who_id) return;'],
     ['    (csStagePush.q[t.who_id] = csStagePush.q[t.who_id] || []).push(t);', '    csStagePush.q[t.who_id + "#" + t.id] = [t];'],
-    ['    if (isDate(c.rec_paid)) return \'<span class="rec-st paid"', '    if (false) return \'<span class="rec-st paid"'],
+    ['    if (!(a && (a.status === "대기"', '    if (false && !(a && (a.status === "대기"'],
+    // 검토 반영 결함 사본(S·T·U·W)
+    ['rp && rp.id && rp.id === c.rec_id && isDate(rp.date)', 'rp && rp.id && isDate(rp.date)'],
+    ['    if (!(a && (a.status === "대기" || a.status === "보류" || !a.status)) && rp', '    if (rp'],
+    ['      if (!cur || cur.id !== r.id) return;', '      if (!cur) return;'],
+    ['r.paid = null; if (r.inv_by_pay) r.invoice = false; delete r.inv_by_pay;', 'r.paid = null; delete r.inv_by_pay;'],
+    ['      if (!r || (kept || []).indexOf(it.id) >= 0) return;', '      if (!r) return;'],
+    ['    recPayAfterQ.push({ id: r.id, v: v, push: !fix });', '    recPayAfterQ.push({ id: r.id, v: v, push: !fix }); recPayAfterRun(recPayAfterQ.splice(0), []);'],
+    [' if (!m || m.del === 1 || (typeof memberRetired === "function" && memberRetired(m))) return;', ''],
+    [' || !a.by_id || a.status !== "승인") return;', ' || !a.by_id) return;'],
+    ['    removeRecTask(r);\n    if (r.paid && typeof recPayConMark === "function") recPayConMark(r, "");', '    removeRecTask(r);'],
+    ['    r.invoice = !!on; delete r.inv_by_pay;', '    r.invoice = !!on;'],
     ['    wrap.style.display = fix ? "none" : "";', '    wrap.style.display = "";'],
     ['    if (!isAdmin() || !r || r.del === 1 || !r.paid !== !fix) return;', '    if (!r || r.del === 1 || !r.paid !== !fix) return;']];
   const KA2 = MA2.map(([f, t]) => { let v; try { v = okA2(chkA2(mutA2(f, t))); } catch (e) { v = false; } return v; });
-  T('31-C383 판 A2 결함 사본 ' + KA2.length + '개(검수 전 막기 걷음 · 발행을 검수로 안 봄 · 앞날 받음 · 체크가 지시 만듦 · 계약 입금일 안 적음 · 미수전환에 칸 안 비움 · 본인에게도 알림 · 상신자 안 봄 · 입금 알림 없음 · 단계 알림 본인 포함 · 묶지 않음 · 입금 칩 없음 · 고치기에 계산서 칸 · 관리자 확인 걷음) = 모두 ✗', KA2.every((v) => v === false), JSON.stringify(KA2));
+  T('31-C383 판 A2 결함 사본 ' + KA2.length + '개(검수 전 막기 걷음 · 발행을 검수로 안 봄 · 앞날 받음 · 체크가 지시 만듦 · 계약 입금일 안 적음 · 미수전환에 칸 안 비움 · 본인에게도 알림 · 상신자 안 봄 · 입금 알림 없음 · 단계 알림 본인 포함 · 묶지 않음 · 입금 칩 없음 · 고치기에 계산서 칸 · 관리자 확인 걷음 · 검토 반영: 칩 줄 번호 안 봄 · 새 청구 대기 먼저 안 봄 · 다른 줄 입금도 지움 · 창 발행 표시 안 걷음 · 되돌린 줄도 뒤처리 · 저장 200 전 뒤처리 · 퇴사 상신자 · 반려 상신자 · 줄 지우기에 칸 안 지움 · 손 발행에 표시 남음) = 모두 ✗', KA2.every((v) => v === false), JSON.stringify(KA2));
 } catch (e) { console.log('  (31-C383 판 A2 검사 생략 — ' + e.message + ')'); fails++; }
 // ── v605(31-C382 판 A1 — 청구 검수 한 번): 실행 검사는 위 '31-C382 판 A1' 블록 · 여기는 문서·판 번호 정확 검사
 try {

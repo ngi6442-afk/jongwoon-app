@@ -5071,7 +5071,7 @@
     if(!ids.length) return;
     if(!confirm(ids.length+"건을 삭제할까요? (나중에 복구 가능)")) return;
     var today=todayStr();
-    ids.forEach(function(id){ var it=moduleFind(mod,id); if(!it||it.del===1) return; it.del=1; it.updated=today; it.updated_ts=Date.now(); if(mod==="rec"&&typeof removeRecTask==="function") removeRecTask(it); });
+    ids.forEach(function(id){ var it=moduleFind(mod,id); if(!it||it.del===1) return; it.del=1; it.updated=today; it.updated_ts=Date.now(); if(mod==="rec"&&typeof removeRecTask==="function") removeRecTask(it); if(mod==="rec"&&it.paid&&typeof recPayConMark==="function") recPayConMark(it, ""); });   // 31-C383 검토 S: 입금 칩 줄을 지우면 계약 칸 지움
     selSets[mod]={};
     saveModule(mod); scheduleModuleSave(mod); renderModule(mod);
   }
@@ -18953,11 +18953,14 @@
   function csRec(c){ if (!c.rec_id) return null; var r = findRec(c.rec_id); return (r && r.del !== 1) ? r : null; }
   // 31-C383 판 A2 — 계약 줄 돈 상태 칩(목록 단계 칸·개요): 기성 컬렉션을 읽지 않고 계약 자료만(기성 숨김 직원도 봄) —
   //   '입금 MM-DD' = 계약 rec_paid(관리자 기기가 입금 처리·입금일 고침 때 적음) → '검수 ✓' = 청구 검수 결재 승인 → '검수 대기' = 대기·보류(가장 최근 상신) · 반려·상신 없음 = 칩 없음 · 지나간 입금은 소급 안 함
+  //   검토 S: '입금'은 칸의 기성 줄 번호가 계약의 지금 이어진 줄(rec_id)일 때만 · 가장 최근 청구 검수 상신이 대기·보류면(새 청구) '검수 대기'가 먼저
   function csMoneyChip(c){
-    var a = null;
+    var a = null, rp;
     if (!c) return "";
-    if (isDate(c.rec_paid)) return '<span class="rec-st paid" title="입금 ' + esc(c.rec_paid) + '">입금 ' + esc(c.rec_paid.slice(5)) + '</span>';
     (c.pipes || []).forEach(function(p){ ((p && p.stages) || []).forEach(function(s){ var x = s && s.appr; if (x && x.kind === "청구 검수" && (!a || String(x.at || "") >= String(a.at || ""))) a = x; }); });
+    rp = (c.rec_paid && typeof c.rec_paid === "object") ? c.rec_paid : null;
+    if (!(a && (a.status === "대기" || a.status === "보류" || !a.status)) && rp && rp.id && rp.id === c.rec_id && isDate(rp.date))
+      return '<span class="rec-st paid" title="입금 ' + esc(rp.date) + '">입금 ' + esc(rp.date.slice(5)) + '</span>';
     if (!a) return "";
     if (a.status === "승인") return '<span class="rec-st ok" title="청구 검수 승인' + esc(a.decided_at ? " · " + a.decided_at : "") + '">검수 ✓</span>';
     if (a.status === "대기" || a.status === "보류" || !a.status) return '<span class="rec-st wait" title="청구 검수 결재 ' + esc(a.status || "대기") + '">검수 대기</span>';
@@ -30179,6 +30182,7 @@
     var token = getToken();
     if (!token) return;
     var body = JSON.stringify({schema: 1, items: receivables});
+    var payN = (typeof recPayAfterQ !== "undefined") ? recPayAfterQ.length : 0;   // 31-C383 검토 U: 이 저장에 실린 입금 뒤처리만(200 뒤 · 되돌린 줄 빼고)
     var payload = {message: "receivables: 업데이트", content: b64EncodeUnicode(body), branch: "main"};
     if (recSha) payload.sha = recSha;
     fetch(REC_API, {method: "PUT", headers: Object.assign({"Content-Type":"application/json"}, ghHeaders()), body: JSON.stringify(payload)}).then(function(resp){
@@ -30186,7 +30190,8 @@
       if (resp.status === 409 || resp.status === 422){ return resolveRecConflictAndRetry(); }
       if (!resp.ok) throw new Error("HTTP " + resp.status);
       return resp.json().then(function(json){ recSha = json.content && json.content.sha; setOffline(false, "receivables"); saveRecCache(); if (typeof recSaveTimer === "undefined" || !recSaveTimer) recPending = false; if (json.write_denied) saveDeniedToast("기성", json.deny);
-        if (json.rec_paid_kept && json.rec_paid_kept.length){ gwToast("검수 전 청구의 입금 처리는 저장되지 않았습니다 — 먼저 [검수]를 눌러 주세요. 서버 값으로 다시 불렀습니다.", true); gwKeptReload("_recPaidKept", function(){ if (recSaveTimer) return false; recPending = false; loadReceivables(); }); } });   // C331: 거절 표시를 읽어 글 · 31-C383 판 A2: 서버가 되돌린 입금(옛 화면·낡은 사본) — 알림 뒤 다시 읽음(1분에 한 번까지)
+        if (payN && typeof recPayAfterRun === "function") recPayAfterRun(recPayAfterQ.splice(0, payN), json.rec_paid_kept || []);
+        if (json.rec_paid_kept && json.rec_paid_kept.length){ gwToast("입금 처리가 저장되지 않은 줄이 있습니다(검수 전 청구 또는 맞지 않는 입금일) — 서버 값으로 다시 불렀습니다.", true); gwKeptReload("_recPaidKept", function(){ if (recSaveTimer) return false; recPending = false; loadReceivables(); }); } });   // C331: 거절 표시를 읽어 글 · 31-C383 판 A2: 서버가 되돌린 입금(옛 화면·낡은 사본) — 알림 뒤 다시 읽음(1분에 한 번까지)
     }).catch(function(e){ saveBandFail("receivables", e); });
   }
 
@@ -30324,7 +30329,10 @@
   function toggleRecPaid(id){
     if (!isAdmin()) return;   // 입금·미수전환=관리부 전용(서버도 강제) — 공무는 청구 등록·수정까지
     var r = findRec(id); if (!r) return;
-    if (r.paid){ r.paid = null; reopenRecTask(r); recPayConMark(r, ""); }   // 미수전환 → 연동 업무 재개 · 31-C383: 이어진 계약의 입금일 칸도 비움
+    if (r.paid){   // 미수전환 → 연동 업무 재개 · 31-C383: 이어진 계약의 입금일 칸도 비움(기성 저장 200 뒤 — 검토 U) · 입금 창이 붙인 발행 표시는 함께 걷음(검토 T)
+      r.paid = null; if (r.inv_by_pay) r.invoice = false; delete r.inv_by_pay; reopenRecTask(r);
+      recPayAfterQ.push({ id: r.id, v: "" });
+    }
     else {
       // 31-C383 판 A2: 검수 전 청구는 입금 처리하지 않음(서버도 그 칸을 되돌림 — recPaidGuard) — 종전 '검수 없이 입금할까요?' 확인 창을 걷음
       if (!recPayReviewed(r)){ alert(REC_PAY_NO_REVIEW); return; }
@@ -30337,6 +30345,17 @@
   // ---- 31-C383 판 A2(운영책임자 12/11 브리핑 판 A2): 입금 창 · 입금일 고치기 · 검수 전 입금 막음 · 입금·[검수] 알림 · 계약 쪽 입금일 칸 ----
   var REC_PAY_NO_REVIEW = "검수 전 청구는 입금 처리할 수 없습니다 — 먼저 [검수]를 눌러 주세요.";
   var recPayId = null, recPayFix = false;
+  // 검토 U: 입금·미수전환·입금일 고침 뒤의 계약 입금일 칸 쓰기·입금 알림은 기성 저장이 200으로 끝난 뒤(서버가 그 줄 입금을 되돌리면 — rec_paid_kept — 하지 않음) · doSaveRec가 보낸 때까지 쌓인 것만 돌림
+  var recPayAfterQ = [];
+  function recPayAfterRun(q, kept){
+    (q || []).forEach(function(it){
+      var r = findRec(it.id);
+      if (!r || (kept || []).indexOf(it.id) >= 0) return;
+      if ((r.paid || "") !== (it.v || "")) return;   // 그 사이 또 바뀜 — 뒤 항목이 맡음
+      recPayConMark(r, it.v);
+      if (it.push && it.v) recBillNotify(r, "입금 확인: ", "입금일 " + it.v, "rec-paid-");
+    });
+  }
   // 검수 전 = 처리 상태 '검수 대기'(recSheetStKey 0)와 같은 판정 — 검수 ✓ 또는 발행(홈택스로 불러온 발행 건은 검수 단추가 없는 줄이라 발행을 검수로 봄) · 서버 recPaidGuard와 같은 규칙
   function recPayReviewed(r){ return !!(r && (r.reviewed || r.invoice)); }
   // 창 열기 — fix 거짓 = 새 입금(미입금 줄) · 참 = 입금일 고치기(입금된 줄 · 날짜만). 관리자만
@@ -30372,7 +30391,7 @@
       r.paid = v;
     } else {
       if (!recPayReviewed(r)){ recPayClose(); alert(REC_PAY_NO_REVIEW); return; }
-      if (document.getElementById("rpInv").checked && !r.invoice) r.invoice = true;
+      if (document.getElementById("rpInv").checked && !r.invoice){ r.invoice = true; r.inv_by_pay = 1; }   // 검토 T: 입금 창이 붙인 발행 표시(미수전환 때 함께 걷음)
       r.paid = v; r.mismatch = false; completeRecTask(r);  // 입금완료 → 연동 업무 완료
       if (r.con_id){                                            // 계약 연동 건 → 수금(입금)확인 단계 완료 제안 — 그 단계가 지금 열려 있을 때만(v382 검토 5: 새 시나리오는 "청구 및 입금확인" 한 단계라 청구 때 닫힘)
         var cc = findProc(r.con_id);
@@ -30385,33 +30404,40 @@
           }
         }, 100);
       }
-      recBillNotify(r, "입금 확인: ", "입금일 " + v, "rec-paid-");
     }
     r.updated = today;
     recPayClose();
-    recPayConMark(r, v);
+    recPayAfterQ.push({ id: r.id, v: v, push: !fix });   // 검토 U: 계약 칸·입금 알림(새 입금만)은 기성 저장 200 뒤
     saveRecCache(); renderReceivables(); renderDashboard(); scheduleRecSave();
   }
   // 계약 줄 돈 칩의 '입금 MM-DD' 원천 — 관리자 기기가 이어진 계약(con_id)에 입금일 한 칸(rec_paid)을 적어 계약 저장(미수전환 = 빈 글 — 병합에서 지운 칸이 되살아나지 않게 값으로).
   //   서버는 계약 문서를 스스로 고치지 않음 · 계약 수행 권한이 있는 기기만(관리자 = 수행) · 계약을 못 찾으면 아무것도 안 함
+  //   검토 S: 칸 꼴 = { id: 그 기성 줄 번호, date } — 칩은 그 id가 계약의 지금 이어진 줄(rec_id)일 때만 · 지울 때(미수전환·줄 지우기)는 id가 같은 것만
   function recPayConMark(r, v){
-    var c = (r && r.con_id && typeof findProc === "function") ? findProc(r.con_id) : null;
+    var c = (r && r.con_id && typeof findProc === "function") ? findProc(r.con_id) : null, cur;
     if (!c || c.del === 1 || !canDo("con")) return;
-    v = v || "";
-    if ((c.rec_paid || "") === v) return;
-    c.rec_paid = v; c.updated = todayStr();
+    cur = (c.rec_paid && typeof c.rec_paid === "object") ? c.rec_paid : null;
+    if (v){
+      if (cur && cur.id === r.id && cur.date === v) return;
+      c.rec_paid = { id: r.id, date: v };
+    } else {
+      if (!cur || cur.id !== r.id) return;
+      c.rec_paid = "";
+    }
+    c.updated = todayStr();
     scheduleContractSave(); renderContracts();
   }
   // 입금·[검수] 알림 받는 사람 — 계약 연동 줄만: 그 계약 청구 검수 결재 상신자(단계 appr.by_id · 승인 건 먼저 · 같으면 최근 상신) → 없으면 계약 담당 · 누른 사람 본인이면 보내지 않음
   function recBillWho(r){
     var c = (r && r.con_id && typeof findProc === "function") ? findProc(r.con_id) : null, best = null, who;
     if (!c || c.del === 1) return "";
+    //   검토 W: 승인된 상신만 · 상신자가 명부에 없거나 퇴사면 넘김 → 그런 상신이 없으면(반려·대기만 포함) 계약 담당
     (c.pipes || []).forEach(function(p){ ((p && p.stages) || []).forEach(function(s){
-      var a = s && s.appr, ra, rb;
-      if (!a || a.kind !== "청구 검수" || !a.by_id) return;
-      if (!best){ best = a; return; }
-      ra = a.status === "승인" ? 1 : 0; rb = best.status === "승인" ? 1 : 0;
-      if (ra > rb || (ra === rb && String(a.at || "") > String(best.at || ""))) best = a;
+      var a = s && s.appr, m;
+      if (!a || a.kind !== "청구 검수" || !a.by_id || a.status !== "승인") return;
+      m = (typeof findMember === "function") ? findMember(a.by_id) : null;
+      if (!m || m.del === 1 || (typeof memberRetired === "function" && memberRetired(m))) return;
+      if (!best || String(a.at || "") > String(best.at || "")) best = a;
     }); });
     who = (best && best.by_id) || c.who_id || "";
     return who === myId() ? "" : who;
@@ -30444,6 +30470,7 @@
     if (!confirm("이 미수를 삭제할까요?\n" + (r.client || "") + " " + (r.amount ? recSheetMoney(r.amount) + "원" : ""))) return;
     r.del = 1; r.updated = todayStr();
     removeRecTask(r);
+    if (r.paid && typeof recPayConMark === "function") recPayConMark(r, "");   // 31-C383 검토 S: 이 줄의 입금 칩이면 계약 칸 지움
     saveRecCache(); renderReceivables(); renderDashboard(); scheduleRecSave();
   }
 
@@ -30817,7 +30844,7 @@
   function recSheetInvPaid(id, on){
     var r = findRec(id);
     if (!r || !isAdmin() || !r.paid || !r.invoice === !on) return;
-    r.invoice = !!on; r.updated = todayStr();
+    r.invoice = !!on; delete r.inv_by_pay; r.updated = todayStr();   // 31-C383 검토 T: 손으로 바꾼 발행 표시는 미수전환 때 그대로
     saveRecCache(); renderReceivables(); renderDashboard(); scheduleRecSave();
   }
   // 위임 배선 하나 — 펼침 칸 root 안의 data-rec-act 버튼. 연속 누름 막기(v439 taskSheetBindAct와 같은 꼴): 누름 하나가 표를 그 자리에서 다시 그려 같은 자리에 다음 버튼([입금완료] → [미수전환]·
@@ -30877,6 +30904,7 @@
       var r = findRec(id), mv = null;
       if (!r || r.del === 1) return;
       r.del = 1; r.updated = today; r.updated_ts = Date.now();
+      if (r.paid && typeof recPayConMark === "function") recPayConMark(r, "");   // 31-C383 검토 S
       moves.forEach(function(m){ if (m.r === r) mv = m; });
       if (mv){ mv.t.rec_id = mv.tw.id; mv.t.updated = today; mv.tw.task_id = mv.t.id; mv.tw.updated = today; r.task_id = null; }
       else removeRecTask(r);

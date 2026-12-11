@@ -859,6 +859,9 @@ async function handleSave(event, d, R) {
     if (conDup) { try { await appendAudit({ ts: Date.now(), by: c.member.name, bid: c.member.id, col: 'contracts', ev: [{ op: '같은 계약 두 줄 거절', id: conDupIds.join(',').slice(0, 200), t: '계약 저장 거절 — 같은 계약 id가 두 번 든 줄 ' + conDup + '건(저장 안 함)' }] }); } catch (e) {} }
     if (conDup) return jr(400, { status: 'REJECTED', error_code: 'CON_DUP_ID', n: conDup, request_id: R });
   }
+  // 31-C383 판 A2 검토 R: 비관리자 계약 저장의 입금일 칸은 서버 값 그대로(기성 돈 상태 비관리자 되돌림과 같은 원칙 · 다른 칸·결재 대조는 그대로)
+  let conPaidKept = 0;
+  if (col === 'contracts' && !c.member.admin && Array.isArray(doc.items)) conPaidKept = conRecPaidKeep(oldItems, doc.items);
   let conAp0 = null;
   if (col === 'contracts') {
     try { conKept = CONAPPR.carryStale(oldItems, doc.items); } catch (e) { conKept = []; }   // 5차: 낡은 사본의 승인 차수 이월(거절하지 않음 — 그 단계만 서버 값)
@@ -916,7 +919,8 @@ async function handleSave(event, d, R) {
     }
     if (taskKept.length) ev.push({ op: '지시 보호', id: taskKept.slice(0, 10).join(',').slice(0, 200), t: '서버가 받지 않은 지시 ' + taskKept.length + '줄(무관한 줄·권한 밖 칸·승인 건너뜀·같은 id 둘째 줄·뺀 줄은 지움 표시) — 그 사람의 앱이 서버 값으로 다시 읽음(C240 A-2b)' });
     if (leaveKept.length) ev.push({ op: '휴가 보호', id: leaveKept.slice(0, 10).join(',').slice(0, 200), t: '서버가 받지 않은 휴가 ' + leaveKept.length + '줄(승인·반려된 줄 고침·남의 줄·줄인 사본) — 그 사람의 앱이 서버 값으로 다시 읽음(C240 A-2a)' });
-    if (recPaidKept.length) ev.push({ op: '입금 되돌림', id: recPaidKept.slice(0, 10).join(',').slice(0, 200), t: '검수 전(검수·발행 없음) 청구 ' + recPaidKept.length + '건의 입금 처리를 받지 않았습니다 — 그 사람의 앱이 서버 값으로 다시 읽음(31-C383)' });
+    if (recPaidKept.length) ev.push({ op: '입금 되돌림', id: recPaidKept.slice(0, 10).join(',').slice(0, 200), t: '입금 처리 ' + recPaidKept.length + '건을 받지 않았습니다(검수 전 청구 ' + (recPaidKept.revN || 0) + ' · 입금일 꼴·앞날 ' + (recPaidKept.dateN || 0) + ') — 그 사람의 앱이 서버 값으로 다시 읽음(31-C383)' });
+    if (conPaidKept) ev.push({ op: '입금일 칸 보호', id: '-', t: '비관리자 계약 저장의 입금일 칸 ' + conPaidKept + '곳을 서버 값으로 두었습니다(31-C383)' });
     if (recDelKept) ev.push({ op: '삭제 보호', id: '-', t: '비관리자 저장이 처리된(입금·발행·검수) 기성 ' + recDelKept + '건을 지우려 해 서버가 원본을 남겼습니다(v464 — 지우기는 관리자만)' });
     if (obPurged) ev.push({ op: '정리', id: '', t: '부동산 정리 ' + obPurged + '건(마감 ' + BIDS_KEEP_DAYS + '일 경과 신규·패스 — 저장 때)' });   // v444
     if (vehDueKept) ev.push({ op: '만기일 보호', id: '-', t: '낡은 사본이 지시 완료 창 만기일 ' + vehDueKept + '칸을 바꾸기 전 날짜로 되돌리려 해 서버 값을 지켰습니다 — 그 사람의 앱 화면이 낡은 사본입니다' });   // P1 판2 검토(S1)
@@ -2384,10 +2388,40 @@ const VEH_TASK_KEY_RE = new RegExp('^veh:(' + AUTOTASK_ID + '):(insp|ins):(' + A
 function recPaidGuard(oldItems, items) {
   const oldBy = {};
   (oldItems || []).forEach(function (o) { if (o && o.id) oldBy[o.id] = o; });
+  // 검토 V: 입금일이 새로 생기거나 바뀐 줄만 — 'YYYY-MM-DD' 실제 날짜 ∧ 앞날 아님(서버 시각·한국 시각 차이로 하루 여유)이 아니면 그 칸만 직전 값(이미 저장된 지나간 값은 안 봄)
+  const dateBad = (items || []).filter(function (x) {
+    if (!x || typeof x !== 'object' || !x.paid) return false;
+    const o = x.id ? oldBy[x.id] : null;
+    if (o && o.paid === x.paid) return false;
+    return !recPaidDateOk(x.paid);
+  });
+  dateBad.forEach(function (x) { const o = x.id ? oldBy[x.id] : null; x.paid = (o && o.paid) || null; });
   const bad = (items || []).filter(function (x) { if (!x || typeof x !== 'object' || !x.paid || x.reviewed || x.invoice) return false; const o = x.id ? oldBy[x.id] : null; return !(o && o.paid); });
-  if (!bad.length) return [];
   bad.forEach(function (x) { x.paid = null; });
-  return bad.map(function (x) { return String(x.id || '-'); });
+  const ids = dateBad.concat(bad).map(function (x) { return String(x.id || '-'); });
+  ids.dateN = dateBad.length; ids.revN = bad.length;
+  return ids;
+}
+function recPaidDateOk(v) {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const t = new Date(v + 'T00:00:00Z');
+  if (isNaN(t.getTime()) || t.toISOString().slice(0, 10) !== v) return false;
+  return v <= new Date(Date.now() + 9 * 3600000 + 24 * 3600000).toISOString().slice(0, 10);
+}
+// 31-C383 판 A2 검토 R: 계약 입금일 칸(rec_paid = {id: 기성 줄 번호, date})은 관리자 기기만 씀 — 비관리자 계약 저장은 그 칸을 직전 서버 값으로(새 계약·직전에 없던 칸은 뺌). 반환 = 되돌린 계약 수
+function conRecPaidKeep(oldItems, items) {
+  const oldBy = {};
+  (oldItems || []).forEach(function (o) { if (o && o.id != null) oldBy[String(o.id)] = o; });
+  let n = 0;
+  (items || []).forEach(function (x) {
+    if (!x || typeof x !== 'object') return;
+    const o = x.id != null ? oldBy[String(x.id)] : null;
+    const has = !!o && Object.prototype.hasOwnProperty.call(o, 'rec_paid');
+    if (JSON.stringify(has ? o.rec_paid : undefined) === JSON.stringify(x.rec_paid)) return;
+    if (has) x.rec_paid = JSON.parse(JSON.stringify(o.rec_paid)); else delete x.rec_paid;
+    n++;
+  });
+  return n;
 }
 // 검토 S1: 차량 저장(save vehicles)의 만기일 보호. veh_due_set은 그 줄에 표식 due_set{칸: {prev: 바꾸기 전 값, at: ms}}을 남긴다.
 //   들어온 줄이 서버 줄의 표식을 모르고(at 다름·없음) 그 칸이 prev 그대로면(= 바꾸기 전 사본) 서버 값을 지킨다 · 다른 값이면 사람 편집이라 받음 · 표식은 늘 서버 것을 이어 감.
