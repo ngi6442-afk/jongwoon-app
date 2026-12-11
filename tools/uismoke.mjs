@@ -28110,10 +28110,10 @@ try {
     const FT = ["`leaveEditOpen`", "`saveLeaveEdit`", "`LEAVE_ADMIN_F`", "`notifyLeaves`", "원장 45-C381"];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const MAN = "<li>(2026-12 v606부터) 관리자는 휴가 탭의 대기·승인 휴가 줄에서 <span class=\"bt";
-    const ok = /기준: v606 \(2026-12-11\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 606 && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
       && d.man.indexOf(MAN) > 0 && !/leaveEditOpen|saveLeaveEdit|LEAVE_ADMIN_F|notifyLeaves|edits|leave_kept|PM/.test(cut(d.man, MAN, '\n'))
       && d.cl.indexOf('**45-C381 판 C(v606') > 0
-      && /SHELL_CACHE = 'jw-shell-v606'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 606;
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
   };
   const r606 = chk606(D606);
@@ -28125,6 +28125,35 @@ try {
   T('v606 문서·판 번호(정확 검사): FEATURES 기준 v606 (2026-12-11)·v606 절(45-C381 판 C) · TESTLIST v606 칸 4(화면·운영 확인 2 · 게이트 [x] 2) · MANUAL 관리자 휴가 수정 안내 문장(내부 이름 0) · CLAUDE.md 한 줄 · sw jw-shell-v606 · 결함 사본(기준 줄·sw·FEATURES 낱말·MANUAL·CLAUDE.md·게이트 칸) 모두 ✗',
     r606.ok && M606.every((v) => v === false), JSON.stringify({ r: r606.info, mut: M606 }));
 } catch (e) { console.log('  (v606 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v607(31-C383 판 A2 — 입금 창·알림·돈 칩): 실행 검사는 위 '31-C383 판 A2' 블록 · 여기는 문서·판 번호 정확 검사
+try {
+  const rd607 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D607 = { ft: rd607('FEATURES.md'), tl: rd607('TESTLIST.md'), sw: rd607('sw.js'), man: rd607('MANUAL.html'), cl: rd607('CLAUDE.md') };
+  const MANA607 = "(2026-12 v607부터는 경고 대신 입금 처리가 되지 않습니다 — ";
+  const MANA607_2 = "(2026-12 v607부터) 기성·수금 탭의 <span class=\"b";
+  const chk607 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v607 (12/11)', '\n### '), tlv = cut(d.tl, '\n## v607 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ["`recPaidGuard`", "`rec_paid_kept`", "`conRecPaidKeep`", "`recPayAfterRun`", "`csMoneyChip`", "`csStagePush`", "원장 31-C383"];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const MAN = "(2026-12 v607부터는 경고 대신 입금 처리가 되지 않습니다 — ", MAN2 = "(2026-12 v607부터) 기성·수금 탭의 <span class=\"b";
+    const ok = /기준: v607 \(2026-12-11\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 5 && gate.length === 2 && scr.length === 3 && !cb.some((l) => /\(PM/.test(l))
+      && d.man.indexOf(MAN) > 0 && d.man.indexOf(MAN2) > 0
+      && d.cl.indexOf('**31-C383 판 A2(v607') > 0
+      && /SHELL_CACHE = 'jw-shell-v607'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
+  };
+  const r607 = chk607(D607);
+  const mu607 = (k, f) => chk607(Object.assign({}, D607, { [k]: f(D607[k]) })).ok;
+  const M607 = [mu607('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v606 (')), mu607('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v606'")),
+    mu607('ft', (s) => s.split('`recPaidGuard`').join('recPaidGuard')),
+    mu607('man', (s) => s.replace(MANA607, '')), mu607('man', (s) => s.replace(MANA607_2, '')), mu607('cl', (s) => s.replace('**31-C383 판 A2(v607', '31-C383 판 A2(')),
+    mu607('tl', (s) => s.replace('\n- [x] (AI) `uismoke` \'31-C383 판 A2\'', '\n- (AI) `uismoke` \'31-C383 판 A2\''))];
+  T('v607 문서·판 번호(정확 검사): FEATURES 기준 v607 (2026-12-11)·v607 절(31-C383 판 A2) · TESTLIST v607 칸 5(화면·운영 확인 3 · 게이트 [x] 2) · MANUAL 입금 창·입금일 고치기·돈 칩 문장(내부 이름 0) · CLAUDE.md 한 줄 · sw jw-shell-v607 · 결함 사본(기준 줄·sw·FEATURES 낱말·MANUAL 둘·CLAUDE.md·게이트 칸) 모두 ✗',
+    r607.ok && M607.every((v) => v === false), JSON.stringify({ r: r607.info, mut: M607 }));
+} catch (e) { console.log('  (v607 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);
