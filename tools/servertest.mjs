@@ -20020,4 +20020,224 @@ function J91a(x) { return JSON.stringify(x); }
   } catch (e) { T('체크 38 D2 집 PC 재생기 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
 }
 
+{ // ---- 31-C382 판 A1 청구 검수 한 번(운영책임자 12/11 브리핑 판 A1): 결정권자 = 관리자(관리부 포함) · 요청 푸시 = 관리부 쪽 · 승인 = 서버가 기성 한 줄(검수 ✓) ----
+  //   실제 gw-data를 메모리에서 컴파일(같은 mock) · 결함 사본 = 고친 자리 하나씩 되돌림. 시험 자료는 지어낸 값(회원 'uPMa'·'uMGa'… · 계약 'ka1'…)
+  const fsA = require('fs'), ModA = require('module');
+  const GWPA = join(FN, 'gw-data.js');
+  const SRCA = fsA.readFileSync(GWPA, 'utf8').replace(/\r\n/g, '\n');
+  const compA = (src) => { const m = new ModA(GWPA); m.filename = GWPA; m.paths = ModA._nodeModulePaths(dirname(GWPA)); m._compile(src, GWPA); return m.exports; };
+  const mutA = (from, to) => { const pairs = Array.isArray(from) ? from : [[from, to]]; let s = SRCA; for (const [f, t] of pairs) { if (s.split(f).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + f.slice(0, 60)); s = s.replace(f, () => t); } return s; };   // 검토 뒤: [[from, to], …] = 여러 곳을 함께 망가뜨림
+  const clA = (mod) => async (body, tok, dev) => { const r = await mod.handler({ httpMethod: 'POST', headers: Object.assign({ authorization: tok ? 'Bearer ' + tok : '' }, dev ? { 'x-device-id': dev } : {}), body: JSON.stringify(body) }); return { code: r.statusCode, body: JSON.parse(r.body || '{}') }; };
+  const keepA = JSON.stringify({ u: mem.gw_users, d: mem.gw_data }), sendKeepA = pushMock.sendTo, failGetKeepA = blobsMock.hooks.failGet;
+  const PMa = { id: 'uPMa', name: '책임가짜', admin: true, perms: {}, tier: 'pm' }, MGa = { id: 'uMGa', name: '관리가짜', admin: true, perms: {}, tier: 'admin' };
+  const MGb = { id: 'uMGb', name: '관리가짜B', admin: true, perms: {}, tier: 'admin' }, BSa = { id: 'uBSa', name: '대표가짜', admin: true, perms: {}, tier: 'boss' };
+  const STa = { id: 'uSTa', name: '공무가짜', admin: false, perms: { con: 'do', tasks: 'do' } };
+  const tk = (m) => issueSession(m).token;
+  const TDA = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  const conA = (id, x) => Object.assign({ id: id, type: 'dredge', label: '준설', client: '가짜발주' + id, site: '가짜현장', title: '가짜공사' + id, scen: { v: 1 }, contract_info: { amount: 5000 }, settle_amount: 4800,
+    pipes: [{ key: 'main', cur: 1, stages: [{ name: '작업 수행', status: 'done' }, { name: '청구 및 입금확인', status: 'open' }] }], status: 'active' }, x || {});
+  const reset = (members, extra) => {
+    mem.gw_users = { 'device:dev1': { status: 'approved' } };
+    members.forEach((m) => { mem.gw_users['member:' + m.id] = JSON.parse(JSON.stringify(m)); });
+    mem.gw_data = { 'col:approvals': { schema: 1, items: [], updated_at: 1 },
+      'col:contracts': { schema: 1, items: [conA('ka1'), conA('ka2'), conA('ka3'), conA('ka5'), conA('ka6', { type: 'asbestos' }), conA('ka7')], updated_at: 2 },
+      'col:receivables': { schema: 1, items: [{ id: 'rOther', client: '다른', amount: 1, paid: null, invoice: false }, { id: 'rka5bill', client: '지운', amount: 9, paid: null, invoice: false, del: 1, con_id: 'ka5' }], updated_at: 3 } };
+    Object.assign(mem.gw_data, extra || {});
+  };
+  const chkA = async (mod) => {
+    const call = clA(mod), o = {}, sent = [];
+    pushMock.sendTo = async (ids, p, opts) => { sent.push({ ids: (ids || []).slice(), title: p && p.title, log: !!(opts && opts.logOnly) }); return { sent: (ids || []).length, removed: 0 }; };
+    const ALL = [PMa, MGa, MGb, BSa, STa];
+    reset(ALL);
+    const ap = () => mem.gw_data['col:approvals'].items;
+    const recs = () => mem.gw_data['col:receivables'].items;
+    const mk = async (who, cid, ref, snap, kind) => call(Object.assign({ action: 'approval_create', kind: kind || '청구 검수', title: '[계약] 가짜 · 청구', body: '청구 금액', ref: ref, cid: cid }, snap === undefined ? {} : { snap: snap }), tk(who), 'dev1');
+    // ① 상신: 금액 사본 없음·0·빈 값·글자 = 400 BILL_AMT_REQUIRED · 1 이상 = 200 + 카드 사본 · 계약 단계 종류는 사본 요구 없음(종전)
+    const z = [await mk(STa, 'z1', 'con:ka1|main|1'), await mk(STa, 'z2', 'con:ka1|main|1', { bill_amt: '0' }), await mk(STa, 'z3', 'con:ka1|main|1', { bill_amt: '' }), await mk(STa, 'z4', 'con:ka1|main|1', { bill_amt: '1,000' })];
+    o.zero = z.every((r) => r.code === 400 && r.body.error_code === 'BILL_AMT_REQUIRED') && ap().length === 0;
+    sent.length = 0;
+    const c1 = await mk(STa, 'b1', 'con:ka1|main|1', { bill_amt: '1234000' });
+    const it1 = ap().find((x) => x.cid === 'b1');
+    o.create = c1.code === 200 && !!it1 && it1.grade === 1 && it1.to === 'pm' && it1.snap && it1.snap.bill_amt === '1234000';
+    // ② 요청 푸시 = 관리부 쪽(운영책임자·대표 등급 아님 · 상신자 아님) — 운영책임자·대표 0
+    const pr1 = sent.find((s) => /^결재 요청: /.test(s.title || ''));
+    o.push = !!pr1 && JSON.stringify(pr1.ids.slice().sort()) === '["uMGa","uMGb"]' && sent.every((s) => s.ids.indexOf('uPMa') < 0 && s.ids.indexOf('uBSa') < 0);
+    // ③ 결정: 직원 403 · 관리부(관리자 등급) 승인 200 = 기성 한 줄(번호 r<계약>bill · 금액 = 사본 · 검수 ✓ 승인자·오늘 · 계약 연동 칸) · 계약 문서 그대로
+    const conBefore = JSON.stringify(mem.gw_data['col:contracts']);
+    const dW = await call({ action: 'approval_decide', id: it1.id, decision: '승인' }, tk(STa), 'dev1');
+    const d1 = await call({ action: 'approval_decide', id: it1.id, decision: '승인' }, tk(MGa), 'dev1');
+    const ln = recs().filter((x) => x && x.con_id === 'ka1');
+    const L = ln[0] || {};
+    o.decide = dW.code === 403 && dW.body.error_code === 'ADMIN_ONLY' && d1.code === 200 && d1.body.decided === '승인' && d1.body.rec === 'made';
+    o.line = ln.length === 1 && L.id === 'rka1bill' && L.amount === 1234000 && L.reviewed && L.reviewed.by === '관리가짜' && L.reviewed.date === TDA && L.note === '계약 연동' && L.co === 'env'
+      && L.client === '가짜발주ka1' && L.site === '가짜현장' && L.desc === '가짜공사ka1' && L.billed === TDA && L.paid === null && L.invoice === false && recs().length === 3;
+    o.conSame = JSON.stringify(mem.gw_data['col:contracts']) === conBefore;
+    // ④ 두 번 승인 = 409 · 줄 그대로 한 줄 · 다시 상신(새 번호)·승인해도 한 줄(had)
+    const d1b = await call({ action: 'approval_decide', id: it1.id, decision: '승인' }, tk(MGb), 'dev1');
+    await mk(STa, 'b1r', 'con:ka1|main|1', { bill_amt: '999' });
+    const d1c = await call({ action: 'approval_decide', id: ap().find((x) => x.cid === 'b1r').id, decision: '승인' }, tk(MGb), 'dev1');
+    o.once = d1b.code === 409 && d1c.code === 200 && d1c.body.rec === 'had' && recs().filter((x) => x && x.con_id === 'ka1').length === 1 && recs().find((x) => x.id === 'rka1bill').amount === 1234000;
+    // ⑤ 다른 종류는 그대로: 지시·계약 단계(con:) PM 큐 = 관리부 403 PM_ONLY · 운영책임자 200
+    await mk(STa, 'o1', '', undefined, '지시'); await mk(STa, 'o2', 'con:ka2|main|0', undefined, '계약 단계');
+    const o1 = await call({ action: 'approval_decide', id: ap().find((x) => x.cid === 'o1').id, decision: '승인' }, tk(MGa), 'dev1');
+    const o2 = await call({ action: 'approval_decide', id: ap().find((x) => x.cid === 'o2').id, decision: '승인' }, tk(MGa), 'dev1');
+    const o2p = await call({ action: 'approval_decide', id: ap().find((x) => x.cid === 'o2').id, decision: '승인' }, tk(PMa), 'dev1');
+    o.other = o1.code === 403 && o1.body.error_code === 'PM_ONLY' && o2.code === 403 && o2.body.error_code === 'PM_ONLY' && o2p.code === 200 && !('rec' in o2p.body) && recs().filter((x) => x && x.con_id === 'ka2').length === 0;
+    // ⑥ 자기 상신: 관리부가 올린 청구 검수를 본인이 결정 = 403 SELF_DECIDE_DENIED(보류도) · 다른 관리부·대표 = 됨 · 운영책임자 본인 상신 본인 승인 = 종전대로 됨
+    await mk(MGa, 's1', 'con:ka2|main|1', { bill_amt: '700' });
+    const s1 = ap().find((x) => x.cid === 's1');
+    const s1a = await call({ action: 'approval_decide', id: s1.id, decision: '승인' }, tk(MGa), 'dev1');
+    const s1h = await call({ action: 'approval_decide', id: s1.id, decision: '보류' }, tk(MGa), 'dev1');
+    const s1b = await call({ action: 'approval_decide', id: s1.id, decision: '승인' }, tk(BSa), 'dev1');
+    await mk(PMa, 's2', 'con:ka3|main|1', { bill_amt: '800' });
+    const s2 = await call({ action: 'approval_decide', id: ap().find((x) => x.cid === 's2').id, decision: '승인' }, tk(PMa), 'dev1');
+    o.self = s1a.code === 403 && s1a.body.error_code === 'SELF_DECIDE_DENIED' && s1h.code === 403 && s1b.code === 200 && s1b.body.rec === 'made' && recs().find((x) => x.id === 'rka2bill').reviewed.by === '대표가짜'
+      && s2.code === 200 && s2.body.rec === 'made' && recs().find((x) => x.id === 'rka3bill').amount === 800;
+    // ⑦ 지운 같은 번호 줄이 있으면 다음 회차(rr1) · 석면 = 회사 con · 반려 = 줄 없음·상신자 푸시
+    await mk(STa, 'b5', 'con:ka5|main|1', { bill_amt: '500' }); await mk(STa, 'b6', 'con:ka6|main|1', { bill_amt: '600' }); await mk(STa, 'b7', 'con:ka7|main|1', { bill_amt: '650' });
+    const d5 = await call({ action: 'approval_decide', id: ap().find((x) => x.cid === 'b5').id, decision: '승인' }, tk(MGa), 'dev1');
+    const d6 = await call({ action: 'approval_decide', id: ap().find((x) => x.cid === 'b6').id, decision: '승인' }, tk(MGa), 'dev1');
+    sent.length = 0;
+    const d7 = await call({ action: 'approval_decide', id: ap().find((x) => x.cid === 'b7').id, decision: '반려', reason: '금액 확인' }, tk(MGa), 'dev1');
+    o.round = d5.body.rec === 'made' && !!recs().find((x) => x.id === 'rka5billr1' && x.amount === 500) && recs().find((x) => x.id === 'rka5bill').del === 1
+      && d6.body.rec === 'made' && recs().find((x) => x.id === 'rka6bill').co === 'con'
+      && d7.code === 200 && !('rec' in d7.body) && recs().filter((x) => x && x.con_id === 'ka7').length === 0 && sent.some((s) => JSON.stringify(s.ids) === '["uSTa"]');
+    // ⑧ 옛 카드(금액 사본 없음 — 배포 전 상신) = 승인돼도 줄 안 만듦(skip — 화면 종전 길) · 기성 문서 못 읽음 = 승인은 되고 rec fail·감사 줄
+    mem.gw_data['col:approvals'].items.push({ id: 'apOld', cid: 'old1', kind: '청구 검수', title: '옛', ref: 'con:ka2|main|1', by: { id: 'uSTa', name: '공무가짜' }, created: '2026-12-01T00:00:00Z', status: '대기', grade: 1, to: 'pm', snap: { chg_amt: '', chg_end: '' } });
+    const n0 = recs().length;
+    const dOld = await call({ action: 'approval_decide', id: 'apOld', decision: '승인' }, tk(MGa), 'dev1');
+    o.old = dOld.code === 200 && dOld.body.rec === 'skip' && recs().length === n0;
+    await mk(STa, 'f1', 'con:ka7|main|1', { bill_amt: '30' });
+    const auN = auditMock.logs.length;
+    blobsMock.hooks.failGet = (k) => k === 'col:receivables';
+    let dF; try { dF = await call({ action: 'approval_decide', id: ap().find((x) => x.cid === 'f1').id, decision: '승인' }, tk(MGa), 'dev1'); } finally { blobsMock.hooks.failGet = failGetKeepA; }
+    o.fail = dF.code === 200 && dF.body.rec === 'fail' && ap().find((x) => x.cid === 'f1').status === '승인' && auditMock.logs.slice(auN).some((e) => e.col === 'receivables' && e.ev && e.ev[0] && e.ev[0].op === '기성생성실패');
+    // ⑨ 푸시 대상 고르기: 배정표 rec: 담당(관리자) 한 사람 · 상신자 본인이면 다음 순서 · 관리부가 없으면 관리자 전원(상신자 빼고)
+    mem.gw_data['settings:assign'] = { schema: 1, rules: { 'rec:': { who_id: 'uMGb' } }, updated_at: 1 };
+    sent.length = 0; await mk(STa, 'p1', 'con:ka2|main|1', { bill_amt: '1' });
+    const pA = (sent.find((s) => /^결재 요청: /.test(s.title || '')) || {}).ids;
+    sent.length = 0; await mk(MGb, 'p2', 'con:ka3|main|1', { bill_amt: '1' });
+    const pB = (sent.find((s) => /^결재 요청: /.test(s.title || '')) || {}).ids;
+    delete mem.gw_data['settings:assign'];
+    delete mem.gw_users['member:uMGa']; delete mem.gw_users['member:uMGb'];
+    sent.length = 0; await mk(STa, 'p3', 'con:ka5|main|1', { bill_amt: '1' });
+    const pC = (sent.find((s) => /^결재 요청: /.test(s.title || '')) || {}).ids;
+    o.target = JSON.stringify(pA) === '["uMGb"]' && JSON.stringify(pB) === '["uMGa"]' && JSON.stringify((pC || []).slice().sort()) === '["uBSa","uPMa"]';
+    return o;
+  };
+  try {
+    const R0 = await chkA(compA(SRCA));
+    const okA = (o) => Object.keys(o).length === 13 && Object.keys(o).every((k) => o[k] === true);
+    T('31-C382 판 A1 청구 검수 한 번(실제 gw-data · 지어낸 회원·계약): 금액 사본 없음·0·빈 값·글자 상신 = 400 BILL_AMT_REQUIRED · 카드 사본 bill_amt · 요청 푸시 = 관리부(운영책임자·대표 0) · 직원 결정 403 · 관리부 승인 = 기성 한 줄(r<계약>bill · 금액 = 사본 · 검수 ✓ 승인자·오늘 · 계약 연동 칸) · 계약 문서 그대로 · 두 번 승인 409·다시 상신 승인 = 한 줄 그대로 · 지시·계약 단계 = PM_ONLY 그대로 · 관리부 자기 상신 403 SELF_DECIDE_DENIED(보류도)·대표·운영책임자 본인 = 됨 · 지운 같은 번호 = 다음 회차 · 석면 = 회사 con · 반려 = 줄 없음 · 옛 카드 = skip · 기성 못 읽음 = 승인 그대로·rec fail·감사 · 푸시 대상(배정표 rec: · 상신자면 다음 · 관리부 없으면 관리자 전원)',
+      okA(R0), JSON.stringify(R0));
+    const MA = [
+      ['  if (kind0 === \'청구 검수\' && refRaw.indexOf(\'con:\') === 0 && !billAmtOf(d.snap)) return', '  if (false) return'],
+      ['  if (item.snap && kind0 === \'청구 검수\') item.snap.bill_amt', '  if (false) item.snap.bill_amt'],
+      ['const ids = billQ ? await billReviewIds(st, tc, member) : (', 'const ids = ('],
+      ['&& tc.pmIds.length && !billOpen) return', '&& tc.pmIds.length) return'],
+      ['  const billOpen = !!preGrade && preQ === \'pm\' && billKind(pre);', '  const billOpen = !!preGrade && preQ === \'pm\';'],
+      ['if (billOpen && myT !== \'pm\' && tc.pmIds.length && pre.by && pre.by.id === c.member.id) return', 'if (false) return'],
+      ['    try { billRec = await conBillRecMake(st, it, c.member); }', '    try { billRec = { ok: true, skip: \'X\' }; }'],
+      [[['  if (k0.hit) return { ok: true, had: k0.id };', ''], ['    if (k.hit) return { ok: true, had: k.id };', '']]],
+      ['    reviewed: { by: member.name, date: today } };', '    reviewed: null };'],
+      ['amount: amt, billed: today', 'amount: Number(((c.contract_info || {}).amount)) || 0, billed: today'],
+      ['    if (x.del !== 1) return { id: id, hit: x };', '    return { id: id, hit: x };'],
+      ['  if (w && adm[w] && w !== me && tc.pmIds.indexOf(w) < 0 && tc.bossIds.indexOf(w) < 0) return [w];', ''],
+      ['return id !== me && tc.pmIds.indexOf(id) < 0 && tc.bossIds.indexOf(id) < 0;', 'return id !== me;']];
+    const KA = [];
+    for (const [f, t] of MA) { const src = mutA(f, t); let v; try { v = okA(await chkA(compA(src))); } catch (e) { v = false; } KA.push(v); }   // 결함 사본이 검사 도중 예외를 내도 '잡힘'(결함 자리 일치 검사는 try 밖)
+    T('31-C382 판 A1 결함 사본 ' + KA.length + '개(금액 검사 걷음 · 카드 사본 안 적음 · 푸시 종전 · PM_ONLY 그대로 · 종류 안 가림 · 자기 결정 검사 걷음 · 기성 생성 안 부름 · 있는 줄 다시 만듦 · 검수 안 찍음 · 금액 = 계약 금액 · 지운 줄 다시 씀 · 배정표 안 봄 · 운영책임자도 푸시) = 모두 ✗', KA.every((v) => v === false), JSON.stringify(KA));
+  } catch (e) { T('31-C382 판 A1 검사 실행', false, String(e && e.stack || e).slice(0, 500)); }
+  finally { pushMock.sendTo = sendKeepA; blobsMock.hooks.failGet = failGetKeepA; const kp = JSON.parse(keepA); mem.gw_users = kp.u; mem.gw_data = kp.d; }
+}
+
+{ // ---- 31-C382 판 A1 검토 반영(A 상신 대상 확인·금액 상한 · B 기성 쓰기 다시 읽기·확인 · C 전결 제외 · D 배정 담당 등급) ----
+  //   실제 gw-data를 메모리에서 컴파일 · 지어낸 회원·계약('uPMb'·'kb1'…) · 결함 사본 = 고친 자리 되돌림(여러 곳 함께 가능)
+  const fsB = require('fs'), ModB = require('module');
+  const GWPB = join(FN, 'gw-data.js');
+  const SRCB = fsB.readFileSync(GWPB, 'utf8').replace(/\r\n/g, '\n');
+  const compB = (src) => { const m = new ModB(GWPB); m.filename = GWPB; m.paths = ModB._nodeModulePaths(dirname(GWPB)); m._compile(src, GWPB); return m.exports; };
+  const mutB = (pairs) => { let s = SRCB; for (const [f, t] of pairs) { if (s.split(f).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + f.slice(0, 60)); s = s.replace(f, () => t); } return s; };
+  const clB = (mod) => async (body, tok, dev) => { const r = await mod.handler({ httpMethod: 'POST', headers: Object.assign({ authorization: tok ? 'Bearer ' + tok : '' }, dev ? { 'x-device-id': dev } : {}), body: JSON.stringify(body) }); return { code: r.statusCode, body: JSON.parse(r.body || '{}') }; };
+  const keepB = JSON.stringify({ u: mem.gw_users, d: mem.gw_data }), sendKeepB = pushMock.sendTo, hooksKeepB = Object.assign({}, blobsMock.hooks);
+  const PMb = { id: 'uPMb', name: '책임가짜B', admin: true, perms: {}, tier: 'pm' }, MGc = { id: 'uMGc', name: '관리가짜C', admin: true, perms: {}, tier: 'admin' };
+  const BSb = { id: 'uBSb', name: '대표가짜B', admin: true, perms: {}, tier: 'boss' }, STb = { id: 'uSTb', name: '공무가짜B', admin: false, perms: { con: 'do', tasks: 'do' } };
+  const tkB = (m) => issueSession(m).token;
+  const conB = (id, x) => Object.assign({ id: id, type: 'dredge', label: '준설', client: '가짜발주' + id, site: '가짜현장', title: '가짜공사' + id, scen: { v: 1 }, contract_info: { amount: 5000 },
+    pipes: [{ key: 'main', cur: 1, stages: [{ name: '작업 수행', status: 'done' }, { name: '청구 및 입금확인', status: 'open' }] }, { key: 'x', cur: 0, stages: [{ name: '추가 단계', aid: 'zz', ak: '청구 검수', status: 'open' }, { name: '청구서 보관', aid: 'zy', ak: '', status: 'open' }] }], status: 'active' }, x || {});
+  const resetB = () => {
+    mem.gw_users = { 'device:dev1': { status: 'approved' } };
+    [PMb, MGc, BSb, STb].forEach((m) => { mem.gw_users['member:' + m.id] = JSON.parse(JSON.stringify(m)); });
+    mem.gw_data = { 'col:approvals': { schema: 1, items: [], updated_at: 1 },
+      'col:contracts': { schema: 1, items: [conB('kb1'), conB('kb2'), conB('kb3'), conB('kb4'), conB('kb5'), conB('kbDel', { del: 1 })], updated_at: 2 },
+      'col:receivables': { schema: 1, items: [{ id: 'rOtherB', client: '다른', amount: 1, paid: null, invoice: false }], updated_at: 3 } };
+  };
+  const chkB = async (mod) => {
+    const call = clB(mod), o = {}, sent = [];
+    pushMock.sendTo = async (ids, p) => { sent.push({ ids: (ids || []).slice(), title: p && p.title }); return { sent: (ids || []).length, removed: 0 }; };
+    resetB();
+    const ap = () => mem.gw_data['col:approvals'].items, recs = () => mem.gw_data['col:receivables'].items;
+    const mk = (who, cid, ref, amt, extra) => call(Object.assign({ action: 'approval_create', kind: '청구 검수', title: '[계약] 가짜 · 청구', body: '청구 금액 1원', ref: ref, cid: cid, snap: { bill_amt: amt } }, extra || {}), tkB(who), 'dev1');
+    const dec = (cid, who) => call({ action: 'approval_decide', id: (ap().find((x) => x.cid === cid) || {}).id, decision: '승인' }, tkB(who), 'dev1');
+    // A: 대상 단계가 청구 검수가 아님(작업 수행·고유 종류 빈 신설 단계)·없는 계약·지운 계약·없는 줄·범위 밖 단계·꼴 틀림 = 400 BILL_REF_INVALID · 신설 단계 ak 청구 검수 = 200 · 14자리 금액 = 400 BILL_AMT_REQUIRED · 계약 문서 못 읽음 = 500
+    const bad = [await mk(STb, 'a1', 'con:kb1|main|0', '100'), await mk(STb, 'a2', 'con:kb1|x|1', '100'), await mk(STb, 'a3', 'con:kNo|main|1', '100'), await mk(STb, 'a4', 'con:kbDel|main|1', '100'),
+      await mk(STb, 'a5', 'con:kb1|nope|1', '100'), await mk(STb, 'a6', 'con:kb1|main|9', '100'), await mk(STb, 'a7', 'con:kb1', '100')];
+    const okX = await mk(STb, 'a8', 'con:kb2|x|0', '100');
+    const big = await mk(STb, 'a9', 'con:kb3|main|1', '99999999999999');
+    blobsMock.hooks.failGet = (k) => k === 'col:contracts';
+    let rf; try { rf = await mk(STb, 'a10', 'con:kb3|main|1', '100'); } finally { blobsMock.hooks.failGet = hooksKeepB.failGet; }
+    o.ref = bad.every((r) => r.code === 400 && r.body.error_code === 'BILL_REF_INVALID') && okX.code === 200 && big.code === 400 && big.body.error_code === 'BILL_AMT_REQUIRED'
+      && rf.code === 500 && rf.body.error_code === 'CON_READ_FAILED' && ap().length === 1;
+    // C: 운영책임자 전결(self_decide)로 계약 청구 검수 = 400 SELF_DECIDE_KIND(카드 없음) · ref 없는 청구 검수 전결 = 종전대로 됨
+    const c1 = await mk(PMb, 'c1', 'con:kb3|main|1', '100', { self_decide: 1 });
+    const c2 = await call({ action: 'approval_create', kind: '청구 검수', title: '기안', body: 'b', cid: 'c2', self_decide: 1 }, tkB(PMb), 'dev1');
+    o.self = c1.code === 400 && c1.body.error_code === 'SELF_DECIDE_KIND' && !ap().some((x) => x.cid === 'c1') && c2.code === 200 && c2.body.decided === '승인';
+    // D: 배정표 rec: 담당이 운영책임자·대표면 다음 갈래(관리부) · 관리자 등급이면 그 사람
+    const pushOf = () => (sent.filter((s) => /^결재 요청: /.test(s.title || '')).pop() || {}).ids;
+    mem.gw_data['settings:assign'] = { schema: 1, rules: { 'rec:': { who_id: 'uPMb' } }, updated_at: 1 };
+    await mk(STb, 'd1', 'con:kb3|main|1', '100'); const dA = pushOf();
+    mem.gw_data['settings:assign'].rules['rec:'].who_id = 'uBSb';
+    await mk(STb, 'd2', 'con:kb4|main|1', '100'); const dB = pushOf();
+    mem.gw_data['settings:assign'].rules['rec:'].who_id = 'uMGc';
+    await mk(STb, 'd3', 'con:kb5|main|1', '100'); const dC = pushOf();
+    delete mem.gw_data['settings:assign'];
+    o.assign = JSON.stringify(dA) === '["uMGc"]' && JSON.stringify(dB) === '["uMGc"]' && JSON.stringify(dC) === '["uMGc"]';
+    // B1: 스냅샷 왕복 사이(ver: 쓰기)에 다른 기성 저장이 착지 = 그 줄과 내 줄 둘 다 남음
+    let injected = 0;
+    blobsMock.hooks.beforeSet = async (k) => { if (!injected && /^ver:receivables:/.test(k)) { injected = 1; const d = mem.gw_data['col:receivables']; d.items.push({ id: 'rSneak', client: '끼어든', amount: 7, paid: null, invoice: false }); d.updated_at = 99; } };
+    let b1; try { b1 = await dec('d1', MGc); } finally { blobsMock.hooks.beforeSet = hooksKeepB.beforeSet; }
+    o.reread = b1.code === 200 && b1.body.rec === 'made' && !!recs().find((x) => x.id === 'rSneak') && !!recs().find((x) => x.id === 'rkb3bill' && x.amount === 100 && x.reviewed);
+    // B2: 내 쓰기 바로 뒤 겹친 저장이 덮음(한 번) = 다시 써서 남음(rec made) · 줄 하나
+    let clob = 0;
+    blobsMock.hooks.afterSet = async (k) => { if (k === 'col:receivables' && !clob) { clob = 1; const d = mem.gw_data['col:receivables']; d.items = d.items.filter((x) => x.id !== 'rkb4bill'); } };
+    let b2; try { b2 = await dec('d2', MGc); } finally { blobsMock.hooks.afterSet = hooksKeepB.afterSet; }
+    o.retry = b2.code === 200 && b2.body.rec === 'made' && recs().filter((x) => x.id === 'rkb4bill').length === 1 && clob === 1;
+    // B3: 늘 덮임 = 결재는 승인 그대로 · rec fail · 감사 '기성생성실패'(REC_LOST)
+    const auN = auditMock.logs.length;
+    blobsMock.hooks.afterSet = async (k) => { if (k === 'col:receivables') { const d = mem.gw_data['col:receivables']; d.items = d.items.filter((x) => x.id !== 'rkb5bill'); } };
+    let b3; try { b3 = await dec('d3', MGc); } finally { blobsMock.hooks.afterSet = hooksKeepB.afterSet; }
+    o.lost = b3.code === 200 && b3.body.rec === 'fail' && (ap().find((x) => x.cid === 'd3') || {}).status === '승인' && !recs().some((x) => x.id === 'rkb5bill')
+      && auditMock.logs.slice(auN).some((e) => e.col === 'receivables' && e.ev && e.ev[0] && e.ev[0].op === '기성생성실패' && /REC_LOST/.test(e.ev[0].t || ''));
+    return o;
+  };
+  try {
+    const okB = (o) => Object.keys(o).length === 6 && Object.keys(o).every((k) => o[k] === true);
+    const R0 = await chkB(compB(SRCB));
+    T('31-C382 판 A1 검토 반영(실제 gw-data · 지어낸 회원·계약): A 상신 대상 = 청구 검수 단계만(작업 수행·고유 종류 다른 신설 단계·없는/지운 계약·없는 줄·범위 밖·꼴 틀림 = 400 BILL_REF_INVALID · 신설 단계 ak 청구 검수 = 받음) · 14자리 금액 400 · 계약 못 읽음 500 · C 계약 청구 검수 전결 400 SELF_DECIDE_KIND(ref 없는 전결은 그대로) · D 배정 담당이 운영책임자·대표면 관리부로 · B 스냅샷 사이 끼어든 줄 보존 · 덮인 뒤 다시 써서 남음 · 늘 덮이면 승인 그대로·rec fail·감사 REC_LOST',
+      okB(R0), JSON.stringify(R0));
+    const MB = [
+      [['    if (!bt.ok) return jr(', '    if (false) return jr(']],
+      [["  if (!s || CONAPPR.ownKind(s) !== '청구 검수') return", '  if (!s) return']],
+      [['/^[0-9]{1,13}$/.test(s)', '/^[0-9]{1,20}$/.test(s)']],
+      [["    if (kind0 === '청구 검수' && refRaw.indexOf('con:') === 0) return jr(400, { status: 'REJECTED', error_code: 'SELF_DECIDE_KIND'", "    if (false) return jr(400, { status: 'REJECTED', error_code: 'SELF_DECIDE_KIND'"]],
+      [[' && tc.pmIds.indexOf(w) < 0 && tc.bossIds.indexOf(w) < 0) return [w];', ') return [w];']],
+      [['    const fr = await billRecRead(st);', '    const fr = tries ? await billRecRead(st) : r0;']],
+      [['    if (mine && live(items, mine)) break;', '    if (mine) break;']]];
+    const KB = [];
+    for (const pairs of MB) { const src = mutB(pairs); let v; try { v = okB(await chkB(compB(src))); } catch (e) { v = false; } KB.push(v); }
+    T('31-C382 판 A1 검토 결함 사본 ' + KB.length + '개(대상 확인 걷음 · 고유 종류 안 봄 · 금액 상한 20자리 · 전결 제외 걷음 · 배정 담당 등급 안 봄 · 쓰기 직전 다시 읽기 없음 · 쓴 뒤 확인 없음) = 모두 ✗', KB.every((v) => v === false), JSON.stringify(KB));
+  } catch (e) { T('31-C382 판 A1 검토 검사 실행', false, String(e && e.stack || e).slice(0, 500)); }
+  finally { pushMock.sendTo = sendKeepB; Object.assign(blobsMock.hooks, hooksKeepB); for (const k of ['failGet', 'beforeSet', 'afterSet']) if (!hooksKeepB[k]) delete blobsMock.hooks[k]; const kp = JSON.parse(keepB); mem.gw_users = kp.u; mem.gw_data = kp.d; }
+}
+
 console.log(fail ? '\n실패 ' + fail + ' / 통과 ' + pass : '\n서버 테스트 전 항목 통과 (' + pass + ')');process.exit(fail ? 1 : 0);

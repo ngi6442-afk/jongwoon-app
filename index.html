@@ -5275,15 +5275,18 @@
     var g = apprGradeOf(it);
     if (!g) return !apprBossOnly(it) || isB;   // 구건: 현행(관리자 전원, 대표 전용 건은 대표만 — 대표 0명 폴백 제거, 서버 BOSS_ONLY와 같은 축 9/6 검증 S2)
     if ((it.to || "pm") === "boss") return isB;   // 대표 큐 = tier boss만(대표 부재 시 보류만 — 서버가 403으로 막는 버튼을 열지 않는다)
+    if (it.kind === "청구 검수" && String(it.ref || "").indexOf("con:") === 0 && (it.to || "pm") === "pm" && !isP && apprPmPresent) return !(it.by && it.by.id === myId());   // 31-C382 판 A1: 계약의 청구 검수 = 관리자(관리부 포함) 결정 · 자기 상신은 운영책임자만(서버 billOpen·SELF_DECIDE_DENIED와 같은 축)
     return isP || !apprPmPresent;   // ①·② 1단계 = tier pm만(v321 — 대표·관리자 등급은 건별 관여 없음, 서버 PM_ONLY와 같은 축. pm이 0명이면 관리자 전원 폴백)
   }
   // 등급 뱃지·단계 줄(시안 문구) — 카드·대표 홈·내 상신 공용
+  function apprBillOpen(it){ return !!it && it.kind === "청구 검수" && String(it.ref || "").indexOf("con:") === 0 && (it.to || "pm") === "pm"; }   // 31-C382 판 A1: 계약에서 올린 청구 검수(PM 큐) = 결정권자 관리자(서버 billOpen과 같은 축)
   function apprGradeBadge(it){
     var s = 'display:inline-block;font-size:10.5px;padding:1px 7px;border-radius:9px;font-weight:700;vertical-align:1px;';
     if (it && it.kind === "전결총정리") return '<span style="' + s + 'background:#EAF3FA;color:#2b6c95;">①전결 총정리 · 확인만</span>';
     var g = apprGradeOf(it);
     if (g === 3) return '<span style="' + s + 'background:#FAF0E4;color:#a8651f;">③대표 전결</span>';
     if (g === 2) return '<span style="' + s + 'background:#F1EAFA;color:#6b4f95;">' + (it.escalated ? "②격상 · 대표 상신" : "②결재라인") + '</span>';
+    if (g === 1 && apprBillOpen(it)) return '<span style="' + s + 'background:#EAF3FA;color:#2b6c95;">①관리자 결정</span>';   // 31-C382 판 A1 검토 I: 계약에서 올린 청구 검수만
     if (g === 1) return '<span style="' + s + 'background:#EAF3FA;color:#2b6c95;">①PM 전결</span>';
     return '<span style="' + s + 'background:#EEF1EF;color:#66756d;">등급 미정 · 현행</span>';
   }
@@ -5305,6 +5308,7 @@
       return s + '1/2단계 (PM) → 대표 · 반려는 기안자 회귀</div>';
     }
     if (g === 3 && it.kind !== "전결총정리") return s + '대표 전결 · PM·관리자는 알림함 확인만</div>';
+    if (g === 1 && apprBillOpen(it)) return s + '관리자(관리부 포함) 결정 — 승인 시 종결' + (csNum(it.snap && it.snap.bill_amt) ? '·기성 건 검수 ✓' : '') + ' · 월간 총정리로 대표 확인</div>';   // 31-C382 판 A1 검토 I(금액 사본 없는 옛 카드는 기성 건을 서버가 안 만들어 '검수 ✓' 말 없음)
     if (g === 1) return s + 'PM 전결 — 승인 시 종결 · 월간 총정리로 대표 확인</div>';
     return "";
   }
@@ -5402,7 +5406,8 @@
     var d = Math.floor((Date.now() - t) / 86400000);
     return d <= 0 ? "오늘" : ("D+" + d);
   }
-  function apprSnapLine(it){ var v = it && it.snap; if (!v || typeof v !== "object") return ""; var a = csNum(v.chg_amt), e = String(v.chg_end == null ? "" : v.chg_end); if (!a && !e) return ""; return '<div style="margin-top:6px;font-size:13px;font-weight:700;">승인하면 반영되는 값: ' + (a ? "변경 계약금액 " + esc(fmtAmount(a)) + "원" : "") + (a && e ? " · " : "") + (e ? "변경 종료일 " + esc(e) : "") + '</div>'; }   // P1 판24-③ 재검토
+  function apprBillLine(it){ var v = it && it.snap; if (!v || typeof v !== "object" || it.kind !== "청구 검수" || String(it.ref || "").indexOf("con:") !== 0) return ""; var b = csNum(v.bill_amt); if (!b) return ""; return '<div style="margin-top:6px;font-size:13px;font-weight:700;">승인하면 기성 금액 ' + esc(fmtAmount(b)) + '원 (검수 ✓로 만들어짐)</div>'; }   // 31-C382 판 A1 검토 A: 서버가 카드에 받아 둔 청구 금액 사본 — 본문 글과 따로(승인자가 실제로 적힐 금액을 봄)
+  function apprSnapLine(it){ var bl = apprBillLine(it), v = it && it.snap; if (!v || typeof v !== "object") return bl; var a = csNum(v.chg_amt), e = String(v.chg_end == null ? "" : v.chg_end); if (!a && !e) return bl; return bl + '<div style="margin-top:6px;font-size:13px;font-weight:700;">승인하면 반영되는 값: ' + (a ? "변경 계약금액 " + esc(fmtAmount(a)) + "원" : "") + (a && e ? " · " : "") + (e ? "변경 종료일 " + esc(e) : "") + '</div>'; }   // P1 판24-③ 재검토
   function apprRenderCard(){
     var it = apprQueue[apprIdx];
     if (!it){ apprFinish(); return; }
@@ -5532,6 +5537,8 @@
       if (reason) it.reason = reason;
       if (it.kind === "문서함 등재" && (it.status === "승인" || it.status === "반려")) loadDocuments();   // 서버 훅이 문서 상태(등재/반려)를 바꿨다(v314) — 문서함 배지 동기
       if (String(it.ref || "").indexOf("con:") === 0 && typeof csApprOnDecided === "function"){ try { csApprOnDecided(it); } catch(e){} }   // v384 계약 단계·청구 검수 → 단계 진행
+      if (res.body && res.body.rec === "fail") alert("청구 검수는 승인됐지만 기성(미수) 건을 만들지 못했습니다 — 기성 탭에서 직접 등록해 주세요.");
+      else if (res.body && res.body.rec === "had") alert("이 계약에는 기성(미수) 줄이 이미 있어 새 줄을 만들지 않았습니다 — 상신한 청구 금액은 그 줄에 반영되지 않았으니 기성 탭에서 금액을 확인해 주세요.");   // 31-C382 판 A1 검토 E   // 31-C382 판 A1: 서버가 승인 처리 안에서 기성 줄을 못 만든 때만(결재는 이미 승인)
       if (decision === "승인" || decision === "확인") apprDoneN.ok++; else if (decision === "반려") apprDoneN.no++; else apprDoneN.hold++;
       apprNext();
     }).catch(function(){ apprBusy = false; if (g === apprGen) alert("네트워크 오류 — 다시 시도해주세요."); });
@@ -5570,7 +5577,7 @@
         apprPendingCreates.splice(idx, 1); apprSavePending();
         if (String(p.ref || "").indexOf("con:") === 0 && typeof csApprDropped === "function"){ try { csApprDropped(p.ref, p.cid); } catch(e){} }   // v384: 계약 단계 상신이면 카드에 [상신] 다시
         if (String(p.ref || "").indexOf("stmt:") === 0 && typeof stmtApprDropped === "function"){ try { stmtApprDropped(p.ref); } catch(e){} }   // 29 판⑤: 월말명세서 보고 — 보고·결제 줄이 '보고 없음'을 다시 알리게
-        alert("대표 상신 실패: " + String(p.title || "").slice(0, 30) + " (" + ((res.body && res.body.error_code) || res.status) + ")" + ((res.body && res.body.error_code === "SNAP_REQUIRED") ? "\n" + SNAP_REQUIRED_MSG : "") + ((res.body && res.body.error_code === "CID_TAKEN") ? "\n같은 상신 번호를 다른 상신이 쓰고 있습니다 — 단계 카드에서 다시 상신해 주세요." : ""));   // P1 판24-③ 3차 재검토
+        alert("대표 상신 실패: " + String(p.title || "").slice(0, 30) + " (" + ((res.body && res.body.error_code) || res.status) + ")" + ((res.body && res.body.error_code === "SNAP_REQUIRED") ? "\n" + SNAP_REQUIRED_MSG : "") + ((res.body && res.body.error_code === "CID_TAKEN") ? "\n같은 상신 번호를 다른 상신이 쓰고 있습니다 — 단계 카드에서 다시 상신해 주세요." : "") + ((res.body && res.body.error_code === "BILL_AMT_REQUIRED") ? "\n청구 금액이 비어 있어 상신하지 못했습니다 — 화면을 새로 고친 뒤 단계 카드에서 청구 금액을 넣어 다시 상신해 주세요." : ""));   // P1 판24-③ 3차 재검토 · 31-C382 판 A1
         apprFlushCreates();
       }
     }).catch(function(){
@@ -17916,13 +17923,16 @@
   }
   function csTaskChg(t){ var c = (t && t.proc_id) ? findProc(t.proc_id) : null, p = c ? csPipeOf(c, t.pipe) : null, s = p ? p.stages[t.stage_i] : null; return !!(s && s.aid === "change_contract"); }   // v402 검토 3: 7번 고정 대안(main 줄 변경계약)도 지시 탭 서류 버튼 숨김
   function csApprRef(c, p, i){ return "con:" + c.id + "|" + p.key + "|" + i; }
-  function csApprSubmit(c, p, i){
+  function csBillAmt0(c){ return conAmtEff(c); }   // 31-C382 판 A1: [청구 검수 상신] 창 청구 금액 기본값 = 정산액 → 계약서 금액 → 낙찰액(conAmtEff 순서 그대로 · 시트 구간 밖에 둠 — 시트의 목록 금액은 csListAmt)
+  function csApprSubmit(c, p, i, billAmt){
     var s = p.stages[i], kind = csApprKindOf(c, s); if (!kind) return false;
+    var bill = kind === "청구 검수" ? csNum(billAmt) : 0; if (kind === "청구 검수" && !bill) return false;   // 31-C382 판 A1: 청구 검수는 청구 금액(1원 이상)이 있어야 상신 — 승인되면 서버가 이 금액으로 기성 건(검수 ✓)을 만든다
     var cid = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8), amt = conAmtEff(c);
     apprPendingCreates.push({ cid: cid, mid: myId(), kind: kind, title: ("[계약] " + (c.client || c.label || "") + " · " + csStageLabel(s)).slice(0, 120),
-      body: (s.aw === "amt" ? csChgApprBody(c, s) : "") + (csTitle(c) ? "공사명 " + csTitle(c) + " · " : "") + (amt ? "금액 " + fmtAmount(amt) + "원 · " : "") + (c.who ? "담당 " + dispName(c.who) + " · " : "") + csPub(c) + " " + csKind(c), ref: csApprRef(c, p, i), snap: (s.aw === "amt" ? { chg_amt: (s.vals || {}).chg_amt == null ? "" : s.vals.chg_amt, chg_end: (s.vals || {}).chg_end == null ? "" : s.vals.chg_end } : undefined) });   // P1 판24-③ 재검토: 같은 사본을 결재함 카드에도(서버가 받아 두고 승인 뒤 못 바꿈 — 계약 저장 때 단계 사본과 맞춤 · 아래 s.appr.snap과 같은 식)
+      body: (s.aw === "amt" ? csChgApprBody(c, s) : "") + (bill ? "청구 금액 " + fmtAmount(bill) + "원 · " : "") + (csTitle(c) ? "공사명 " + csTitle(c) + " · " : "") + (amt ? "금액 " + fmtAmount(amt) + "원 · " : "") + (c.who ? "담당 " + dispName(c.who) + " · " : "") + csPub(c) + " " + csKind(c), ref: csApprRef(c, p, i), snap: (s.aw === "amt" ? { chg_amt: (s.vals || {}).chg_amt == null ? "" : s.vals.chg_amt, chg_end: (s.vals || {}).chg_end == null ? "" : s.vals.chg_end } : (bill ? { bill_amt: String(bill) } : undefined)) });   // P1 판24-③ 재검토: 같은 사본을 결재함 카드에도(서버가 받아 두고 승인 뒤 못 바꿈 — 계약 저장 때 단계 사본과 맞춤 · 아래 s.appr.snap과 같은 식) · 31-C382 판 A1: 청구 검수 = 청구 금액 사본
     apprSavePending(); apprFlushCreates();
     s.appr = { cid: cid, kind: kind, at: new Date().toISOString(), by: myName() || "", by_id: myId(), status: "대기" };
+    if (bill) s.appr.bill_amt = bill;   // 31-C382 판 A1: 상신한 청구 금액(재상신 = 새 값) — 승인 뒤 화면이 '서버가 만든 줄에 잇기'로 가는 표시(conBillNew). 계약 저장 대조(conappr — chg_amt·chg_end만)와 무관
     if (s.aw === "amt"){ var sv = s.vals || {}; s.appr.snap = { chg_amt: sv.chg_amt == null ? "" : sv.chg_amt, chg_end: sv.chg_end == null ? "" : sv.chg_end }; }   // 판10 검토 ①: 상신 때 금액·종료일 사본 — 유효 값(conChgEff)은 승인된 차수의 이 사본만 읽는다(상신 뒤·승인 뒤 입력 칸을 고쳐도 새지 않게, 재상신 = 새 사본) · 위 상신 요청 snap과 같은 식
     var t = s.task_id ? findTask(s.task_id) : null;
     if (t && t.status !== "done"){ t.status = "review"; t.done_at = todayStr(); t.done_by = "결재함 상신(" + kind + ")"; t.updated = todayStr(); saveTasksCache(); scheduleTasksSave(); renderTasks(); }
@@ -18786,6 +18796,7 @@
   // 청구 단계 완료 → 기성(미수)에 청구 건 자동 등록(중복 방지: c.rec_id)
   //   P1 판40 검토: lead = 확인 창 맨 앞에 붙일 한 줄(자동 풀기가 넘긴 계약임을 밝힘) · 자동 풀기가 지금 넘기는 계약(csApprHealSt bill "wait" — 2분 안)이면 여기서 묻지 않고 '물을 것 있음'만 적음(저장이 끝난 뒤 csApprHealBillAsk가 다시 부름)
   function conBillToRec(c, lead){
+    if (conBillNew(c)) return conBillLinkSoon(c, lead);   // 31-C382 판 A1: 청구 금액 사본을 싣고 승인된 청구 검수 = 서버가 승인 처리 안에서 기성 줄(검수 ✓)을 만들었음 — 확인 창·새 줄 없이 잇기만
     if(!canDo("rec")) return;   // 기성 권한 없으면 담당자가 기성 탭에서 등록
     if(c.rec_id && receivables.some(function(r){ return r.id===c.rec_id && r.del!==1; })) return;
     var hw = (typeof csApprHealSt !== "undefined" && csApprHealSt) ? csApprHealSt[c.id] : null;
@@ -18804,6 +18815,43 @@
     c.rec_id=r.id; scheduleContractSave();
     saveRecCache(); renderReceivables(); renderDashboard(); scheduleRecSave();
     sbAfter(function(){ alert("기성(미수)에 등록되었습니다 — 입금되면 기성에서 입금 처리하세요(수금확인 단계가 따로 열려 있는 계약은 자동 제안됩니다)."); }, { cols: ["contracts", "receivables"] });   // C331 판 B-2: 계약·기성 저장 둘 다 200 뒤
+  }
+  // 31-C382 판 A1 "청구 검수 한 번": 이 계약에 청구 금액 사본(appr.bill_amt)을 싣고 승인된 청구 검수 단계가 있나 — 있으면 기성 줄은 서버가 만든다(번호 = csDetId와 같은 규칙이라 계약 id가 영숫자 꼴일 때만)
+  //   금액 사본 없는 옛 상신(배포 전)·결재 없는 옛 계약은 거짓 → 종전 길(확인 창 → 화면이 새 줄)
+  function conBillNew(c){
+    var ok = false;
+    if (!c || !/^[0-9a-zA-Z]+$/.test(String(c.id || ""))) return false;
+    (c.pipes || []).forEach(function(p){ ((p && p.stages) || []).forEach(function(s){ if (s && s.appr && s.appr.kind === "청구 검수" && s.appr.status === "승인" && csNum(s.appr.bill_amt) > 0) ok = true; }); });
+    return ok;
+  }
+  // 서버가 만든 줄에 잇기(c.rec_id) — 이 기기 목록에 아직 없으면 기성 목록을 한 번 다시 읽고 한 번 더. 기성 보기 권한만 있어도 잇기(줄은 이미 서버에 있음) · 숨김이면 아무것도 안 함
+  function conBillLinkSoon(c, lead){
+    var n = conBillLink(c);
+    if (n) return;
+    var pr = loadReceivables();
+    if (pr && typeof pr.then === "function") pr.then(function(){ conBillLink(c); }, function(){});
+  }
+  // 검토 F: 기성 목록을 받은 뒤 한 번 — 계약 rec_id가 빈 채인데 살아 있는 계약 연동 줄(con_id = 그 계약 · 번호 = csDetId 꼴 r+계약+bill(+회차))이 있으면 이음
+  //   (잇기의 다시 읽기가 버려진 때·서버가 만든 줄을 늦게 받은 기기) · 계약 수행 권한 있는 기기만(계약 저장) · 새 줄·금액은 건드리지 않음
+  //   대상 = 금액 사본을 싣고 승인된 청구 검수가 있는 계약(conBillNew)만 — 옛 계약·지나간 자료는 손대지 않음(소급 없음)
+  function conBillLinkAll(){
+    if (typeof canDo !== "function" || !canDo("con") || !Array.isArray(contracts) || !Array.isArray(receivables)) return 0;
+    var n = 0;
+    contracts.forEach(function(c){
+      if (!c || c.del === 1 || c.rec_id || !conBillNew(c)) return;
+      var k = csDetId("r", c, "bill", receivables, function(x){ return x.del !== 1; });
+      if (k.hit && k.hit.con_id === c.id){ c.rec_id = k.hit.id; n++; }
+    });
+    if (n){ scheduleContractSave(); renderContracts(); }
+    return n;
+  }
+  function conBillLink(c){   // 1 = 이어짐(또는 이미 이어져 있음) · 0 = 목록에 아직 없음 · -1 = 기성 숨김
+    if (c.rec_id && receivables.some(function(r){ return r && r.id === c.rec_id && r.del !== 1; })) return 1;
+    if (typeof canSee === "function" && !canSee("rec")) return -1;
+    var k = csDetId("r", c, "bill", receivables, function(x){ return x.del !== 1; });
+    if (!k.hit) return 0;
+    c.rec_id = k.hit.id; scheduleContractSave(); renderContracts(); renderDashboard();
+    return 1;
   }
   function procChipHtml(t){
     if(!t.proc_id) return "";
@@ -19323,8 +19371,14 @@
     if (ak && !(s.appr && s.appr.status === "승인")){   // v384: 계약 단계·청구 검수는 결재함으로
       if (s.appr && (s.appr.status === "대기" || s.appr.status === "보류")){ alert("이미 상신돼 있습니다(" + s.appr.status + ") — 결재함에서 승인되면 자동으로 넘어갑니다."); csApprSync(c, true); return; }
       if (s.appr && s.appr.status === "반려" && !confirm('반려된 상신입니다(' + (s.appr.reason || "사유 없음") + '). 다시 상신할까요?')) return;
-      if (!confirm('"' + s.name + '" 단계를 결재함에 상신합니다(' + ak + '). 승인되면 다음 단계가 자동으로 생성됩니다.')) return;
-      if (csApprSubmit(c, p, i)){ alert("상신했습니다 — 결재함(" + ak + ")에서 승인되면 단계가 넘어갑니다."); renderContracts(); }
+      var bv = 0;
+      if (ak === "청구 검수"){   // 31-C382 판 A1: [청구 검수 상신] 창 = 청구 금액 칸(정산액 → 계약서 금액 → 낙찰액 순 conAmtEff로 미리 채움) · 0·빈 값은 상신하지 않음
+        var a0 = csBillAmt0(c), bt = prompt('"' + s.name + '" 단계를 결재함에 상신합니다(청구 검수).\n청구 금액(원)을 확인해 주세요 — 승인되면 이 금액으로 기성(미수) 건이 검수 ✓로 만들어지고 다음 단계가 자동으로 생성됩니다.', a0 ? String(a0) : "");
+        if (bt == null) return;
+        bv = csNum(bt);
+        if (!bv){ alert("청구 금액을 넣어 주세요 — 0원·빈 금액은 상신하지 않습니다."); return; }
+      } else if (!confirm('"' + s.name + '" 단계를 결재함에 상신합니다(' + ak + '). 승인되면 다음 단계가 자동으로 생성됩니다.')) return;
+      if (csApprSubmit(c, p, i, bv)){ alert("상신했습니다 — 결재함(" + ak + ")에서 승인되면 단계가 넘어갑니다."); renderContracts(); }
       return;
     }
     if (ak && s.appr && s.appr.status === "승인"){ var tl = s.task_id ? findTask(s.task_id) : null; if (!tl || tl.status === "done"){ csApprApply(c, p, i); renderContracts(); return; } }   // v402 검토 1·11: 승인됐는데 지시가 없거나 닫힌 단계(변경계약 잠금 뒤 재개)
@@ -29910,7 +29964,7 @@
     var token = getToken();
     if (!token) return;
     var imG0 = (typeof imSt === "function") ? imSt("receivables").gen : 0;   // P1 판24j
-    fetch(REC_API, {headers: ghHeaders()}).then(function(resp){
+    return fetch(REC_API, {headers: ghHeaders()}).then(function(resp){   // 31-C382 판 A1: 약속을 돌려줌(청구 검수 승인 뒤 서버가 만든 기성 줄에 잇기가 다시 읽은 뒤 한 번 더 봄 — 다른 부르는 자리는 돌려준 값을 안 씀)
       if (resp.status === 401){ clearToken(); showTokenScreen(true); return; }
       if (resp.status === 404){ recSha = null; receivables = []; if (typeof imBaseSetAt === "function") imBaseSetAt("receivables", [], 0); saveRecCache(); renderReceivables(); renderDashboard(); return; }
       if (!resp.ok) throw new Error("HTTP " + resp.status);
@@ -29921,6 +29975,7 @@
         if (typeof imRead === "function"){ var nx = imRead("receivables", imG0, receivables, recRemote, recPending, mergeRec); if (nx === 0 || nx === 1) return; recSha = json.sha; receivables = nx; }
         else { recSha = json.sha; receivables = recPending ? mergeRec(receivables, recRemote) : recRemote; }   // 오프라인 편집(pending) 병합 — tasks/veh/lic와 동일(없으면 online 복귀 때 입금 처리분 증발)
         setOffline(false, "receivables"); saveRecCache(); renderReceivables(); renderDashboard();
+        if (typeof conBillLinkAll === "function") conBillLinkAll();   // 31-C382 판 A1 검토 F: 계약 연동 줄이 있는데 계약의 기성 연결이 빈 것 잇기(한 자리)
         recOverdueGen();   // 미수 장기화 자동 지시(만기 자동생성이 먼저 돈 경우 보충)
       });
     }).catch(function(){

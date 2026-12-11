@@ -16783,7 +16783,7 @@ try {
   // ③-3 재검토: 상신 때 같은 사본이 결재함 카드(approval_create snap)와 단계(appr.snap)에 · 결재 카드에 '승인하면 반영되는 값' 줄 = 그 사본(실행 — 실제 csApprSubmit·apprFlushCreates·apprSnapLine)
   const runSubP24 = async (H) => {
     const env = { sent: [] };
-    const f = new Function('ENV', [fnP24(H, 'csNum'), fnP24(H, 'csChgBase'), fnP24(H, 'csChgAmtMoved'), fnP24(H, 'csChgTermMoved'), fnP24(H, 'csChgApprBody'), fnP24(H, 'fmtAmount'), fnP24(H, 'apprSnapLine'), fnP24(H, 'esc'),
+    const f = new Function('ENV', [fnP24(H, 'csNum'), fnP24(H, 'csChgBase'), fnP24(H, 'csChgAmtMoved'), fnP24(H, 'csChgTermMoved'), fnP24(H, 'csChgApprBody'), fnP24(H, 'fmtAmount'), fnP24(H, 'apprSnapLine'), (H.indexOf('  function apprBillLine(') >= 0 ? fnP24(H, 'apprBillLine') : ''), fnP24(H, 'esc'),
       'var apprPendingCreates = [], apprFlushBusy = false; function apprSavePending(){} function csApprKindOf(){ return "계약 단계"; } function conAmtEff(){ return 1000; } function csStageLabel(s){ return s.name; } function csTitle(){ return "시험"; } function dispName(x){ return x; } function csPub(){ return "관급"; } function csKind(){ return "준설"; }',
       'function myName(){ return "직원"; } function myId(){ return "u1"; } function findTask(){ return null; } function scheduleContractSave(){} function todayStr(){ return "2026-11-15"; } function curMember(){ return { id: "u1" }; } function isAdmin(){ return false; } function apprRefresh(){} function apprToastShow(){} function alert(){}',
       'function gwCall(fn, body){ ENV.sent.push(body); return Promise.resolve({ status: 200, body: {} }); } function csApprRef(c, p, i){ return "con:" + c.id + "|" + p.key + "|" + i; }',
@@ -19327,7 +19327,7 @@ try {
     'mergeContracts', 'doSaveContracts', 'scheduleContractSave', 'loadContracts', 'liveContracts', 'csValEditNote', 'csValEditsApply', 'csValEditsDone', 'csValMerge', 'conIsArr', 'csTitle',
     'csFetchServerContract', 'csEmpty', 'csApprRank', 'csMergeDocs', 'csChgRank', 'csChgMerge', 'csSyncFromServer', 'csApprPending', 'csApprFind', 'csApprSync', 'csApprTake', 'csApprApply', 'csApprRef', 'csApprOnDecided', 'csSaveNow', 'conStatusFix', 'csAlignTasksAll',
     'b64EncodeUnicode', 'b64DecodeUnicode', '_ghResp', 'emptyDoc', '_urlCollection', 'saveConflictStop', 'saveConflictToast', 'apprRefresh', 'conBillToRec'];
-  const NEWH40 = ['csApprHealList', 'csApprHeal', 'csApprHealLoaded', 'csApprMine', 'csApprWho', 'csSaveSettled', 'csApprHealFail', 'csApprHealSeen', 'csApprHealBillAsk', 'csApprGuardAsk', 'csApprHealSend', 'csApprHealOnly', 'csApprHealLater', 'csApprSyncMark'];   // C281: 자동 풀기 저장 표식 3함수(없는 판은 hasH40로 빠짐)
+  const NEWH40 = ['csApprHealList', 'csApprHeal', 'csApprHealLoaded', 'csApprMine', 'csApprWho', 'csSaveSettled', 'csApprHealFail', 'csApprHealSeen', 'csApprHealBillAsk', 'csApprGuardAsk', 'csApprHealSend', 'csApprHealOnly', 'csApprHealLater', 'csApprSyncMark', 'conBillLinkSoon', 'conBillLink'];   // 31-C382 판 A1: conBillToRec가 부르는 잇기 2함수(없는 판은 hasH40로 빠짐 · conBillNew는 아래 closeH40 뿌리로 — csNum까지) · C281: 자동 풀기 저장 표식 3함수(없는 판은 hasH40로 빠짐)
   const STUBH40 = new Set(['genId', 'pushNotify', 'spawnNextRecur', 'memberName', 'myName', 'myId', 'saveTasksCache', 'scheduleTasksSave', 'renderTasks', 'renderSummary', 'renderContracts', 'alert', 'conAmtEff', 'fmtAmount', 'saveRecCache', 'renderReceivables', 'scheduleRecSave', 'apprToastShow', 'loadTasks', 'fetch', 'gwCall', 'setTimeout', 'clearTimeout', 'confirm', 'esc', 'csSiteDone', 'conStageDue', 'canSee', 'canDo', 'todayStr', 'findProc', 'csDocsLost', 'csStageDocItems', 'getToken', 'ghHeaders', 'b64EncodeUnicode', 'b64DecodeUnicode', 'runAwardAutoCon', 'conBldgAutoTry', 'renderDashboard', 'curMember', 'isAdmin', 'apprBadgeRender', 'apprOpen', 'apprWaitItems', 'apprHoldItems']);
   const closeH40 = (H, roots, have) => { const all = new Set([...H.matchAll(/\n  function ([A-Za-z_$][\w$]*)\(/g)].map((m) => m[1])); const got = new Map(); const q = roots.slice(); while (q.length) { const n = q.shift(); if (got.has(n) || STUBH40.has(n) || have.has(n) || !all.has(n)) continue; const b = fnH40(H, n); got.set(n, b); for (const m of b.matchAll(/\b([A-Za-z_$][\w$]*)\s*\(/g)) q.push(m[1]); } return [...got.keys()]; };
   const varBlockH40 = (H, name) => { const i = H.search(new RegExp('\\n  var ' + name + ' = \\{')); if (i < 0) throw new Error('변수 없음 ' + name); let d = 0; for (let j = H.indexOf('{', i); j < H.length; j++) { if (H[j] === '{') d++; else if (H[j] === '}') { d--; if (d === 0) return H.slice(i + 1, j + 1) + ';'; } } throw new Error('중괄호 ' + name); };
@@ -19391,7 +19391,7 @@ try {
         // C222: 무작위 번호 대역은 기기마다 다른 꼴(ENV.gidp — 안 주면 종전 "A") · 승인 알림은 수만 셈(ENV.pushes)
         'var tasks = [], genN = 0;', 'function genId(p){ return p + (ENV.gidp || "A") + (++genN); } function pushNotify(){ ENV.pushes = (ENV.pushes || 0) + 1; } function spawnNextRecur(){} function memberName(){ return ""; } function csSiteDone(){ return false; } function conStageDue(){ return null; } function canSee(){ return true; } function canDo(){ return true; }',
         ['CON_PROC_SRC', 'CON_MAP', 'CON_ADDED', 'SITE_KIND', 'CON_APPR_KINDS', 'STAGE_DOC_MAP'].map((v) => varH40(H, v)).join('\n'), varBlockH40(H, 'STAGE_DOCS'),
-        closeH40(H, ['materializeStage', 'advanceProc', 'findTask', 'csApprApply', 'csChgOpenAt', 'conDueOn', 'csOnDone', 'csApprKindOf', 'approveTask', 'csSkipStage', 'csJumpStage', 'mergeTasks', 'mergeRec'], new Set(names)).map((n) => fnH40(H, n)).join('\n'),   // C222: 지시 탭 [승인]·단계 카드 [건너뜀]·[이 단계부터]·지시·기성 병합도 실제 함수
+        closeH40(H, ['materializeStage', 'advanceProc', 'findTask', 'csApprApply', 'csChgOpenAt', 'conDueOn', 'csOnDone', 'csApprKindOf', 'approveTask', 'csSkipStage', 'csJumpStage', 'mergeTasks', 'mergeRec', 'conBillNew'], new Set(names)).map((n) => fnH40(H, n)).join('\n'),   // C222: 지시 탭 [승인]·단계 카드 [건너뜀]·[이 단계부터]·지시·기성 병합도 실제 함수
         'function csDocsLost(){ return false; } function csStageDocItems(s){ if (conIsArr(s.docs)) return s.docs; return (s.dk || []).map(function(k, i){ return { k: k + ":" + i, t: k, n: "", st: "todo" }; }); }',
         'function findProc(id){ return contracts.filter(function(c){ return c && c.id === id; })[0] || null; }',
         'function renderContracts(){ ENV.renders++; }',
@@ -27545,9 +27545,9 @@ try {
       && list.length > 0 && !/JW_BRIEF_DRY|script:NoTask|script:StandIn|script:Root|script:LockCmd|LockWorkStation|rundll32|else/.test(list);
     const rm = d.rm.indexOf('스스로 잠') > 0 && d.rm.indexOf('LOCK NOT READ') > 0 && d.rm.indexOf('Ctrl+C') > 0 && d.rm.indexOf('PC 앞에서') > 0;
     const bt = d.bt.indexOf('Number(um[1]) + Number(um[3]) >= 30 && Number(um[1]) >= 13') > 0;
-    const ok = /기준: v604 \(2026-12-11\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 1 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 604 && ftv.length > 0 && mF.length === 0 && cb.length === 3 && gate.length === 1 && scr.length === 1 && !cb.some((l) => /\(PM/.test(l))
       && d.cl.indexOf('**38-C379(v604') > 0 && lock && ut && rm && bt
-      && /SHELL_CACHE = 'jw-shell-v604'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 604;
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, lock, ut, rm, bt } };
   };
   const r604 = chk604(D604);
@@ -27579,6 +27579,186 @@ try {
   T('v604 문서·판 번호(정확 검사): FEATURES 기준 v604 (2026-12-11)·v604 절(38-C379) · TESTLIST v604 칸 3(운영 확인 1 · 게이트 [x] 1 · 시험 [x] 1) · CLAUDE.md 한 줄 · sw jw-shell-v604 · 갱신 도구의 실제 잠금 줄은 하나이고 보호 조건 넷의 else 가지에만 · 신호를 못 읽으면 건너뜀 → 잠금 → 잠김 읽기 → 작업 시작 순서 · 시험 파일은 환경 표식을 세우고 잠금 함수가 글자까지 그대로인지 본 뒤에만, 늘 임시 폴더·-NoTask로 부름 · 결함 사본 목록은 보호 조건을 건드리지 않음 · README·brieftest 기준 30 · 결함 사본 모두 ✗',
     r604.ok && M604.every((v) => v === false), JSON.stringify({ r: r604.info, mut: M604 }));
 } catch (e) { console.log('  (v604 검사 생략 — ' + e.message + ')'); fails++; }
+// ── 31-C382 판 A1 청구 검수 한 번(운영책임자 12/11 브리핑 판 A1 — 앱 쪽): 상신 창 청구 금액 칸 · 결정 버튼 = 관리자(자기 상신 빼고) · 승인 뒤 기성은 서버가 만든 줄에 '잇기'만
+//   (실행 — 실제 csDoneStage·csApprSubmit·apprCanDecide·apprGradeOf·apprBossOnly·conBillToRec·conBillNew·conBillLinkSoon·conBillLink·csDetId·csNum·apprFlushCreates · 대역은 그리기·저장·창)
+try {
+  const fnA1 = (src, name) => { const i = src.indexOf('  function ' + name + '('); if (i < 0) throw new Error('함수 없음: ' + name); let d = 0, st = false; for (let j = i; j < src.length; j++) { const ch = src[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return src.slice(i, j + 1); } } throw new Error('중괄호 짝 안 맞음: ' + name); };
+  const mutA1 = (from, to) => { if (html.split(from).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + from.slice(0, 60)); return html.replace(from, () => to); };
+  const tickA1 = () => new Promise((r) => setTimeout(r, 0));
+  const mkA1 = (H) => new Function('ENV', [
+    'var apprPendingCreates = [], receivables = ENV.recs, csApprHealSt = {}, apprPmPresent = true, curMemberObj = ENV.me, contracts = ENV.cons;',
+    'function apprSavePending(){} function apprFlushCreates(){} function csStageLabel(s){ return s.name; } function csTitle(c){ return c.title || ""; } function dispName(x){ return x; } function csPub(){ return "사급"; } function csKind(){ return "준설"; } function csChgApprBody(){ return ""; }',
+    'function csApprRef(c, p, i){ return "con:" + c.id + "|" + p.key + "|" + i; } function myName(){ return ENV.me.name; } function myId(){ return ENV.me.id; } function findTask(){ return null; } function todayStr(){ return "2026-12-11"; }',
+    'function scheduleContractSave(){ ENV.conSaves++; } function renderContracts(){} function renderReceivables(){} function renderDashboard(){} function saveRecCache(){} function scheduleRecSave(){ ENV.recSaves++; } function csDetKeep(){} function sbAfter(f){ f(); }',
+    'function fmtAmount(n){ return Number(n).toLocaleString("en-US"); } function conAmtEff(c){ return (c && Number(c.settle_amount)) || Number(((c && c.contract_info) || {}).amount) || 0; } function genId(p){ return p + "rand"; }',
+    'function csChgOpenAt(){ return 0; } function csApprKindOf(c, s){ return /청구|입금/.test(s.name || "") ? "청구 검수" : (/계약서/.test(s.name || "") ? "계약 단계" : ""); } function csApprSync(){} function completeStageNow(){ return "none"; } function csExactRe(){ return /x/; } function csApprApply(){}',
+    'function confirm(m){ ENV.confirms.push(m); return ENV.confirmAns; } function prompt(m, d){ ENV.prompts.push([m, d]); return ENV.promptAns.length ? ENV.promptAns.shift() : null; } function alert(m){ ENV.alerts.push(m); }',
+    'function canDo(k){ return !!ENV.perm[k] && ENV.perm[k] === "do"; } function canSee(k){ return !!ENV.perm[k] && ENV.perm[k] !== "hide"; } function isAdmin(){ return !!ENV.me.admin; } function isBossMember(m){ return m.tier === "boss"; } function isPmMember(m){ return m.tier === "pm"; }',
+    'function findProc(id){ for (var i = 0; i < contracts.length; i++) if (contracts[i].id === id) return contracts[i]; return null; }',
+    'function loadReceivables(){ ENV.loads++; return Promise.resolve().then(function(){ receivables.push.apply(receivables, ENV.later.splice(0)); }); }',
+    fnA1(H, 'csNum'), fnA1(H, 'csDetId'), fnA1(H, 'apprBossOnly'), fnA1(H, 'apprGradeOf'), fnA1(H, 'apprCanDecide'),
+    fnA1(H, 'csBillAmt0'), fnA1(H, 'csApprSubmit'), fnA1(H, 'csDoneStage'), fnA1(H, 'conBillToRec'), fnA1(H, 'conBillNew'), fnA1(H, 'conBillLinkSoon'), fnA1(H, 'conBillLink'),
+    'return { submit: csApprSubmit, done: csDoneStage, can: apprCanDecide, bill: conBillToRec, creates: function(){ return apprPendingCreates; }, recs: function(){ return receivables; } };'].join('\n'))(ENVA1);
+  let ENVA1 = null;
+  const envA1 = (x) => Object.assign({ recs: [], cons: [], me: { id: 'uMG', name: '관리', admin: true, tier: 'admin' }, perm: { rec: 'do', con: 'do' }, confirms: [], prompts: [], promptAns: [], alerts: [], confirmAns: false, conSaves: 0, recSaves: 0, loads: 0, later: [] }, x || {});
+  const conU = (id, st) => ({ id: id, client: '가짜발주', site: '가짜현장', title: '가짜공사', label: '준설', type: 'dredge', settle_amount: 4800, contract_info: { amount: 5000 }, scen: { v: 1 },
+    pipes: [{ key: 'main', cur: 1, stages: [{ name: '작업 수행', status: 'done' }, Object.assign({ name: '청구 및 입금확인', status: 'open' }, st || {})] }] });
+  const chkU = async (H) => {
+    const o = {};
+    // ① 상신 창: 미리 채운 값 = conAmtEff(정산액 4800) · 취소 = 상신 없음 · 0 = 알림·상신 없음 · '1,500,000원' = 1500000 · 큐 snap {bill_amt} · 단계 appr.bill_amt · 본문 '청구 금액'
+    ENVA1 = envA1(); let A = mkA1(H); let c = conU('ku1'); ENVA1.cons.push(c); ENVA1.promptAns = [null];
+    A.done(c, c.pipes[0], 1);
+    const p0 = ENVA1.prompts[0] || [];
+    const cancel = A.creates().length === 0 && !c.pipes[0].stages[1].appr && p0[1] === '4800' && ENVA1.confirms.length === 0;
+    ENVA1.promptAns = ['0']; A.done(c, c.pipes[0], 1);
+    const zero = A.creates().length === 0 && !c.pipes[0].stages[1].appr && ENVA1.alerts.some((m) => /0원·빈 금액은 상신하지 않습니다/.test(m));
+    ENVA1.promptAns = ['1,500,000원']; A.done(c, c.pipes[0], 1);
+    const q = A.creates()[0] || {}, sa = c.pipes[0].stages[1].appr || {};
+    o.form = cancel && zero && A.creates().length === 1 && q.kind === '청구 검수' && q.snap && q.snap.bill_amt === '1500000' && sa.bill_amt === 1500000 && sa.status === '대기' && /청구 금액 1,500,000원/.test(q.body || '') && ENVA1.confirms.length === 0;
+    // ② 상신 본체: 금액 없이 = false(큐·기록 없음) · 계약 단계 종류는 종전 confirm 창·금액 없이 상신
+    ENVA1 = envA1(); A = mkA1(H); c = conU('ku2');
+    const bare = A.submit(c, c.pipes[0], 1) === false && A.creates().length === 0 && !c.pipes[0].stages[1].appr;
+    const c3 = conU('ku3'); c3.pipes[0].stages[1].name = '계약서류 작성'; ENVA1.confirmAns = true;
+    A.done(c3, c3.pipes[0], 1);
+    o.submit = bare && ENVA1.prompts.length === 0 && ENVA1.confirms.length === 1 && A.creates().length === 1 && A.creates()[0].kind === '계약 단계' && !A.creates()[0].snap;
+    // ③ 결정 버튼: 청구 검수(con:) PM 큐 = 관리부 됨 · 자기 상신 안 됨 · 운영책임자 됨 · 지시 = 관리부 안 됨 · 대표 큐는 대표만(그대로)
+    const cardB = { kind: '청구 검수', ref: 'con:k|main|1', grade: 1, to: 'pm', by: { id: 'uST' } };
+    const can = (me, it, pmPresent) => { ENVA1 = envA1({ me: me }); const X = mkA1(H); return X.can(it); };
+    o.can = can({ id: 'uMG', admin: true, tier: 'admin' }, cardB) === true && can({ id: 'uMG', admin: true, tier: 'admin' }, Object.assign({}, cardB, { by: { id: 'uMG' } })) === false
+      && can({ id: 'uPM', admin: true, tier: 'pm' }, cardB) === true && can({ id: 'uMG', admin: true, tier: 'admin' }, { kind: '지시', grade: 1, to: 'pm', by: { id: 'uST' } }) === false
+      && can({ id: 'uMG', admin: true, tier: 'admin' }, Object.assign({}, cardB, { to: 'boss' })) === false && can({ id: 'uST', admin: false }, cardB) === false;
+    // ④ 승인 뒤 기성(금액 사본 있는 승인 단계): 확인 창 없이 서버 줄에 잇기 · 새 줄 안 만듦 · 이 기기 목록에 아직 없으면 한 번 다시 읽고 잇기 · 기성 보기 권한만 있어도 잇기 · 숨김이면 아무것도 안 함
+    const apOk = { cid: 'x', kind: '청구 검수', status: '승인', bill_amt: 1500000 };
+    ENVA1 = envA1({ recs: [{ id: 'rku4bill', con_id: 'ku4', reviewed: { by: '관리', date: '2026-12-11' } }] }); A = mkA1(H); c = conU('ku4', { status: 'done', appr: apOk }); ENVA1.cons.push(c);
+    A.bill(c);
+    const link1 = c.rec_id === 'rku4bill' && ENVA1.confirms.length === 0 && A.recs().length === 1 && ENVA1.recSaves === 0 && ENVA1.conSaves === 1;
+    ENVA1 = envA1({ later: [{ id: 'rku5bill', con_id: 'ku5' }], perm: { rec: 'view', con: 'do' } }); A = mkA1(H); c = conU('ku5', { status: 'done', appr: apOk }); ENVA1.cons.push(c);
+    A.bill(c); for (let i = 0; i < 4; i++) await tickA1();
+    const link2 = c.rec_id === 'rku5bill' && ENVA1.loads === 1 && ENVA1.confirms.length === 0 && A.recs().length === 1 && ENVA1.recSaves === 0;
+    ENVA1 = envA1({ recs: [{ id: 'rku6bill', con_id: 'ku6' }], perm: { rec: 'hide', con: 'do' } }); A = mkA1(H); c = conU('ku6', { status: 'done', appr: apOk }); ENVA1.cons.push(c);
+    A.bill(c);
+    const hid = !c.rec_id && ENVA1.confirms.length === 0 && ENVA1.loads === 0;
+    ENVA1 = envA1({ later: [] }); A = mkA1(H); c = conU('ku7', { status: 'done', appr: apOk }); ENVA1.cons.push(c);
+    A.bill(c); for (let i = 0; i < 4; i++) await tickA1();
+    const none = !c.rec_id && A.recs().length === 0 && ENVA1.loads === 1 && ENVA1.confirms.length === 0;
+    o.link = link1 && link2 && hid && none;
+    // ⑤ 옛 길 그대로: 금액 사본 없는 승인 단계(배포 전 상신) = 종전 확인 창 · [확인] = 화면이 새 줄(검수 대기)
+    ENVA1 = envA1({ confirmAns: true }); A = mkA1(H); c = conU('ku8', { status: 'done', appr: { cid: 'y', kind: '청구 검수', status: '승인' } }); ENVA1.cons.push(c);
+    A.bill(c);
+    o.old = ENVA1.confirms.length === 1 && A.recs().length === 1 && A.recs()[0].id === 'rku8bill' && !A.recs()[0].reviewed && c.rec_id === 'rku8bill';
+    // ⑥ 안내 글: 상신 거절 BILL_AMT_REQUIRED · 결재 응답 rec fail
+    const fl = fnA1(H, 'apprFlushCreates'), dc = fnA1(H, 'apprDecide');
+    o.text = /error_code === "BILL_AMT_REQUIRED"\) \? "\\n청구 금액이 비어 있어/.test(fl) && /res\.body\.rec === "fail"\) alert\("청구 검수는 승인됐지만 기성\(미수\) 건을 만들지 못했습니다/.test(dc) && /return fetch\(REC_API, \{headers: ghHeaders\(\)\}\)/.test(fnA1(H, 'loadReceivables'));
+    return o;
+  };
+  const okU = (o) => Object.keys(o).length === 6 && Object.keys(o).every((k) => o[k] === true);
+  const RU = await chkU(html);
+  T('31-C382 판 A1 앱(실행 — 실제 csDoneStage·csApprSubmit·apprCanDecide·conBillToRec·conBillLink·csDetId): 상신 창 = 청구 금액 칸(미리 채움 = 정산액 · 취소·0원 = 상신 없음 · "1,500,000원" = 1500000) · 큐 snap {bill_amt}·단계 appr.bill_amt·본문 청구 금액 · 금액 없는 상신 = false · 계약 단계 = 종전 confirm · 결정 버튼 = 관리부 됨·자기 상신 안 됨·운영책임자 됨·지시 안 됨·대표 큐 그대로 · 승인 뒤 기성 = 확인 창 없이 서버 줄에 잇기(새 줄·기성 저장 0) · 목록에 없으면 한 번 다시 읽고 잇기 · 보기 권한도 잇기 · 숨김 = 안 함 · 금액 사본 없는 옛 승인 = 종전 확인 창 · 안내 글 2(BILL_AMT_REQUIRED·rec fail)',
+    okU(RU), JSON.stringify(RU));
+  const MU = [
+    ['    var bill = kind === "청구 검수" ? csNum(billAmt) : 0; if (kind === "청구 검수" && !bill) return false;', '    var bill = kind === "청구 검수" ? csNum(billAmt) : 0;'],
+    [': (bill ? { bill_amt: String(bill) } : undefined)', ': undefined'],
+    ['    if (bill) s.appr.bill_amt = bill;', ''],
+    ['        if (!bv){ alert("청구 금액을 넣어 주세요', '        if (false){ alert("청구 금액을 넣어 주세요'],
+    ['var a0 = csBillAmt0(c),', 'var a0 = 0,'],
+    ['    if (it.kind === "청구 검수" && String(it.ref || "").indexOf("con:") === 0 && (it.to || "pm") === "pm" && !isP && apprPmPresent) return !(it.by && it.by.id === myId());', ''],
+    ['return !(it.by && it.by.id === myId());', 'return true;'],
+    ['    if (conBillNew(c)) return conBillLinkSoon(c, lead);', ''],
+    ['    if (typeof canSee === "function" && !canSee("rec")) return -1;', '    if (!canDo("rec")) return -1;'],
+    ['    if (n) return;', '    if (n >= 0) return;'],
+    ['s.appr.status === "승인" && csNum(s.appr.bill_amt) > 0', 's.appr.status === "승인"']];
+  const KU = [];
+  for (const [f, t] of MU) { const src = mutA1(f, t); let v; try { v = okU(await chkU(src)); } catch (e) { v = false; } KU.push(v); }   // 결함 사본이 검사 도중 예외를 내도 '잡힘'(결함 자리 일치 검사는 try 밖)
+  T('31-C382 판 A1 앱 결함 사본 ' + KU.length + '개(금액 없이 상신 · 큐 사본 안 실음 · 단계 사본 안 적음 · 0원 통과 · 미리 채움 없음 · 결정 버튼 종전 · 자기 상신 열림 · 새 길 안 탐 · 보기 권한 못 이음 · 다시 읽기 없음 · 옛 승인도 새 길) = 모두 ✗', KU.every((v) => v === false), JSON.stringify(KU));
+} catch (e) { T('31-C382 판 A1 앱 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
+
+// ── 31-C382 판 A1 검토 반영(앱 쪽): A 결재 카드에 '승인하면 기성 금액' 줄(서버가 받아 둔 사본) · E 'had' 안내 · F 기성 목록 받은 뒤 잇기 보정 한 자리 · I 계약 청구 검수 카드 결정권자 글
+//   (실행 — 실제 apprSnapLine·apprBillLine·apprGradeBadge·apprStageLine·apprBillOpen·conBillLinkAll·conBillNew·csDetId·csNum · 대역은 그리기·저장)
+try {
+  const fnB1 = (src, name) => { const i = src.indexOf('  function ' + name + '('); if (i < 0) throw new Error('함수 없음: ' + name); let d = 0, st = false; for (let j = i; j < src.length; j++) { const ch = src[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return src.slice(i, j + 1); } } throw new Error('중괄호 짝 안 맞음: ' + name); };
+  const mutB1 = (from, to) => { if (html.split(from).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + from.slice(0, 60)); return html.replace(from, () => to); };
+  const mkB1 = (H, ENV) => new Function('ENV', [
+    'var contracts = ENV.cons, receivables = ENV.recs;',
+    'function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(ch){ return { "&":"&amp;", "<":"&lt;", ">":"&gt;", "\\"":"&quot;" }[ch]; }); } function fmtAmount(n){ return Number(n).toLocaleString("en-US"); }',
+    'function apprGradeOf(it){ return it && it.grade ? Number(it.grade) : 0; } function apprChainPm(){ return null; }',
+    'function canDo(k){ return ENV.perm[k] === "do"; } function scheduleContractSave(){ ENV.conSaves++; } function renderContracts(){ ENV.renders++; } function genId(p){ return p + "rand"; }',
+    fnB1(H, 'csNum'), fnB1(H, 'csDetId'), fnB1(H, 'apprBillOpen'), fnB1(H, 'apprGradeBadge'), fnB1(H, 'apprStageLine'), fnB1(H, 'apprBillLine'), fnB1(H, 'apprSnapLine'), fnB1(H, 'conBillNew'), fnB1(H, 'conBillLinkAll'),
+    'return { snap: apprSnapLine, badge: apprGradeBadge, stage: apprStageLine, linkAll: conBillLinkAll };'].join('\n'))(ENV);
+  const chkB1 = (H) => {
+    const o = {};
+    const E0 = { cons: [], recs: [], perm: { con: 'do' }, conSaves: 0, renders: 0 };
+    const A = mkB1(H, E0);
+    // A: 계약 청구 검수 카드 = '승인하면 기성 금액 1,234,567원' 줄(본문과 따로 — snap.bill_amt) · 사본 없음 = 줄 없음 · 다른 종류(ref 없음)·변경계약 줄은 종전 그대로
+    const bc = { kind: '청구 검수', ref: 'con:k1|main|1', grade: 1, to: 'pm', snap: { bill_amt: '1234567' }, body: '청구 금액 9원' };
+    const l1 = A.snap(bc), l0 = A.snap({ kind: '청구 검수', ref: 'con:k1|main|1', snap: {} }), lD = A.snap({ kind: '청구 검수', snap: { bill_amt: '5' } });
+    const lC = A.snap({ kind: '계약 단계', ref: 'con:k1|chg|0', snap: { chg_amt: '700', chg_end: '2026-12-31' } });
+    o.card = /승인하면 기성 금액 1,234,567원/.test(l1) && !/9원/.test(l1) && l0 === '' && lD === '' && /변경 계약금액 700원 · 변경 종료일 2026-12-31/.test(lC) && !/기성 금액/.test(lC);
+    // I: 계약 청구 검수 카드(PM 큐) = '①관리자 결정'·'관리자(관리부 포함) 결정' · 같은 등급의 다른 종류·ref 없는 청구 검수 = 'PM 전결' 그대로 · 대표 큐 = 종전
+    const g1 = { kind: '지시', grade: 1, to: 'pm' }, g1b = { kind: '청구 검수', grade: 1, to: 'pm' };
+    o.label = /①관리자 결정/.test(A.badge(bc)) && /관리자\(관리부 포함\) 결정/.test(A.stage(bc)) && !/PM 전결/.test(A.badge(bc) + A.stage(bc))
+      && /①PM 전결/.test(A.badge(g1)) && /PM 전결 — 승인 시 종결/.test(A.stage(g1)) && /①PM 전결/.test(A.badge(g1b)) && /PM 전결 — 승인 시 종결/.test(A.stage(g1b))
+      && !/관리자 결정/.test(A.badge(Object.assign({}, bc, { to: 'boss' })));
+    // F: 보정 — 금액 사본 승인된 계약만 · rec_id 빈 채 · 살아 있는 csDetId 번호 줄(con_id 같음) = 잇기 · 지운 줄·다른 계약 줄·옛 계약(사본 없음)·계약 권한 없음 = 안 함
+    const ap = { kind: '청구 검수', status: '승인', bill_amt: 10 };
+    const con = (id, appr) => ({ id: id, pipes: [{ key: 'main', stages: [{ name: '청구 및 입금확인', status: 'done', appr: appr }] }] });
+    const E1 = { cons: [con('kf1', ap), con('kf2', ap), con('kf3', { kind: '청구 검수', status: '승인' }), con('kf4', ap), con('k_f5', ap)],
+      recs: [{ id: 'rkf1bill', con_id: 'kf1' }, { id: 'rkf2bill', con_id: 'kf2', del: 1 }, { id: 'rkf3bill', con_id: 'kf3' }, { id: 'rkf4bill', con_id: 'kOther' }], perm: { con: 'do' }, conSaves: 0, renders: 0 };
+    const B = mkB1(H, E1), n1 = B.linkAll();
+    const E2 = { cons: [con('kf1', ap)], recs: [{ id: 'rkf1bill', con_id: 'kf1' }], perm: { con: 'view' }, conSaves: 0, renders: 0 };
+    const n2 = mkB1(H, E2).linkAll();
+    o.heal = n1 === 1 && E1.cons[0].rec_id === 'rkf1bill' && !E1.cons[1].rec_id && !E1.cons[2].rec_id && !E1.cons[3].rec_id && E1.conSaves === 1 && B.linkAll() === 0 && n2 === 0 && !E2.cons[0].rec_id;
+    // F 자리: 기성 목록을 받은 성공 길에서 그린 뒤 한 번 부름 · E: 결재 응답 rec had = 안내 한 줄(새 줄 안 만듦 · 금액 반영 안 됨)
+    const lr = fnB1(H, 'loadReceivables'), dc = fnB1(H, 'apprDecide');
+    o.wire = /renderReceivables\(\); renderDashboard\(\);\s*if \(typeof conBillLinkAll === "function"\) conBillLinkAll\(\);/.test(lr)
+      && /res\.body\.rec === "had"\) alert\("이 계약에는 기성\(미수\) 줄이 이미 있어 새 줄을 만들지 않았습니다 — 상신한 청구 금액은 그 줄에 반영되지 않았으니/.test(dc);
+    return o;
+  };
+  const okB1 = (o) => Object.keys(o).length === 4 && Object.keys(o).every((k) => o[k] === true);
+  const RB1 = chkB1(html);
+  T('31-C382 판 A1 검토 반영 앱(실행 — 실제 apprSnapLine·apprBillLine·apprGradeBadge·apprStageLine·conBillLinkAll): A 계약 청구 검수 카드 = 사본 금액 줄(본문과 따로·사본 없으면 없음·변경계약 줄 그대로) · I 결정권자 글 = 관리자 결정(그 카드만 · 다른 종류·ref 없는 청구 검수·대표 큐 종전) · F 보정 = 사본 승인 계약의 빈 연결만(지운 줄·다른 계약·옛 계약·계약 권한 없음 = 안 함) · 기성 목록 받은 뒤 한 자리 · E had 안내',
+    okB1(RB1), JSON.stringify(RB1));
+  const MB1 = [
+    ['  function apprSnapLine(it){ var bl = apprBillLine(it), v', '  function apprSnapLine(it){ var bl = "", v'],
+    ['var b = csNum(v.bill_amt); if (!b) return "";', 'var b = csNum(v.bill_amt) || 1;'],
+    ['    if (g === 1 && apprBillOpen(it)) return \'<span', '    if (false) return \'<span'],
+    ['    if (g === 1 && apprBillOpen(it)) return s + ', '    if (false) return s + '],
+    ['  function apprBillOpen(it){ return !!it && it.kind === "청구 검수" && String(it.ref || "").indexOf("con:") === 0 && (it.to || "pm") === "pm"; }', '  function apprBillOpen(it){ return !!it && it.kind === "청구 검수"; }'],
+    ['      if (!c || c.del === 1 || c.rec_id || !conBillNew(c)) return;', '      if (!c || c.del === 1 || c.rec_id) return;'],
+    ['      if (k.hit && k.hit.con_id === c.id){ c.rec_id = k.hit.id; n++; }', '      if (k.hit){ c.rec_id = k.hit.id; n++; }'],
+    ['        if (typeof conBillLinkAll === "function") conBillLinkAll();', ''],
+    ['      else if (res.body && res.body.rec === "had") alert(', '      else if (false) alert(']];
+  const KB1 = [];
+  for (const [f, t] of MB1) { const src = mutB1(f, t); let v; try { v = okB1(chkB1(src)); } catch (e) { v = false; } KB1.push(v); }
+  T('31-C382 판 A1 검토 반영 앱 결함 사본 ' + KB1.length + '개(카드 금액 줄 없음 · 사본 없어도 줄 · 관리자 결정 배지 없음 · 결정권자 글 없음 · 다른 청구 검수까지 관리자 글 · 옛 계약도 보정 · 다른 계약 줄에 잇기 · 보정 부름 없음 · had 안내 없음) = 모두 ✗', KB1.every((v) => v === false), JSON.stringify(KB1));
+} catch (e) { T('31-C382 판 A1 검토 반영 앱 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
+
+// ── v605(31-C382 판 A1 — 청구 검수 한 번): 실행 검사는 위 '31-C382 판 A1' 블록 · 여기는 문서·판 번호 정확 검사
+try {
+  const rd605 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D605 = { ft: rd605('FEATURES.md'), tl: rd605('TESTLIST.md'), sw: rd605('sw.js'), man: rd605('MANUAL.html'), cl: rd605('CLAUDE.md') };
+  const MANA605 = "(2026-12 v605부터) 위처럼 묻는 것은 이 판 전에 올린 상신만";
+  const chk605 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v605 (12/11)', '\n### '), tlv = cut(d.tl, '\n## v605 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ["`BILL_AMT_REQUIRED`", "`BILL_REF_INVALID`", "`SELF_DECIDE_DENIED`", "conBillLinkAll", "원장 31-C382"];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const MAN = "(2026-12 v605부터) 위처럼 묻는 것은 이 판 전에 올린 상신만";
+    const ok = /기준: v605 \(2026-12-11\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 6 && gate.length === 2 && scr.length === 4 && !cb.some((l) => /\(PM/.test(l))
+      && d.man.indexOf(MAN) > 0
+      && d.cl.indexOf('**31-C382 판 A1(v605') > 0
+      && /SHELL_CACHE = 'jw-shell-v605'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
+  };
+  const r605 = chk605(D605);
+  const mu605 = (k, f) => chk605(Object.assign({}, D605, { [k]: f(D605[k]) })).ok;
+  const M605 = [mu605('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v604 (')), mu605('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v604'")),
+    mu605('ft', (s) => s.split('`BILL_AMT_REQUIRED`').join('BILL_AMT_REQUIRED')),
+    mu605('man', (s) => s.replace(MANA605, '')), mu605('cl', (s) => s.replace('**31-C382 판 A1(v605', '31-C382 판 A1(')),
+    mu605('tl', (s) => s.replace('\n- [x] (AI) `uismoke` \'31-C382 판 A1\'', '\n- (AI) `uismoke` \'31-C382 판 A1\''))];
+  T('v605 문서·판 번호(정확 검사): FEATURES 기준 v605 (2026-12-11)·v605 절(31-C382 판 A1) · TESTLIST v605 칸 6(화면·운영 확인 4 · 게이트 [x] 2) · MANUAL 청구 검수 상신·결정·기성 자동 등록 문장(내부 이름 0) · CLAUDE.md 한 줄 · sw jw-shell-v605 · 결함 사본(기준 줄·sw·FEATURES 낱말·MANUAL·CLAUDE.md·게이트 칸) 모두 ✗',
+    r605.ok && M605.every((v) => v === false), JSON.stringify({ r: r605.info, mut: M605 }));
+} catch (e) { console.log('  (v605 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);

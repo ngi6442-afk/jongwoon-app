@@ -76,9 +76,10 @@ const tplLine = (html.match(/var TPL_LABELS=\{[^\r\n]*\};/) || [''])[0] + (html.
   + (html.match(/\n  var AI_ADMIN_TXT = "[^"\n]*";/) || [''])[0] + '\n' + fnOf('aiAdminFail') + '\n'   // C264 AI 실패 판정(넣기 박스 cbxApply·cbxSubApply가 씀) — 실함수
   + (html.match(/\n  var CS_PAY_STAGE_RE = [^\r\n]*\r?\n  var CS_CON_STAGE_RE = [^\r\n]*/) || [''])[0] + '\n';   // C326: 단계 이름 가림 정규식(서류함 [계약 단계 완료] 버튼 조건 cbxCardHtml이 씀) — 실제 줄
 const opt = (n) => { try { return fnOf(n); } catch (e) { return ''; } };   // v404: 날짜 실함수(isDate·addDays·pad) — 스텁 addDays 항등 함수 제거
-const api = new Function('contracts', 'tasks', 'recs', stubs + opt('isDate') + opt('addDays') + opt('pad') + opt('fmtDate') + tplLine + ' var CDOC = {}, CDOC_TTL = 60000, CDOC_KIND_LABEL = { draft:"초안", final:"최종본", received:"수령" }; ' + fnOf('cdocSan') + fnOf('csDocAutoSync') + fnOf('cdocDocKey') + fnOf('cdocPkKey') + fnOf('cdocItems') + fnOf('cdocLive') + fnOf('cdocCurOf') + fnOf('cdocPkHit') + fnOf('cdocDay') + fnOf('cdocLoad') + fnOf('cdocRowsHtml') + fnOf('cdocTrashHtml') + fnOf('csCdocDraft') + cut('  var GEN_MARK_RE', '  // ---- 적격심사 점수') + cut('  // v424 단계 칸 값 읽기', '  // 프리필(하드리딩 체인)') + fnOf('xgBuildEdits') + fnOf('koAmount') + fnOf('dateSerial') + fnOf('wkLabel') + fnOf('findWk') + fnOf('xgMergeLearned') + fnOf('xgApplyLearned') + fnOf('conAttList') + scen + sheet + fnOf('stageXlsxKind') + fnOf('advanceProc') + fnOf('materializeStage') + fnOf('csDetId') + fnOf('csDetKeep') +fnOf('procStageTitle') + cut('  var CON_PROC_SRC', '  // 제목 키워드로 요소 제안') + cut('  var WASTE_BACKBONE = [', '  // @con-scen-start') + fnOf('applyPublicMilestones') + fnOf('startProcess') + `
+const apiBody = (stubsX) => stubsX + opt('isDate') + opt('addDays') + opt('pad') + opt('fmtDate') + tplLine + ' var CDOC = {}, CDOC_TTL = 60000, CDOC_KIND_LABEL = { draft:"초안", final:"최종본", received:"수령" }; ' + fnOf('cdocSan') + fnOf('csDocAutoSync') + fnOf('cdocDocKey') + fnOf('cdocPkKey') + fnOf('cdocItems') + fnOf('cdocLive') + fnOf('cdocCurOf') + fnOf('cdocPkHit') + fnOf('cdocDay') + fnOf('cdocLoad') + fnOf('cdocRowsHtml') + fnOf('cdocTrashHtml') + fnOf('csCdocDraft') + cut('  var GEN_MARK_RE', '  // ---- 적격심사 점수') + cut('  // v424 단계 칸 값 읽기', '  // 프리필(하드리딩 체인)') + fnOf('xgBuildEdits') + fnOf('koAmount') + fnOf('dateSerial') + fnOf('wkLabel') + fnOf('findWk') + fnOf('xgMergeLearned') + fnOf('xgApplyLearned') + fnOf('conAttList') + scen + sheet + fnOf('stageXlsxKind') + fnOf('advanceProc') + fnOf('materializeStage') + fnOf('csDetId') + fnOf('csDetKeep') +fnOf('procStageTitle') + cut('  var CON_PROC_SRC', '  // 제목 키워드로 요소 제안') + cut('  var WASTE_BACKBONE = [', '  // @con-scen-start') + fnOf('applyPublicMilestones') + fnOf('startProcess') + `
   return { v427: { csFlow, csRowAct, csRowState, csStgIsOpen, csStgSet, csDocBase, csDocRowHtml, csStgGenCovered, csMoreHtml, csStageCard, cdocGenInfo, cdocGenLine, csDocLog, csSyncFromServer, setPending: function(v){ contractsPending = v; } }, v424: { genMarkHpf, genMarkCore, genScrubText, xgNoRrn, xgFillKeep, xgAuto, xgStageVal, xgDateOf, xgAgentAuto, xgSaveBack, xgSnapTake, setXgCtx: function(x){ xgCtx = x; }, xgPersonCells, xgNoPerson, xgPersonRefs, cbxPairTpl, cdocGenHtml, genLabel, genMarkId, csDetailHtml, setWorkers: function(a){ workers = a; }, setStart: function(){} }, cbx: { items: function(){ return cbxItems; }, idSeq: 9000, nSeq: 100, lateCalls: lateCalls, cbxGenList, cbxHasDraft, csDocAutoSync, setLastCon: function(v){ cbxLastCon = v; cbxLastAt = Date.now(); }, cbxApply, cbxStart, cbxCardHtml, cbxDocList, cbxRef, cbxDocMatch, cbxTarget, cbxAct, cbxTplGo, cbxMoveOpen, cbxUpload, cbxBoxHtml, cbxEtcHtml, cbxRestore, setConfirm: function(v){ confirmAns = v; }, applied: function(){ return appliedN; }, setBids: function(a){ bids = a; }, setTplKeys: function(o){ csTplKeys = o; } }, xgSafetyVals, xgSafetyMissing, xgSafetyGen, XG_SAFE_FILES, csGenKeys, xgBuildEdits, xgMergeLearned, xgApplyLearned, errCalls: errCalls, CDOC, cdocTrashHtml, cdocDocKey, cdocPkKey, cdocLive, cdocCurOf, cdocPkHit, cdocRowsHtml, cdocLoad, csCdocDraft, CON_MAP, CON_BG, CON_PROC_SRC, conDueUse, conDueClear, conDueOn, conStageDue, conAnnualNext, conBaseDate, conAddBizDays, materializeStage, asb, todayStr, tasks, CON_COLS, CON_SCEN, CON_PACKETS, STAGE_DOCS, conScenStages, conModalElems, stageDocsFor, csSplitTop, csParseStageDocs, csStageDocItems, csStageDocsHtml, csDocToggle, csDocNa, csDocAdd, csDocDel, csMergeDocs, csStageFields, stageXlsxKind, csRowHtml, csDetailHtml, csStageInfo, csSortRows, csPass, csEnumValues, csEndCell, csKind, csSkipStage, csJumpStage, csUnskipStage, csPacketsHtml, csLoadTpl, csApprKind, csApprSubmit, csApprOnDecided, csApprFind, csSyncFromServer, csApprSync, csApprDropped, csAlignTasksAll, toasts: toasts, saveNow: function(){ return saveNowN; }, csLinkSite, csLinkSiteLater, csOnDone, csSiteDone, csSiteHooksRetry, csNextFeb15, advanceProc, materializeStage, asb: asb, tasks: tasks, appr: apprPendingCreates, alerts: alerts, bills: function(){ return billN; }, setServer: function(items){ serverItems = items; }, setApprRetry: function(ms, n){ CS_APPR_RETRY_MS = ms; CS_APPR_RETRY_MAX = n; }, pushContract: function(c){ contracts.push(c); }, popContract: function(){ contracts.pop(); }, setAsbLoaded: function(v){ asbLoaded = v; }, setTab: function(t){ conDetTab = t; }, openStage: function(k){ csStageOpen = k; }, setTpl: function(o){ csTplKeys = o; csTplErr = 0; }, setTplErr: function(v){ csTplErr = v; }, tplState: function(){ return { keys: csTplKeys, err: csTplErr, loading: csTplLoading }; }, setGw: function(f){ gwCall = f; }, conScenKey, CON_ADDED, conAddedPrep, conAddedApply, conAddedUse, conAddedClear, conScenTag, conChgWindow, conAddedPreviewHtml, conRouteKey, stageDocsOf, csStageFieldsOf, csStageNew, csApprKindOf, csChgAmtChanged, csChgCan, csChgAdd, csChgOpenAt, csStagesHtml, csDoneStage, conProcLoad, renderConProcCard, startProcess, procSrc: function(){ return CON_PROC_SRC; }, setDocEl: function(id, el){ docEls[id] = el; }, sched: function(){ return schedN; }, csApprApply, csTaskChg, csChgBase, confirms: confirms, doneCalls: function(){ return csnN; } };
-`)(contracts, tasks, recs);
+`;
+const api = new Function('contracts', 'tasks', 'recs', apiBody(stubs))(contracts, tasks, recs);
 let fails = 0; const T = (n, ok, note) => { console.log((ok ? '  ✓ ' : '  ✗ ') + n + (ok ? '' : ' — ' + note)); if (!ok) fails++; };
 // 시나리오 목록
 const want = { 'asbestos:pri': 8, 'asbestos:pub': 10, 'demolition:pri': 8, 'demolition:pub': 10, 'combo:pri': 9, 'combo:pub': 11, 'waste:pri': 6, 'waste:pub': 6, 'dredge:pub': 8, 'dredge:pri': 5 };
@@ -149,18 +150,18 @@ api.setGw(null);
 const tick = (ms) => new Promise((r) => setTimeout(r, ms || 5));
 T('v384 csApprKind: 계약서류 작성→계약 단계 · 청구 및 입금확인→청구 검수 · (계약서·발주서)→계약 단계 · 견적·수의계약→없음(견적) · 작업 수행→없음', api.csApprKind('계약서류 작성') === '계약 단계' && api.csApprKind('청구 및 입금확인') === '청구 검수' && api.csApprKind('(계약서·발주서)') === '계약 단계' && api.csApprKind('견적·수의계약') === '' && api.csApprKind('작업 수행') === '', '');
 let c5 = mk(); c5.client = '포항철강산업단지관리공단'; c5.title = '하수도시설물 준설공사(3공구)'; c5.who = '운영부';
-T('v384 csApprSubmit: 큐에 1건(kind 청구 검수, ref con:id|main|6, 제목 [계약] 발주처 · 단계) · stage.appr 대기(cid·at·by_id)', api.csApprSubmit(c5, c5.pipes[0], 6) === true && api.appr.length === 1 && api.appr[0].kind === '청구 검수' && api.appr[0].ref === 'con:c_t|main|6' && /^\[계약\] 포항철강산업단지관리공단 · 청구 및 입금확인$/.test(api.appr[0].title) && c5.pipes[0].stages[6].appr.status === '대기' && c5.pipes[0].stages[6].appr.by_id === 'm1' && /^\d{4}-/.test(c5.pipes[0].stages[6].appr.at), JSON.stringify(api.appr[0]));
+T('v384 csApprSubmit: 큐에 1건(kind 청구 검수, ref con:id|main|6, 제목 [계약] 발주처 · 단계) · stage.appr 대기(cid·at·by_id)', api.csApprSubmit(c5, c5.pipes[0], 6, 1000) === true && api.appr.length === 1 && api.appr[0].kind === '청구 검수' && api.appr[0].ref === 'con:c_t|main|6' && /^\[계약\] 포항철강산업단지관리공단 · 청구 및 입금확인$/.test(api.appr[0].title) && c5.pipes[0].stages[6].appr.status === '대기' && c5.pipes[0].stages[6].appr.by_id === 'm1' && /^\d{4}-/.test(c5.pipes[0].stages[6].appr.at), JSON.stringify(api.appr[0]));
 const s6 = c5.pipes[0].stages[6], itemsMix = [{ id: 'ap1', ref: 'con:c_t|main|6', cid: 'old', status: '반려', reason: '금액 확인', created: '2026-10-13T00:00:00.000Z' }, { id: 'ap2', ref: 'con:c_t|main|6', cid: s6.appr.cid, status: '대기', created: '2026-10-13T00:10:00.000Z' }];
 T('v384 검토 A csApprFind: cid가 있으면 cid 카드만(옛 반려 ap1 무시 → ap2) · cid 없으면 상신 시각 이후 가장 최근 ref 카드', api.csApprFind(itemsMix, c5, c5.pipes[0], 6, s6).id === 'ap2' && (() => { const sv = { appr: { at: '2026-10-13T00:05:00.000Z' } }; const f = api.csApprFind(itemsMix, c5, c5.pipes[0], 6, sv); return f && f.id === 'ap2'; })() && api.csApprFind([itemsMix[0]], c5, c5.pipes[0], 6, { appr: { at: '2026-10-13T00:05:00.000Z' } }) === null, '');
 api.pushContract(c5); api.setServer(null);
 api.csApprOnDecided({ id: 'ap1', ref: 'con:c_t|main|6', status: '반려', reason: '금액 확인', decided_by: { name: '대표' }, decided_at: '2026-10-13T01:00:00Z' }); await tick();
 T('v384 csApprOnDecided 반려(서버본 없음): stage.appr 반려·사유·결정자 · 단계는 그대로(cur 0)', s6.appr.status === '반려' && s6.appr.reason === '금액 확인' && s6.appr.decided_by === '대표' && c5.pipes[0].cur === 0, JSON.stringify(s6.appr));
 c5.pipes[0].cur = 6; s6.status = 'open'; const nT0 = api.tasks.length, b0 = api.bills();
-api.csApprSubmit(c5, c5.pipes[0], 6); api.csApprOnDecided({ id: 'ap2', ref: 'con:c_t|main|6', status: '승인', decided_by: { name: '대표' }, decided_at: '2026-10-13T01:00:00Z' }); await tick(200);
+api.csApprSubmit(c5, c5.pipes[0], 6, 1000); api.csApprOnDecided({ id: 'ap2', ref: 'con:c_t|main|6', status: '승인', decided_by: { name: '대표' }, decided_at: '2026-10-13T01:00:00Z' }); await tick(200);
 T('v384 csApprOnDecided 승인(현재 단계, 지시 없음): 단계 done · cur 7 · 다음 단계 open + 지시 1건(실 materializeStage) · 청구라 기성 연동 1회', s6.status === 'done' && c5.pipes[0].cur === 7 && c5.pipes[0].stages[7].status === 'open' && api.tasks.length === nT0 + 1 && !!c5.pipes[0].stages[7].task_id && api.bills() === b0 + 1, JSON.stringify(c5.pipes[0].stages.map((x) => x.status)) + ' bills ' + (api.bills() - b0));
 api.popContract();
 // 검토 B — 두 기기: 서버본(다른 기기가 이미 승인·진행)이 앞서 있으면 채택만 하고 다시 진행하지 않는다
-let cA = mk(); cA.id = 'c_dbl'; cA.pipes[0].cur = 6; cA.pipes[0].stages[6].status = 'open'; api.csApprSubmit(cA, cA.pipes[0], 6);
+let cA = mk(); cA.id = 'c_dbl'; cA.pipes[0].cur = 6; cA.pipes[0].stages[6].status = 'open'; api.csApprSubmit(cA, cA.pipes[0], 6, 1000);
 const srv = JSON.parse(JSON.stringify(cA)); srv.pipes[0].stages[6].status = 'done'; srv.pipes[0].stages[6].appr.status = '승인'; srv.pipes[0].cur = 7; srv.pipes[0].stages[7].status = 'open'; srv.pipes[0].stages[7].task_id = 't_srv';
 api.pushContract(cA); api.setServer([srv]); const nT1 = api.tasks.length, b1 = api.bills();
 api.csApprOnDecided({ id: 'ap9', ref: 'con:c_dbl|main|6', status: '승인', decided_by: { name: '대표' }, decided_at: '2026-10-13T01:00:00Z' }); await tick(200);
@@ -191,7 +192,7 @@ api.setApprRetry(4000, 5);
     JSON.stringify({ n: contracts.length - n0, st: sN.status, appr: sN.appr, saves: api.saveNow() - sv0, bills: api.bills() - b0, toasts: api.toasts.slice(t0) }));
   if (cN) contracts.splice(contracts.indexOf(cN), 1); api.setServer(null); }
 // 2차 F4·F18 폴: 카드 없음 + 큐 없음 + 2분 경과 → 미전송 · 결정 20초 안이면 적용 보류 · 20초 지나면 적용
-let cP = mk(); cP.id = 'c_poll'; cP.pipes[0].cur = 6; cP.pipes[0].stages[6].status = 'open'; api.csApprSubmit(cP, cP.pipes[0], 6); api.appr.length = 0; cP.pipes[0].stages[6].appr.at = new Date(Date.now() - 180000).toISOString();
+let cP = mk(); cP.id = 'c_poll'; cP.pipes[0].cur = 6; cP.pipes[0].stages[6].status = 'open'; api.csApprSubmit(cP, cP.pipes[0], 6, 1000); api.appr.length = 0; cP.pipes[0].stages[6].appr.at = new Date(Date.now() - 180000).toISOString();
 api.pushContract(cP); api.setGw(() => Promise.resolve({ status: 200, body: { items: [] } })); api.csApprSync(cP, true); await tick(20);
 T('v384 2차 F4: 카드도 큐도 없고 2분 지남 → stage.appr 미전송(카드에 [상신] 다시)', cP.pipes[0].stages[6].appr.status === '미전송', cP.pipes[0].stages[6].appr.status);
 cP.pipes[0].stages[6].appr.status = '대기'; const cidP = cP.pipes[0].stages[6].appr.cid;
@@ -201,7 +202,7 @@ api.setGw(() => Promise.resolve({ status: 200, body: { items: [{ id: 'app', cid:
 T('v384 2차 F18 폴: 결정 20초 안이면 보류(대기 유지) · 60초 지난 승인은 적용(done·cur 7)', held && cP.pipes[0].stages[6].status === 'done' && cP.pipes[0].cur === 7, JSON.stringify({ held, st: cP.pipes[0].stages[6].status, cur: cP.pipes[0].cur }));
 api.popContract(); api.setGw(null);
 // 2차 F4 csApprDropped · F7/F11 csAlignTasksAll
-let cD = mk(); cD.id = 'c_drop'; cD.pipes[0].cur = 6; cD.pipes[0].stages[6].status = 'open'; api.csApprSubmit(cD, cD.pipes[0], 6); api.pushContract(cD); api.csApprDropped('con:c_drop|main|6', cD.pipes[0].stages[6].appr.cid);
+let cD = mk(); cD.id = 'c_drop'; cD.pipes[0].cur = 6; cD.pipes[0].stages[6].status = 'open'; api.csApprSubmit(cD, cD.pipes[0], 6, 1000); api.pushContract(cD); api.csApprDropped('con:c_drop|main|6', cD.pipes[0].stages[6].appr.cid);
 T('v384 2차 F4 csApprDropped: 4xx 폐기 → 미전송', cD.pipes[0].stages[6].appr.status === '미전송', '');
 api.popContract();
 let cG = mk(); cG.id = 'c_align'; cG.pipes[0].cur = 2; api.pushContract(cG); api.materializeStage(cG, cG.pipes[0], '2026-10-13'); const tG = api.tasks[api.tasks.length - 1]; cG.pipes[0].stages[2].status = 'done'; cG.pipes[0].stages[2].done_at = '2026-10-13'; cG.pipes[0].cur = 3; tG.status = 'review';
@@ -210,7 +211,7 @@ T('v384 2차 F7·F11 csAlignTasksAll: 단계 done인데 지시 review → done 1
 api.popContract();
 // 검토 J — 상신한 단계의 지시는 완료 요청으로 잠기고, 승인/완료로 advanceProc를 불러도 넘어가지 않는다
 let cL = mk(); cL.id = 'c_lock'; cL.client = '잠금'; const li = cL.pipes[0].stages.findIndex((s) => /계약서/.test(s.name)); cL.pipes[0].cur = li; api.pushContract(cL); api.materializeStage(cL, cL.pipes[0], '2026-10-13');
-const tL = api.tasks[api.tasks.length - 1]; api.csApprSubmit(cL, cL.pipes[0], li); const na0 = api.alerts.length; tL.status = 'done'; api.advanceProc(tL);
+const tL = api.tasks[api.tasks.length - 1]; api.csApprSubmit(cL, cL.pipes[0], li, 1000); const na0 = api.alerts.length; tL.status = 'done'; api.advanceProc(tL);
 T('v384 검토 J 잠금: 상신 → 지시 review("결재함 상신") · [완료]→advanceProc는 되돌림(review 유지·cur 그대로·안내 1회)', li >= 0 && tL.status === 'review' && /결재함 상신/.test(tL.done_by || '') && cL.pipes[0].cur === li && cL.pipes[0].stages[li].status === 'open' && api.alerts.length === na0 + 1 && /상신돼 있습니다/.test(api.alerts[api.alerts.length - 1]), JSON.stringify({ li, st: tL.status, by: tL.done_by, sst: cL.pipes[0].stages[li].status, cur: cL.pipes[0].cur, alerts: api.alerts.length - na0, last: api.alerts[api.alerts.length - 1] }));
 const nUn0 = api.alerts.length, tUn = (() => { const x = mk(); x.id = 'c_unsub'; x.pipes[0].cur = li; api.pushContract(x); api.materializeStage(x, x.pipes[0], '2026-10-13'); const t = api.tasks[api.tasks.length - 1]; t.status = 'done'; const r = api.advanceProc(t); api.popContract(); return { r, st: t.status, cur: x.pipes[0].cur }; })();
 T('v384 2차 F2 잠금 확대: 미상신 결재 단계도 advanceProc false·지시 review·cur 그대로·"상신이 필요" 안내', tUn.r === false && tUn.st === 'review' && tUn.cur === li && api.alerts.length === nUn0 + 1 && /상신이 필요합니다/.test(api.alerts[api.alerts.length - 1]), JSON.stringify(tUn));
@@ -1176,6 +1177,47 @@ T('준공·만기 칸: d3 없음 → "-" · 지난 날짜 → vs-dan · 완료 �
   const cDn = mkD('c_v427dn'); cDn.status = 'done';
   api.setTpl(null); api.setTplErr(Date.now()); const covN = V7.csStgGenCovered(cD, cD.pipes[0].stages[2], V7.csFlow(cD).st['main|2']); api.setTpl(null); api.setTplErr(0);
   T('v427 검토 ui-3·ui-6: 끝난 계약에도 다른 서류 만들기 · 양식 목록을 못 읽으면 단계 📄 서류를 숨기지 않음', /data-con-xlsx=/.test(V7.csMoreHtml(cDn)) && covN === false, String(covN));
+}
+
+{ // 31-C382 판 A1 검토 H: 새 길 표본(계약 번호 영숫자) — 상신(금액) → 결정 알림(csApprOnDecided) → csApprTake → 실제 csApprApply → 실제 conBillToRec·conBillNew·conBillLinkSoon·conBillLink(흉내 없이) → 서버가 만든 줄에 잇기
+  //   두 번째 인스턴스: 앞 스텁의 conBillToRec 흉내(billN++)만 실제 함수 묶음으로 바꿔 끼움 · 지어낸 계약('cA1x9'·'cA1x8'·'c_old1')
+  const STUB_BILL = 'function conBillToRec(){ billN++; }';
+  if (stubs.split(STUB_BILL).length !== 2) throw new Error('consheet 스텁 conBillToRec 자리가 한 곳이 아님');
+  const realBill = 'var receivables = [], loadRecN = 0; function loadReceivables(){ loadRecN++; return Promise.resolve(); } function saveRecCache(){} function renderReceivables(){} function scheduleRecSave(){} '
+    + fnOf('conBillToRec') + fnOf('conBillNew') + fnOf('conBillLinkSoon') + fnOf('conBillLinkAll') + fnOf('conBillLink')
+    + ' globalThis.__a1env = { rec: function(){ return receivables; }, loadN: function(){ return loadRecN; }, conBillLinkAll: conBillLinkAll, conBillNew: conBillNew };';
+  const cons2 = [];
+  const api2 = new Function('contracts', 'tasks', 'recs', apiBody(stubs.replace(STUB_BILL, () => realBill)))(cons2, [], []);
+  const E = globalThis.__a1env;
+  const mkN = (id) => { const x = mk(); x.id = id; x.client = '가짜발주'; x.title = '가짜공사'; x.pipes[0].cur = 6; x.pipes[0].stages[6].status = 'open'; return x; };
+  // ① 서버가 만든 줄이 이 기기 목록에 있음 → 확인 창 없이 잇기만 · 새 줄 없음
+  const cN = mkN('cA1x9'); cons2.push(cN); api2.setServer(null);
+  E.rec().push({ id: 'rcA1x9bill', con_id: 'cA1x9', amount: 1000, reviewed: { by: '관리', date: '2026-10-13' }, note: '계약 연동' });
+  const cf0 = api2.confirms.length, rn0 = E.rec().length;
+  const sub1 = api2.csApprSubmit(cN, cN.pipes[0], 6, 1000);
+  const ak = cN.pipes[0].stages[6].appr || {};
+  api2.csApprOnDecided({ id: 'apA1', ref: 'con:cA1x9|main|6', cid: ak.cid, status: '승인', decided_by: { name: '관리' }, decided_at: '2026-10-13T01:00:00Z', snap: { bill_amt: '1000' } }); await tick(400);
+  const s6n = cN.pipes[0].stages[6];
+  T('31-C382 판 A1 검토 H 새 길 표본(영숫자 계약 번호): 상신 금액 사본 1000 · 승인 → csApprTake·csApprApply 실제 → 단계 done·cur 7 · conBillNew 참 · 확인 창 0 · 새 줄 0 · 계약 rec_id = 서버 줄',
+    sub1 === true && String(ak.bill_amt) === '1000' && s6n.status === 'done' && cN.pipes[0].cur === 7 && E.conBillNew(cN) === true && api2.confirms.length === cf0 && E.rec().length === rn0 && cN.rec_id === 'rcA1x9bill',
+    JSON.stringify({ sub1, bill: ak.bill_amt, st: s6n.status, cur: cN.pipes[0].cur, nw: E.conBillNew(cN), cf: api2.confirms.length - cf0, rn: E.rec().length - rn0, rid: cN.rec_id || '' }));
+  // ② 줄이 아직 목록에 없음 → 기성 목록 다시 읽기 1회 · 비어 있으면 rec_id 빈 채 → 목록을 받은 뒤 보정(conBillLinkAll)이 이음(검토 F) · 확인 창 0
+  const cM = mkN('cA1x8'); cons2.push(cM);
+  api2.csApprSubmit(cM, cM.pipes[0], 6, 2000); const am = cM.pipes[0].stages[6].appr || {};
+  const ln0 = E.loadN(), cf1 = api2.confirms.length;
+  api2.csApprOnDecided({ id: 'apA2', ref: 'con:cA1x8|main|6', cid: am.cid, status: '승인', decided_by: { name: '관리' }, decided_at: '2026-10-13T01:00:00Z', snap: { bill_amt: '2000' } }); await tick(400);
+  const midEmpty = !cM.rec_id && E.loadN() === ln0 + 1;
+  E.rec().push({ id: 'rcA1x8bill', con_id: 'cA1x8', amount: 2000 }); E.rec().push({ id: 'rcA1x8billr1', con_id: 'cOther', amount: 1 });
+  const nAll = E.conBillLinkAll();
+  T('31-C382 판 A1 검토 F: 잇기 다시 읽기에서도 줄이 없으면 rec_id 빈 채(다시 읽기 1회·확인 창 0) → 기성 목록을 받은 뒤 conBillLinkAll이 이음(1건) · 이미 이어진 계약은 다시 세지 않음',
+    midEmpty && nAll === 1 && cM.rec_id === 'rcA1x8bill' && api2.confirms.length === cf1 && E.conBillLinkAll() === 0, JSON.stringify({ midEmpty, nAll, rid: cM.rec_id || '', cf: api2.confirms.length - cf1 }));
+  // ③ 옛 길 그대로: 영숫자 아닌 계약 번호(시나리오 결재 있어도 서버는 만들지 않음) → 확인 창 1 · 새 줄 1(화면) · 보정 대상 아님
+  const cO = mkN('c_old1'); cons2.push(cO);
+  api2.csApprSubmit(cO, cO.pipes[0], 6, 3000); const ao = cO.pipes[0].stages[6].appr || {};
+  const cf2 = api2.confirms.length, rn2 = E.rec().length;
+  api2.csApprOnDecided({ id: 'apA3', ref: 'con:c_old1|main|6', cid: ao.cid, status: '승인', decided_by: { name: '관리' }, decided_at: '2026-10-13T01:00:00Z' }); await tick(400);
+  T('31-C382 판 A1 옛 길 그대로(영숫자 아닌 계약 번호): conBillNew 거짓 · 승인 뒤 확인 창 1 · 화면이 새 줄 1',
+    E.conBillNew(cO) === false && api2.confirms.length === cf2 + 1 && E.rec().length === rn2 + 1 && !!cO.rec_id, JSON.stringify({ cf: api2.confirms.length - cf2, rn: E.rec().length - rn2 }));
 }
 
 console.log(fails ? '\n계약 시트 실행 검사 실패 ' + fails + '건' : '\n계약 시트 실행 검사 전 항목 통과'); process.exit(fails ? 1 : 0);

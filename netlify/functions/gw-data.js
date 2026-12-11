@@ -5274,6 +5274,7 @@ async function handleApprovalCreate(event, d, R) {
   if (selfDecide) {
     if (myT !== 'pm') return apprSelfDecideDeny(myT, R);   // 전결 = tier pm만(v321, 명시 등급 기준)
     if (APPR_SELF_DECIDE_EXCLUDE[kind0]) return jr(400, { status: 'REJECTED', error_code: 'SELF_DECIDE_KIND', request_id: R });
+    if (kind0 === '청구 검수' && refRaw.indexOf('con:') === 0) return jr(400, { status: 'REJECTED', error_code: 'SELF_DECIDE_KIND', request_id: R });   // 31-C382 판 A1 검토 C: 계약의 청구 검수는 전결 안 됨 — 결정 처리(approval_decide)를 거쳐야 기성 건이 생김(앱 기안 목록의 청구 검수는 ref 없음 → 종전 그대로)
   }
   // P1 판24-③ 3차 재검토(원천): 금액·종료일이 걸린 변경계약 단계(변경계약 줄 chg · 또는 계약 단계 aw 'amt')의 상신인데 사본(snap)이 없으면 받지 않는다 —
   //   사본 없는 카드는 승인돼도 계약 반영이 영영 거절돼(SNAP_UNBOUND) 멈췄다(옛 캐시 화면·배포 전 기기에 쌓인 상신 대기 줄). 앱은 4xx를 '미전송'으로 되돌려 다시 상신하게 한다(옛 판도 같은 길 — 카드가 안 생김)
@@ -5289,6 +5290,13 @@ async function handleApprovalCreate(event, d, R) {
     }
     if (needSnap) return jr(400, { status: 'REJECTED', error_code: 'SNAP_REQUIRED', hint: '화면을 새로 고친 뒤 다시 상신해 주세요(변경 금액·종료일 사본이 없는 옛 화면의 상신)', request_id: R });
   }
+  // 31-C382 판 A1: 계약의 청구 검수 상신은 청구 금액 사본(snap.bill_amt — 1 이상 정수)이 있어야 받는다. 승인 때 서버가 이 값으로 기성 건을 만든다(옛 화면·0원 상신은 4xx → 앱이 미전송으로 되돌림)
+  if (kind0 === '청구 검수' && refRaw.indexOf('con:') === 0 && !billAmtOf(d.snap)) return jr(400, { status: 'REJECTED', error_code: 'BILL_AMT_REQUIRED', hint: '화면을 새로 고친 뒤 청구 금액을 넣어 다시 상신해 주세요', request_id: R });
+  // 31-C382 판 A1 검토 A: 승인되면 기성 건이 되는 상신이라 대상이 실제 청구 단계인지 서버가 확인 — 계약·줄·단계가 있고 그 단계의 고유 종류(_lib/conappr ownKind)가 '청구 검수'여야 받음
+  if (kind0 === '청구 검수' && refRaw.indexOf('con:') === 0) {
+    const bt = await billRefCheck(store(DATA), refRaw);
+    if (!bt.ok) return jr(bt.http || 400, { status: bt.http === 500 ? 'ERROR' : 'REJECTED', error_code: bt.code, request_id: R });
+  }
   const r = await apprCreateItem(store(DATA), c.member, { kind: kind0, title: title, body: d.body, ref: d.ref, cid: d.cid, boss_up: !!d.boss_up, self_decide: selfDecide, tc: tc, snap: d.snap });
   if (!r.ok) return jr((r.http === 400 || r.http === 403 || r.http === 409) ? r.http : 500, { status: r.http === 400 ? 'REJECTED' : (r.http === 403 ? 'FORBIDDEN' : (r.http === 409 ? 'CONFLICT' : 'ERROR')), error_code: r.code, request_id: R });
   const out = { status: 'OK', id: r.id, request_id: R };
@@ -5302,6 +5310,115 @@ async function handleApprovalCreate(event, d, R) {
 // 입력 검증(title 비어있음·시스템 kind)은 호출자 몫. member = 기안자(훅에서는 등재한 직원). 반환 {ok,id,dedup|updated} / {ok:false,code}
 // P1 판24-③ 3차 재검토 B2: cid 멱등은 '같은 기안자·같은 대상(ref)의 재전송'만 흡수 — 남의 번호를 먼저 써서 그 사람의 상신을 엉뚱한 카드로 묶는 길을 막음
 function apprCidTaken(dup, member, o) { const rf = String(o.ref || '').slice(0, 60); return !!dup && ((dup.by && dup.by.id) !== (member && member.id) || (!!rf && String(dup.ref || '') !== rf)); }   // 대상 없이 온 재전송(ref 생략)은 같은 기안자면 종전대로 흡수
+// ---- 31-C382 판 A1 "청구 검수 한 번"(운영책임자 12/11 브리핑 판 A1) ----
+// 청구 금액 사본 — 1 이상 정수 글자(최대 13자리)만. 아니면 0
+function billAmtOf(snap) {
+  if (!snap || typeof snap !== 'object' || Array.isArray(snap)) return 0;
+  const s = String(snap.bill_amt == null ? '' : snap.bill_amt).trim();
+  if (!/^[0-9]{1,13}$/.test(s)) return 0;
+  const n = Number(s);
+  return (n > 0 && Number.isSafeInteger(n)) ? n : 0;   // 검토 A: 양의 정수 · 안전한 정수 범위(13자리 상한이 그 안)
+}
+// 검토 A: 계약 청구 검수 상신의 대상 확인 — 계약(지운 것 아님)·줄·단계가 있고 그 단계의 고유 종류(_lib/conappr ownKind — 신설 단계는 ak, 그 밖은 이름)가 '청구 검수'
+//   계약 문서를 못 읽음 = 500(앱 대기열이 다시 보냄) · 그 밖 = 400 BILL_REF_INVALID(앱이 버리고 알림)
+async function billRefCheck(st, refRaw) {
+  const m = /^con:([^|]+)\|([^|]+)\|(\d+)$/.exec(String(refRaw || ''));
+  if (!m) return { ok: false, http: 400, code: 'BILL_REF_INVALID' };
+  const rc = await blobGet(st, colKey('contracts'));
+  if (!rc.ok && rc.code !== 'NOT_FOUND') return { ok: false, http: 500, code: 'CON_READ_FAILED' };
+  const items = (rc.ok && rc.data && Array.isArray(rc.data.items)) ? rc.data.items : [];
+  const c = items.find(function (x) { return x && String(x.id) === m[1] && x.del !== 1; });
+  const p = (c && Array.isArray(c.pipes)) ? c.pipes.find(function (q) { return q && q.key === m[2]; }) : null;
+  const s = (p && Array.isArray(p.stages)) ? p.stages[Number(m[3])] : null;
+  if (!s || CONAPPR.ownKind(s) !== '청구 검수') return { ok: false, http: 400, code: 'BILL_REF_INVALID' };
+  return { ok: true };
+}
+// 기성 문서 읽기(못 읽음·깨진 꼴 = 실패 · 없음 = 빈 문서)
+async function billRecRead(st) {
+  const rr = await blobGet(st, colKey('receivables'));
+  let doc;
+  if (rr.ok && rr.data) doc = rr.data;
+  else if (!rr.ok && rr.code === 'NOT_FOUND') doc = { schema: 1, items: [] };
+  else return { ok: false, code: 'REC_READ_FAILED' };
+  if (!doc || typeof doc !== 'object' || !Array.isArray(doc.items)) return { ok: false, code: 'REC_BAD_SHAPE' };
+  return { ok: true, doc: doc };
+}
+// 결재 카드가 계약의 청구 검수인가(이 종류만 결정권자 = 관리자)
+function billKind(it) { return !!it && it.kind === '청구 검수' && String(it.ref || '').indexOf('con:') === 0; }
+// 결재 요청 푸시 대상(새 설정 칸 없음 — 있는 구분만): ① 배정표 'rec:'(미수 장기화 — 기성 쪽 줄) 담당이 재직 관리자이고 상신자가 아니면 그 한 사람
+//   ② 없으면 재직 관리자 중 운영책임자(tier pm)·대표(tier boss)가 아닌 사람 ③ 그래도 없으면 관리자 전원. 모두 상신자 빼고
+async function billReviewIds(st, tc, member) {
+  const me = member && member.id, adm = {};
+  (tc.adminIds || []).forEach(function (id) { adm[id] = 1; });
+  let w = '';
+  try { const as = await assignRead(st); const rr = (as.rules || {})['rec:']; w = rr && rr.who_id ? String(rr.who_id) : ''; } catch (e) { w = ''; }
+  if (w && adm[w] && w !== me && tc.pmIds.indexOf(w) < 0 && tc.bossIds.indexOf(w) < 0) return [w];   // 검토 D: 그 담당이 운영책임자·대표면 다음 갈래
+  const mg = (tc.adminIds || []).filter(function (id) { return id !== me && tc.pmIds.indexOf(id) < 0 && tc.bossIds.indexOf(id) < 0; });
+  if (mg.length) return mg;
+  return (tc.adminIds || []).filter(function (id) { return id !== me; });
+}
+// 승인 뒤 기성 한 줄 — 번호는 화면 csDetId("r", c, "bill", receivables, 살아 있는 줄)와 같은 규칙: 'r' + 계약 id + 'bill', 그 번호가 이미 있으면 'r1'·'r2'… 붙임
+//   지운 줄(del 1)의 번호는 건너뛰고 다음 회차 · 살아 있는 줄 = 그 줄(hit) · 계약 id가 영숫자 꼴이 아니면 화면은 무작위 번호 → 서버는 만들지 않음(skip)
+function billDetId(conId, items) {
+  const cid = String(conId == null ? '' : conId);
+  if (!/^[0-9a-zA-Z]+$/.test(cid)) return null;
+  const base = 'r' + cid + 'bill';
+  const byId = new Map();
+  (items || []).forEach(function (x) { if (x && typeof x.id === 'string' && !byId.has(x.id)) byId.set(x.id, x); });
+  for (let n = 0; n < 1000; n++) {
+    const id = n ? base + 'r' + n : base;
+    const x = byId.get(id);
+    if (!x) return { id: id, hit: null };
+    if (x.del !== 1) return { id: id, hit: x };
+  }
+  return null;
+}
+// 승인 처리 안에서 기성 컬렉션에 한 줄(계약 문서는 건드리지 않음). 반환 {ok, made|had|skip} / {ok:false, code}
+//   읽기 = 자동 지시 받기(handleAutotaskIngest)와 같은 꼴(못 읽음·깨진 꼴 = 쓰지 않음) → verSnapshot
+//   검토 B: 쓰기 = 결재 결정 저장과 같은 꼴 — 쓰기 직전 다시 읽어 그 위에 얹고, 쓴 뒤 다시 읽어 그 줄이 없으면(겹친 저장에 밀림) 한 번 더 · 끝내 없으면 실패(감사·화면 알림은 부르는 쪽)
+async function conBillRecMake(st, it, member) {
+  if (!billKind(it) || it.status !== '승인') return { ok: true, skip: 'KIND' };
+  const amt = billAmtOf(it.snap);
+  if (!amt) return { ok: true, skip: 'NO_AMT' };   // 금액 사본 없는 옛 카드(배포 전 상신) — 화면 종전 길(확인 창)이 만든다
+  const m = /^con:([^|]+)\|([^|]+)\|(\d+)$/.exec(String(it.ref || ''));
+  if (!m) return { ok: true, skip: 'REF' };
+  const rc = await blobGet(st, colKey('contracts'));
+  if (!rc.ok) return { ok: false, code: 'CON_READ_FAILED' };
+  const cons = (rc.data && Array.isArray(rc.data.items)) ? rc.data.items : [];
+  const c = cons.find(function (x) { return x && String(x.id) === m[1] && x.del !== 1; });
+  if (!c) return { ok: true, skip: 'NO_CONTRACT' };
+  const r0 = await billRecRead(st);
+  if (!r0.ok) return { ok: false, code: r0.code };
+  const live = function (items, id) { return items.some(function (x) { return x && String(x.id) === String(id) && x.del !== 1; }); };
+  if (c.rec_id && live(r0.doc.items, c.rec_id)) return { ok: true, had: String(c.rec_id) };
+  const k0 = billDetId(c.id, r0.doc.items);
+  if (!k0) return { ok: true, skip: 'ID' };
+  if (k0.hit) return { ok: true, had: k0.id };
+  await verSnapshot('receivables', r0.doc, member.name + '(결재 반영)', false);   // 문서함 결재 반영(264)과 같은 꼴 — 사람 결재라 매번 직전 상태 보존
+  const today = kstDayNow();
+  let mine = '';
+  for (let tries = 0; tries < 3; tries++) {
+    const fr = await billRecRead(st);   // 쓰기 직전 신선본(스냅샷 왕복 사이에 착지한 다른 저장을 지우지 않게) · 둘째부터는 쓴 뒤 확인
+    if (!fr.ok) return { ok: false, code: fr.code };
+    const items = fr.doc.items;
+    if (mine && live(items, mine)) break;   // 내 줄이 남아 있음 = 됨
+    if (tries === 2) return { ok: false, code: 'REC_LOST' };   // 두 번 써도 밀림
+    if (!mine && c.rec_id && live(items, c.rec_id)) return { ok: true, had: String(c.rec_id) };
+    const k = billDetId(c.id, items);
+    if (!k) return { ok: true, skip: 'ID' };
+    if (k.hit) return { ok: true, had: k.id };   // 그 사이 같은 번호 줄이 생김(다른 화면·다른 결정)
+    const line = { id: k.id, client: c.client || '', site: c.site || '', desc: (c.title || c.label || ''), co: ((c.type === 'asbestos' || c.type === 'demolition') ? 'con' : 'env'),
+      amount: amt, billed: today, invoice: false, paid: null, due_hint: '', note: '계약 연동', con_id: c.id, assignee: '', scope: [], task_id: null, mismatch: false, created: today, updated: today,
+      reviewed: { by: member.name, date: today } };
+    fr.doc.items.push(line);
+    fr.doc.updated_by = member.id; fr.doc.updated_at = Date.now();
+    const w = await blobSet(st, colKey('receivables'), fr.doc);
+    if (!w.ok) return { ok: false, code: w.code || 'STORAGE_WRITE_FAILED' };
+    mine = k.id;
+  }
+  try { await appendAudit({ ts: Date.now(), by: member.name, bid: member.id, col: 'receivables', ev: [{ op: '기성생성', id: mine, t: ('청구 검수 승인 · 계약 ' + c.id).slice(0, 80) }] }); } catch (e) {}
+  return { ok: true, made: mine };
+}
 async function apprCreateItem(st, member, o) {
   const title = String(o.title || '').trim().slice(0, 120);
   const kind0 = String(o.kind || '일반').slice(0, 20);
@@ -5392,6 +5509,7 @@ async function apprCreateItem(st, member, o) {
   // P1 판24-③ 재검토(11/15 — 원천): 계약 단계 상신(ref 'con:')의 변경 금액·종료일 사본 — 서버가 받은 값으로 카드에 적고(결재권자 화면에 보임) 이후 바꾸는 길이 없다(cid 멱등은 기존 카드 그대로·정정 흡수는 ab:·stmt:만).
   //   계약 저장 대조(_lib/conappr ④)가 단계의 appr.snap을 이 값과 맞춘다
   if (refIn.indexOf('con:') === 0 && o.snap && typeof o.snap === 'object' && !Array.isArray(o.snap)) item.snap = { chg_amt: String(o.snap.chg_amt == null ? '' : o.snap.chg_amt).slice(0, 30), chg_end: String(o.snap.chg_end == null ? '' : o.snap.chg_end).slice(0, 20) };
+  if (item.snap && kind0 === '청구 검수') item.snap.bill_amt = String(billAmtOf(o.snap) || '');   // 31-C382 판 A1: 청구 금액 사본도 같은 자리(승인 뒤 바꾸는 길 없음)
   if (grade) {
     item.grade = grade;
     item.to = (grade === 3) ? 'boss' : 'pm';   // ①·② 1단계는 PM 큐, ③은 즉시 대표 큐(v308 운반일지 하드코딩의 일반화)
@@ -5438,8 +5556,10 @@ async function apprCreateItem(st, member, o) {
   // 수신자(결재 3차 §4.3): 대표 큐(③·자동통과 ②·구건 운반일지)=대표(없으면 관리자 폴백) / ①·② 1단계=비대표 관리자(없으면 관리자 폴백) / 구건=관리자 전원(현행).
   // 운반일지만 전 기기(배치도 결정 ① 명시 예외 — 오피스PC 팝업+폰 병행), 그 외 종류는 우선기기 1발(결정 ③).
   // ③건의 PM 몫은 별도 발송 없음 — 대표행 발송이 push:log(알림함)에 남고 관리자는 알림함 전체를 보므로 그 줄이 "확인" 줄이 된다(v308 방식).
+  // 31-C382 판 A1: 계약의 청구 검수(PM 큐)는 결정권자 = 관리자(관리부 포함) — 요청 푸시는 관리부 쪽(billReviewIds)만, 운영책임자·대표 푸시 없음(알림함 줄은 위 v308 방식 그대로)
+  const billQ = item.kind === '청구 검수' && refIn.indexOf('con:') === 0 && !!item.grade && item.to === 'pm';
   try {
-    const ids = (apprBossOnly(item) ? tcBossOrAdmin(tc)
+    const ids = billQ ? await billReviewIds(st, tc, member) : (apprBossOnly(item) ? tcBossOrAdmin(tc)
       : (item.grade ? tcPmOrAdmin(tc) : tc.adminIds)).filter(function (id) { return id !== member.id; });
     await push.sendTo(ids, { title: '결재 요청: ' + title.slice(0, 40), body: '[' + item.kind + '] 기안 ' + member.name, url: './', tag: 'appr-' + item.id },
       item.kind === '운반일지' ? { ctx: tc } : { ctx: tc, primaryOnly: true });
@@ -5476,7 +5596,10 @@ async function handleApprovalDecide(event, d, R) {
   if (decision === '확인' && pre.kind !== '전결총정리') return jr(400, { status: 'REJECTED', error_code: 'CONFIRM_ONLY_SUMMARY', request_id: R });
   if (pre.kind === '전결총정리' && decision !== '확인') return jr(400, { status: 'REJECTED', error_code: 'SUMMARY_CONFIRM_ONLY', request_id: R });
   // ①·② 1단계(PM 큐)=tier pm만(v321 — 대표는 건별 관여 없음(① 정의), 관리자 등급 admin은 결재 전결 권한 없음). tier pm이 0명이면 관리자 전원에게 연다(교착 방지, BOSS_ONLY 폴백과 대칭)
-  if (preGrade && preQ === 'pm' && myT !== 'pm' && tc.pmIds.length) return jr(403, { status: 'FORBIDDEN', error_code: 'PM_ONLY', request_id: R });
+  // 31-C382 판 A1: 계약의 청구 검수(PM 큐)만 결정권자 = 관리자(관리부 포함 — 위 ADMIN_ONLY가 관리자를 거름). 단 운영책임자(tier pm)가 아닌 관리자가 자기 상신을 결정하는 길은 열지 않음(종전에도 막혀 있던 길)
+  const billOpen = !!preGrade && preQ === 'pm' && billKind(pre);
+  if (billOpen && myT !== 'pm' && tc.pmIds.length && pre.by && pre.by.id === c.member.id) return jr(403, { status: 'FORBIDDEN', error_code: 'SELF_DECIDE_DENIED', request_id: R });
+  if (preGrade && preQ === 'pm' && myT !== 'pm' && tc.pmIds.length && !billOpen) return jr(403, { status: 'FORBIDDEN', error_code: 'PM_ONLY', request_id: R });
   // ②라인 PM 단계는 보류 없음(§12-6 PM 동의) — 미룰 이유가 있으면 반려로 되돌리는 게 빠르다는 판단
   if (preGrade === 2 && preQ === 'pm' && decision === '보류') return jr(400, { status: 'REJECTED', error_code: 'HOLD_NOT_ALLOWED', request_id: R });
   await verSnapshot('approvals', rd.doc, c.member.name, false);   // 변형 전 시점 보존(복구 링)
@@ -5539,6 +5662,14 @@ async function handleApprovalDecide(event, d, R) {
     try { docReg = await docRegisterApply(st, [it], c.member); } catch (e) { docReg = { ok: false, code: 'EXC' }; }
     if (!docReg.ok) { try { await appendAudit({ ts: Date.now(), by: c.member.name, bid: c.member.id, col: 'documents', ev: [{ op: '등재반영실패', id: String(it.ref || '').slice(4), t: String(docReg.code || '') + ' · ' + String(it.title || '').slice(0, 40) + ' (다음 결재함 조회에서 재시도)' }] }); } catch (e) {} }
   }
+  // 31-C382 판 A1: 계약의 청구 검수 최종 승인 = 기성 컬렉션에 검수 ✓ 한 줄(계약 문서는 건드리지 않음 — 단계 진행은 화면 csApprOnDecided 길 그대로).
+  //   결재는 위에서 이미 확정 — 여기 실패는 결재를 되돌리지 않고 감사 '기성생성실패' + 응답 rec 'fail'(화면이 기성 탭 직접 등록 안내)
+  let billRec = null;
+  if (billKind(it) && !isPmStep && it.status === '승인') {
+    try { billRec = await conBillRecMake(st, it, c.member); }
+    catch (e) { billRec = { ok: false, code: 'EXC' }; }
+    if (!billRec.ok) { try { await appendAudit({ ts: Date.now(), by: c.member.name, bid: c.member.id, col: 'receivables', ev: [{ op: '기성생성실패', id: String(it.id), t: (String(billRec.code || '') + ' · 청구 검수 승인 뒤 기성 건 생성 실패(기성 탭에서 직접 등록)').slice(0, 80) }] }); } catch (e) {} }
+  }
   // 통지 라우팅(결재 3차 §4.2):
   //  ② 1단계 승인 → 대표 우선기기 1발(결재 요청) + 기안자는 알림함 줄만(푸시 없음 — 담당이 할 일이 없다)
   //  전결총정리 [확인] → 푸시 없음(§5 — 기안자가 시스템)
@@ -5562,7 +5693,8 @@ async function handleApprovalDecide(event, d, R) {
           (isSys || itGrade) ? { ctx: tc, primaryOnly: true } : { ctx: tc });   // 등급 건·자동상신 결과는 우선기기 1발(결정 ③), 구건은 현행(전 기기). ctx 재사용 — 결재 1건에 회원 전수 재스캔이 2~3회 붙던 것 제거
     }
   } catch (e) {}
-  return jr(200, Object.assign({ status: 'OK', id: it.id, decided: it.status, to: it.to, base: newBase, request_id: R }, apprAuFail ? { audit: false } : {}));   // C251: 정상 때는 칸 없음(응답 종전 그대로)
+  return jr(200, Object.assign({ status: 'OK', id: it.id, decided: it.status, to: it.to, base: newBase, request_id: R }, apprAuFail ? { audit: false } : {},
+    billRec ? { rec: billRec.ok ? (billRec.made ? 'made' : (billRec.had ? 'had' : 'skip')) : 'fail' } : {}));   // C251: 정상 때는 audit 칸 없음(응답 종전 그대로) · 31-C382 판 A1: 계약 청구 검수 최종 승인 때만 rec 칸
 }
 
 // ---- 계약 첨부파일(석면조사서 등) — Blobs 저장 + 서버측 텍스트 추출 ----
