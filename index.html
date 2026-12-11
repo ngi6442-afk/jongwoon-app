@@ -3214,7 +3214,8 @@
 
 <div class="modal-backdrop" id="leaveBackdrop">
   <div class="modal">
-    <h3>휴가 신청</h3>
+    <h3 id="lvTitle">휴가 신청</h3>
+    <div id="lvEditNote" style="display:none;font-size:13px;color:var(--sub);line-height:1.5;margin-bottom:8px;"></div>
     <span class="fld-label">유형</span>
     <select id="lvType">
       <option value="annual">연차</option>
@@ -8431,8 +8432,8 @@
   document.getElementById("loaSave").addEventListener("click", saveLoa);
   document.getElementById("loaCancel").addEventListener("click", function(){ document.getElementById("loaBackdrop").classList.remove("show"); });
   document.getElementById("loaBackdrop").addEventListener("click", function(e){ if(e.target===this) this.classList.remove("show"); });
-  document.getElementById("lvSave").addEventListener("click", saveLeaveApply);
-  document.getElementById("lvCancel").addEventListener("click", function(){ document.getElementById("leaveBackdrop").classList.remove("show"); });
+  document.getElementById("lvSave").addEventListener("click", function(){ if(lvEditId) saveLeaveEdit(); else saveLeaveApply(); });   // 45-C381: 같은 창의 수정 모드(관리자 [수정])
+  document.getElementById("lvCancel").addEventListener("click", function(){ leaveEditClose(); });
   document.getElementById("lvType").addEventListener("change", function(){ var half=isPartialLeave(this.value); var e=document.getElementById("lvEnd"); e.disabled=half; if(half) e.value=document.getElementById("lvStart").value; });
   document.getElementById("conStartBackdrop").addEventListener("click", function(e){ if(e.target===this) this.classList.remove("show"); });
   document.getElementById("docAddBtn").addEventListener("click", function(){ openDocModal(null); });
@@ -20342,8 +20343,10 @@
         if(eff>=todayStr() || dback<=3) ctrl += '<button class="mini-btn" data-lv-cxreq="'+l.id+'">취소 요청</button>';
       }
     }
+    if(typeof leaveEditCtl==="function") ctrl += leaveEditCtl(l);   // 45-C381 관리자 [수정](대기·승인 휴가)
     var title = esc(nm)+' · '+esc(leaveTypeLabel(l.type))+' '+(l.days||0)+'일 '+chip+leaveTestChip(l);   // P1 판9 ④ 시험 계정 칩
-    return '<div class="item"><div class="item-body"><div class="item-title">'+title+'</div><div class="item-meta"><span>'+esc(period)+'</span>'+(l.reason?'<span>'+esc(l.reason)+'</span>':'')+(l.approver?'<span class="author-chip">'+esc(dispName(l.approver))+'</span>':'')+'</div></div><div class="task-ctrl">'+ctrl+'</div></div>';
+    if(typeof leaveEditedChip==="function") title += leaveEditedChip(l);   // 45-C381 '수정됨' 칩(누르면 고치기 전 값)
+    return '<div class="item"><div class="item-body"><div class="item-title">'+title+'</div><div class="item-meta"><span>'+esc(period)+'</span>'+(l.reason?'<span>'+esc(l.reason)+'</span>':'')+(l.approver?'<span class="author-chip">'+esc(dispName(l.approver))+'</span>':'')+'</div>'+(typeof leaveEditsHtml==="function"?leaveEditsHtml(l):"")+'</div><div class="task-ctrl">'+ctrl+'</div></div>';
   }
   // 사직·휴직 공통 면담 라인: 근로자 면담신청 → 관리자 면담완료 → 근로자 본신청 → 관리자 승인
   var REQ_LINE = {
@@ -20420,6 +20423,9 @@
     wire("data-rs-reject", function(id){ if(!isAdmin()) return; var l=findLeave(id); if(!l) return; var cfg=REQ_LINE[l.type]||REQ_LINE.resign; if(confirm(cfg.rejectConfirm)) setLeaveStatus(id,"rejected"); });
     // P1 판39(C182): 관리자가 승인 전에 휴직 종류를 고침(승인 줄 고르기) — 승인하면 이 종류가 인사기록에 들어감
     Array.prototype.forEach.call(host.querySelectorAll("[data-rs-kind]"),function(el){ el.addEventListener("change",function(){ loaKindSet(el.getAttribute("data-rs-kind"), el.value); }); });
+    // 45-C381: 관리자 [수정] → 신청 창을 수정 모드로 · '수정됨' 칩 → 고치기 전 값 펼침/접음(화면만)
+    wire("data-lv-edit", function(id){ leaveEditOpen(id); });
+    wire("data-lv-hist", function(id){ lvHistOpen[id]=!lvHistOpen[id]; renderLeaves(); });
   }
   function loaKindSet(id, k){
     if(!isAdmin() || !LOA_KIND[k]) return false;
@@ -20509,6 +20515,7 @@
     switchTab("leave"); renderLeaves(); renderDashboard();
   }
   function openLeaveApply(){
+    lvEditId=null; leaveEditMode(false); document.getElementById("lvEnd").disabled=false;   // 45-C381: 수정 모드로 열었던 창을 신청 창으로 되돌림
     document.getElementById("lvType").value="annual";
     document.getElementById("lvStart").value=todayStr();
     document.getElementById("lvEnd").value=todayStr();
@@ -20532,6 +20539,92 @@
     document.getElementById("leaveBackdrop").classList.remove("show");
     renderLeaves(); renderDashboard();
   }
+  // @leave-edit-start
+  // 45-C381(12/11 운영책임자 "휴가수정 기능이 없는 걸로 알고있는데 … 관리자기능이든 만들어놔야될듯" · 브리핑 판 C): 관리자 [수정] — 종류·날짜·사유
+  //   대상 = 지우지 않은 대기·승인 휴가(취소 요청 중 포함) · 사직·휴직·반려 줄은 아님 · 상태·승인자는 그대로(수정이 승인을 되돌리지 않음)
+  //   창 = 휴가 신청 창(leaveBackdrop)을 수정 모드로(lvEditId) · 일수 = leaveDays(신청과 같은 함수 — 달력 날수, 반차·반반차는 표 값) · 종류 = 신청 창의 목록 그대로
+  //   기록 = 줄의 edits[{ at(KST 분), by, by_id, prev: { type, start, end, days, reason } }] (최근 LEAVE_EDITS_MAX개) — 비관리자의 edits 쓰기는 서버가 버림(_lib/leaveguard LEAVE_ADMIN_F)
+  //   본인 알림 = 서버 notifyLeaves(관리자가 남의 줄을 고친 저장 뒤 · 날짜·종류만) · 감사 = 저장 diff('수정') · 남은 연차는 매번 계산이라 고친 줄을 바로 읽음
+  //   (읽는 자리 전수 표 = 09_조사_문서/45_Phase1_자료_20261113/C381_휴가수정_1211/01_전수표_1211.md — 급여는 휴가를 읽지 않음)
+  var lvEditId = null, lvHistOpen = {};
+  var LEAVE_EDIT_F = ["type", "start", "end", "days", "reason"], LEAVE_EDITS_MAX = 20;
+  function leaveEditable(l){ return !!l && l.del!==1 && l.type!=="resign" && l.type!=="loa" && (l.status==="pending" || l.status==="approved"); }
+  function leaveEditCtl(l){ return (isAdmin() && leaveEditable(l)) ? '<button class="mini-btn" data-lv-edit="'+esc(l.id)+'">수정</button>' : ''; }
+  function leavePeriodTxt(x){ return (x && isDate(x.start)) ? (x.start + (x.end && x.end!==x.start ? " ~ " + x.end : "")) : ""; }
+  function leaveEditedChip(l){ var n=(l && Array.isArray(l.edits)) ? l.edits.length : 0; return n ? ' <span class="review-chip" data-lv-hist="'+esc(l.id)+'" style="cursor:pointer;" title="눌러서 고치기 전 값을 봅니다">수정됨'+(n>1?' '+n:'')+'</span>' : ''; }
+  function leaveEditsHtml(l){
+    if(!l || !lvHistOpen[l.id] || !Array.isArray(l.edits) || !l.edits.length) return "";
+    return '<div class="item-meta lv-edits">'+l.edits.slice().reverse().map(function(e){ var p=(e && e.prev) || {};
+      return '<span>'+esc(String((e && e.at) || ""))+' '+esc(dispName((e && e.by) || ""))+' 고침 — 전: '+esc(leaveTypeLabel(p.type))+' '+esc(leavePeriodTxt(p))+' '+esc(String(p.days==null?"":p.days))+'일'+(p.reason?' · 사유 '+esc(p.reason):'')+'</span>'; }).join("")+'</div>';
+  }
+  function leaveEditMode(on, l){
+    var t=document.getElementById("lvTitle"), b=document.getElementById("lvSave"), n=document.getElementById("lvEditNote");
+    if(t) t.textContent = on ? "휴가 수정" : "휴가 신청";
+    if(b) b.textContent = on ? "수정 저장" : "신청";
+    if(n){ n.style.display = on ? "" : "none"; n.textContent = (on && l) ? ((dispName(memberName(l.member_id))||l.member_name||"")+" · "+(l.status==="approved" ? "승인된 휴가 — 고쳐도 승인 상태는 그대로입니다." : "승인 대기 휴가입니다.")+" 고친 기록(누가·언제·고치기 전 값)이 이 줄에 남"+(l.member_id===getMemberId() ? "습니다." : "고, 본인에게 알림이 갑니다(날짜·종류만).")) : ""; }
+  }
+  function leaveEditOpen(id){
+    if(!isAdmin()) return false;
+    var l=findLeave(id); if(!leaveEditable(l)) return false;
+    var g=function(k){ return document.getElementById(k); }, half=isPartialLeave(l.type);
+    lvEditId=l.id;
+    g("lvType").value=l.type; g("lvStart").value=l.start||""; g("lvEnd").value=half ? (l.start||"") : (l.end||l.start||""); g("lvEnd").disabled=half; g("lvReason").value=l.reason||"";
+    leaveEditMode(true, l);
+    g("leaveBackdrop").classList.add("show");
+    return true;
+  }
+  function leaveEditClose(){ lvEditId=null; leaveEditMode(false); var bd=document.getElementById("leaveBackdrop"); if(bd) bd.classList.remove("show"); }
+  // 고친 뒤 남은 연차(예정 포함 뺀 값) — 그 줄을 잠깐 고친 값(승인으로 셈)으로 바꿔 leaveRemaining을 그대로 돌림 · 연차 쓰는 종류가 아니거나 연차수당 포함 근로자면 null
+  function leaveEditLeft(l, nv){
+    var m=findMember(l.member_id); if(!m || m.annual_paid || !isAnnualUse(nv)) return null;
+    var keep={ type:l.type, start:l.start, end:l.end, days:l.days, status:l.status };
+    try { l.type=nv.type; l.start=nv.start; l.end=nv.end; l.days=nv.days; l.status="approved"; var r=leaveRemaining(l.member_id); return Math.round((r.grant-r.used-(r.scheduled||0))*100)/100; }
+    catch(e){ return null; }
+    finally { Object.keys(keep).forEach(function(k){ if(keep[k]===undefined) delete l[k]; else l[k]=keep[k]; }); }
+  }
+  // 고친 값 검사 — 막는 것: 없는 종류·시작일 없음·틀린 종료일·종료 < 시작·사유 없음·바뀐 것 없음 · 경고(막지 않음): 지난 달이 걸림(급여·월 총정리는 안 따라옴)·고친 뒤 남은 연차 음수
+  function leaveEditCheck(l, type, start, endRead, reason, today){
+    if(!LEAVE_TYPES.some(function(t){ return t[0]===type; })) return { ok:false, why:"종류를 고르세요." };
+    if(!isDate(start)) return { ok:false, why:"시작일을 선택하세요." };
+    var end=start;
+    if(!isPartialLeave(type)){ if(!endRead || !endRead.ok) return { ok:false, why:"종료일 — "+((endRead && endRead.why) || "날짜를 확인하세요.") }; end=endRead.v||start; }
+    if(end<start) return { ok:false, why:"종료일이 시작일보다 빠릅니다." };
+    reason=String(reason==null?"":reason).trim(); if(!reason) return { ok:false, why:"사유를 입력하세요." };
+    var nv={ type:type, start:start, end:end, days:leaveDays(type,start,end), reason:reason };
+    if(LEAVE_EDIT_F.every(function(k){ return String(l[k]==null?"":l[k])===String(nv[k]); })) return { ok:false, why:"바뀐 것이 없습니다." };
+    var warn=[], ym=String(today||"").slice(0,7);
+    if([l.start, l.end, nv.start, nv.end].some(function(d){ return isDate(d) && d.slice(0,7)<ym; })) warn.push("지난 달이 걸린 휴가입니다 — 급여대장(확정한 달 포함)과 월 전결 총정리 카드는 휴가 기록을 읽지 않아 이 수정을 따라 바뀌지 않습니다. 그 달 급여에 손으로 넣은 값이 있으면 급여 탭에서 직접 확인하세요.");
+    var left=leaveEditLeft(l, nv);
+    if(left!==null && left<0) warn.push("고친 뒤 남은 연차가 "+left+"일입니다(예정 포함) — 막지 않고 저장합니다.");
+    return { ok:true, nv:nv, warn:warn };
+  }
+  function leaveEditApply(l, nv, who, whoId, at, today){
+    var prev={}; LEAVE_EDIT_F.forEach(function(k){ if(l[k]!==undefined) prev[k]=l[k]; });
+    var ed=Array.isArray(l.edits) ? l.edits.slice() : [];
+    ed.push({ at:at, by:who, by_id:whoId, prev:prev });
+    if(ed.length>LEAVE_EDITS_MAX) ed=ed.slice(-LEAVE_EDITS_MAX);
+    l.edits=ed;
+    LEAVE_EDIT_F.forEach(function(k){ l[k]=nv[k]; });
+    l.updated=today;
+    return l;
+  }
+  function saveLeaveEdit(){
+    if(!isAdmin()) return false;
+    var l=findLeave(lvEditId);
+    if(!leaveEditable(l)){ alert("이 휴가는 지금 고칠 수 없습니다(반려·철회·취소됐거나 다른 기기에서 바뀌었습니다)."); leaveEditClose(); renderLeaves(); return false; }
+    var g=function(k){ return document.getElementById(k); };
+    var ck=leaveEditCheck(l, g("lvType").value, g("lvStart").value, dateFieldRead(g("lvEnd")), g("lvReason").value, todayStr());
+    if(!ck.ok){ alert(ck.why); return false; }
+    var nv=ck.nv, self=(l.member_id===getMemberId());
+    if(!confirm("이 휴가를 고칠까요?\n전: "+leaveTypeLabel(l.type)+" "+leavePeriodTxt(l)+" ("+(l.days||0)+"일)\n후: "+leaveTypeLabel(nv.type)+" "+leavePeriodTxt(nv)+" ("+nv.days+"일)"
+      +(l.status==="approved" ? "\n승인 상태는 그대로입니다." : "")+(self ? "" : "\n본인에게 알림이 갑니다(날짜·종류만).")+(ck.warn.length ? "\n\n⚠ "+ck.warn.join("\n⚠ ") : ""))) return false;
+    leaveEditApply(l, nv, myName()||"관리자", myId(), new Date(Date.now()+9*3600000).toISOString().slice(0,16).replace("T"," "), todayStr());
+    scheduleLeavesSave();
+    leaveEditClose();
+    renderLeaves(); renderDashboard(); if(currentTab==="cal") renderCalendar();
+    return true;
+  }
+  // @leave-edit-end
 
   // ---- 가족친화인증 실적 대장 (family) — 혁신⑧ 확정사양(2026-08-19): 관리자 대장 + 분기 리포트 ----
   // 4종 유형만 기록(시차출퇴근/조기퇴근/교육/건강검진비). 연차 소진율은 휴가(leaves)에서 자동 집계 — 입력 없음.

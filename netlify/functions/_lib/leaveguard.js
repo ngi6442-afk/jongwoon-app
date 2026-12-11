@@ -48,7 +48,8 @@ function leavesView(me, items, members) {
   return out;
 }
 // 관리자만 쓰는 칸(앱 setLeaveStatus·면담완료·취소 승인/반려가 쓰는 칸 + 신청자·이름) — 본인 대기 줄에서도 서버 원본
-const LEAVE_ADMIN_F = { status: 1, stage: 1, approver: 1, approved_at: 1, interview_at: 1, interviewer: 1, cancel_approver: 1, cancel_req: 1, cancel_req_at: 1, applied_at: 1, member_id: 1, member_name: 1, _view: 1 };
+//   45-C381: edits(관리자 [수정]의 수정 기록 — 누가·언제·고치기 전 값)도 관리자 칸 — 본인 대기 줄에 꾸며 넣지 못하게(새 줄의 edits는 leavesRebuild가 버림)
+const LEAVE_ADMIN_F = { status: 1, stage: 1, approver: 1, approved_at: 1, interview_at: 1, interviewer: 1, cancel_approver: 1, cancel_req: 1, cancel_req_at: 1, applied_at: 1, member_id: 1, member_name: 1, _view: 1, edits: 1 };
 // 본인 줄 하나 지키기(a = 서버 원본 · b = 보낸 줄). 앱이 본인에게 허용하는 고침(전수 표 ㉠)만 보낸 값:
 //   승인 줄 = [취소 요청](cancel_req true·cancel_req_at·updated — 아직 취소 요청 전이고 지운 줄이 아닐 때) 말고는 원본 · 반려 줄 = 원본
 //   사직·휴직 대기 줄이 면담 신청(interview_req) 다음 단계로 간 것(승인 절차 진행) = [취소](del 1·updated)·면담완료 → 본신청(stage resign_req·applied_at·updated) 말고는 원본
@@ -95,6 +96,7 @@ function leavesRebuild(me, oldItems, items) {
     if (a) { const g = leaveOwnGuard(a, b); if (!sameRow(g, b)) keep(b); own.push(g); return; }
     let s = noView(b);
     if (s.status === 'approved') s = Object.assign({}, s, { status: 'pending' });
+    if (hasOwn(s, 'edits')) { s = Object.assign({}, s); delete s.edits; }   // 45-C381: 새 신청 줄에 수정 기록을 꾸며 넣지 못함(관리자 칸)
     if (hasOwn(s, 'member_name') && s.member_name !== String(me.name || '')) s = Object.assign({}, s, { member_name: String(me.name || '') });
     if (!sameRow(s, b)) keep(b);
     own.push(s);

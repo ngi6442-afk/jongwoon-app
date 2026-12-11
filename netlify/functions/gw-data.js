@@ -3185,7 +3185,14 @@ async function notifyLeaves(st, oldItems, newItems, member) {
   const oldBy = {}; (oldItems || []).forEach(function (o) { if (o && o.id) oldBy[o.id] = o; });
   const fresh = (newItems || []).filter(function (x) { return x && x.id && x.status === 'pending' && x.del !== 1 && !oldBy[x.id]; });
   const decided = (newItems || []).filter(function (x) { const o = x && x.id && oldBy[x.id]; return o && o.status === 'pending' && (x.status === 'approved' || x.status === 'rejected') && x.member_id; });
-  if (!fresh.length && !decided.length) return out;
+  // 45-C381: 관리자가 남의 대기·승인 휴가의 종류·날짜·사유를 고친 저장 → 본인 1발(종류·날짜만 — 사유 글은 싣지 않음) · 본인 휴가를 고친 관리자에게는 안 보냄 · 설정 = 승인·반려 알림 칸(leave_result)
+  //   고친 뒤 곧바로 승인해 한 저장에 같이 실린 것(앱 저장 1.2초 묶음)도 수정 알림을 따로 보냄(승인 알림과 둘) · 반려·지움으로 끝난 줄은 수정 알림 없음
+  const edited = (member && member.admin) ? (newItems || []).filter(function (x) {
+    const o = x && x.id && oldBy[x.id];
+    return o && x.member_id && x.member_id === o.member_id && x.member_id !== member.id && x.del !== 1 && o.del !== 1 && (o.status === 'pending' || o.status === 'approved') && (x.status === 'pending' || x.status === 'approved')
+      && LEAVE_EDIT_F.some(function (k) { return String(o[k] == null ? '' : o[k]) !== String(x[k] == null ? '' : x[k]); });
+  }) : [];
+  if (!fresh.length && !decided.length && !edited.length) return out;
   const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   const tc = await push.tierCtx();
   if (nf.events.leave_request === 'admins' && fresh.length) {
@@ -3195,7 +3202,18 @@ async function notifyLeaves(st, oldItems, newItems, member) {
   if (nf.events.leave_result === 'applicant' && decided.length) {
     for (const x of decided) { try { await push.sendTo([String(x.member_id)], { title: '휴가 ' + (x.status === 'approved' ? '승인됨' : '반려됨'), body: '휴가 탭에서 확인하세요.', url: './', tag: 'leave-res-' + x.id }, { ctx: tc, primaryOnly: true, by: (member && member.name) || '' }); out.res++; } catch (e) {} }
   }
+  if (nf.events.leave_result === 'applicant' && edited.length) {
+    for (const x of edited) { try { await push.sendTo([String(x.member_id)], { title: '휴가 수정됨', body: leaveEditPushBody(oldBy[x.id], x), url: './', tag: 'leave-edit-' + x.id }, { ctx: tc, primaryOnly: true, by: (member && member.name) || '' }); out.edit = (out.edit || 0) + 1; } catch (e) {} }
+  }
   return out;
+}
+// 45-C381: 관리자 [수정] 알림 — 앱 LEAVE_TYPES와 같은 이름(uismoke '45-C381'이 대조) · 본문 = '연차 2026-12-01 → 오전반차 2026-12-03'(종류·기간만) · 사유만 고쳤으면 '사유를 고쳤습니다'
+const LEAVE_EDIT_F = ['type', 'start', 'end', 'reason'];
+const LEAVE_TYPE_KO = { annual: '연차', half_am: '오전반차', half_pm: '오후반차', quarter_am: '오전 반반차', quarter_pm: '오후 반반차', sick: '병가', family: '경조', etc: '기타' };
+function leaveEditPushBody(o, x) {
+  const one = function (l) { const t = Object.prototype.hasOwnProperty.call(LEAVE_TYPE_KO, l.type) ? LEAVE_TYPE_KO[l.type] : '휴가'; const s = String(l.start || ''), e = String(l.end || ''); return t + ' ' + s + (e && e !== s ? '~' + e : ''); };
+  const a = one(o), b = one(x);
+  return (a === b ? '사유를 고쳤습니다' : (a + ' → ' + b)) + ' — 휴가 탭에서 확인하세요.';
 }
 // C185 판2(ⓙ 1): opts.tag = 알림 꼬리표 머리(기본 'auto-new' — 실행기 지시는 'auto-srv'라 같은 날 같은 담당의 일반 자동 지시 알림을 덮지 않음) · opts.seen = 보낸 담당 id를 모으는 표(응답 사람 수를 한 번만 세게)
 async function notifyAutoCreated(st, items, by, opts) {

@@ -27781,10 +27781,10 @@ try {
     const FT = ["`BILL_AMT_REQUIRED`", "`BILL_REF_INVALID`", "`SELF_DECIDE_DENIED`", "conBillLinkAll", "원장 31-C382"];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const MAN = "(2026-12 v605부터) 위처럼 묻는 것은 이 판 전에 올린 상신만";
-    const ok = /기준: v605 \(2026-12-11\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 6 && gate.length === 2 && scr.length === 4 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 605 && ftv.length > 0 && mF.length === 0 && cb.length === 6 && gate.length === 2 && scr.length === 4 && !cb.some((l) => /\(PM/.test(l))
       && d.man.indexOf(MAN) > 0
       && d.cl.indexOf('**31-C382 판 A1(v605') > 0
-      && /SHELL_CACHE = 'jw-shell-v605'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 605;
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
   };
   const r605 = chk605(D605);
@@ -27796,6 +27796,156 @@ try {
   T('v605 문서·판 번호(정확 검사): FEATURES 기준 v605 (2026-12-11)·v605 절(31-C382 판 A1) · TESTLIST v605 칸 6(화면·운영 확인 4 · 게이트 [x] 2) · MANUAL 청구 검수 상신·결정·기성 자동 등록 문장(내부 이름 0) · CLAUDE.md 한 줄 · sw jw-shell-v605 · 결함 사본(기준 줄·sw·FEATURES 낱말·MANUAL·CLAUDE.md·게이트 칸) 모두 ✗',
     r605.ok && M605.every((v) => v === false), JSON.stringify({ r: r605.info, mut: M605 }));
 } catch (e) { console.log('  (v605 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── 45-C381 판 C 휴가 수정(관리자 — 운영책임자 12/11 브리핑 판 C · 앱 쪽): 휴가 줄 [수정] = 관리자·대기/승인 줄만 · 신청 창을 수정 모드로 · 일수 = leaveDays · 상태 그대로 · 수정 기록 · 남은 연차는 고친 줄을 바로 읽음
+//   (실행 — 실제 @leave-edit 구간 전부 + leaveRowHtml·leaveDays·leaveRemaining·annualPeriod·computeAnnual·serviceInfo·annualExpired · 대역은 회원·창 칸·저장·그리기) · 서버 알림·가드는 servertest '45-C381'
+try {
+  const fnC = (src, name) => { const i = src.indexOf('  function ' + name + '('); if (i < 0) throw new Error('함수 없음: ' + name); let d = 0, st = false; for (let j = i; j < src.length; j++) { const ch = src[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return src.slice(i, j + 1); } } throw new Error('중괄호 짝 안 맞음: ' + name); };
+  const blkC = (src, a, b) => { const i = src.indexOf(a), j = src.indexOf(b); if (i < 0 || j < i) throw new Error('구간 없음: ' + a); return src.slice(i, j); };
+  const lineC = (src, head) => { const i = src.indexOf(head); if (i < 0) throw new Error('줄 없음: ' + head); return src.slice(i, src.indexOf('\n', i)); };
+  const mutC = (from, to) => { if (html.split(from).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + from.slice(0, 60)); return html.replace(from, () => to); };
+  let ENVC = null;
+  const mkC = (H) => new Function('ENV', [
+    'var leaves = ENV.leaves, currentTab = "leave";',
+    'function el(id){ var e = ENV.els[id]; if (!e) e = ENV.els[id] = { value: "", disabled: false, textContent: "", style: {}, cls: {} }; if (!e.classList) e.classList = { add: function(c){ e.cls[c] = 1; }, remove: function(c){ delete e.cls[c]; } }; return e; }',
+    'var document = { getElementById: el };',
+    'function isAdmin(){ return !!ENV.me.admin; } function getMemberId(){ return ENV.me.id; } function myName(){ return ENV.me.name; } function myId(){ return ENV.me.id; } function todayStr(){ return ENV.today; }',
+    'function findMember(id){ for (var i = 0; i < ENV.members.length; i++) if (ENV.members[i].id === id) return ENV.members[i]; return null; } function memberName(id){ var m = findMember(id); return m ? m.name : ""; } function dispName(x){ return x; }',
+    'function esc(s){ return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); } function isDate(v){ return typeof v === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(v); }',
+    'function dateFieldRead(e){ return ENV.badEnd ? { ok: false, why: "날짜 꼴" } : { ok: true, v: String(e.value || "") }; }',
+    'function confirm(m){ ENV.confirms.push(m); return ENV.confirmAns; } function alert(m){ ENV.alerts.push(m); }',
+    'function scheduleLeavesSave(){ ENV.saves++; } function renderLeaves(){ ENV.renders++; } function renderDashboard(){} function renderCalendar(){}',
+    'function reqLineRowHtml(){ return "REQ"; } function leaveTestChip(){ return ""; }',
+    lineC(H, '  var LEAVE_TYPES = '), lineC(H, '  var LEAVE_PARTIAL = '),
+    fnC(H, 'isPartialLeave'), fnC(H, 'leaveTypeLabel'), fnC(H, 'findLeave'), fnC(H, 'liveLeaves'), fnC(H, 'leaveDays'), fnC(H, 'serviceInfo'), fnC(H, 'computeAnnual'), fnC(H, 'fiscalAnnual'), fnC(H, 'fmtYMD'),
+    fnC(H, 'annualPeriod'), fnC(H, 'isAnnualUse'), fnC(H, 'annualExpired'), fnC(H, 'leaveRemaining'),
+    blkC(H, '  // @leave-late-start', '  // @leave-late-end'), fnC(H, 'leaveRowHtml'), blkC(H, '  // @leave-edit-start', '  // @leave-edit-end'),
+    'return { row: leaveRowHtml, open: leaveEditOpen, save: saveLeaveEdit, close: leaveEditClose, check: leaveEditCheck, chip: leaveEditedChip, hist: leaveEditsHtml, left: leaveRemaining, histOpen: lvHistOpen, editId: function(){ return lvEditId; } };'].join('\n'))(ENVC);
+  // 지어낸 회원·휴가: 직원 e1 입사 2020-03-01(입사일 기준 → 사용기간 2026-03-01 ~ 2027-03-01) · 오늘 2026-12-11
+  const MEMC = () => [{ id: 'e1', name: '직원가짜C', hire_date: '2020-03-01' }, { id: 'a1', name: '관리가짜C', admin: true, hire_date: '2019-01-01' }, { id: 'e2', name: '직원가짜D', hire_date: '2020-03-01', annual_days: 1 }];
+  const LVC = () => [
+    { id: 'c1', member_id: 'e1', type: 'annual', start: '2026-12-01', end: '2026-12-02', days: 2, reason: '지어낸사유', status: 'approved', approver: '관리가짜C', updated: '2026-11-30' },
+    { id: 'c2', member_id: 'e1', type: 'annual', start: '2026-12-28', end: '2026-12-28', days: 1, reason: '지어낸사유2', status: 'pending', approver: '', updated: '2026-12-01' },
+    { id: 'c3', member_id: 'e1', type: 'annual', start: '2026-12-15', end: '2026-12-15', days: 1, reason: '반려건', status: 'rejected', approver: '관리가짜C', updated: '2026-12-01' },
+    { id: 'c4', member_id: 'e1', type: 'resign', start: '2026-12-31', end: '2026-12-31', days: 0, reason: '', status: 'pending', stage: 'interview_req', updated: '2026-12-01' },
+    { id: 'c5', member_id: 'e1', type: 'annual', start: '2026-12-22', end: '2026-12-22', days: 1, reason: '지운건', status: 'approved', del: 1, updated: '2026-12-01' },
+    { id: 'c6', member_id: 'a1', type: 'annual', start: '2026-12-23', end: '2026-12-23', days: 1, reason: '관리자본인', status: 'approved', updated: '2026-12-01' },
+    { id: 'c7', member_id: 'e2', type: 'annual', start: '2026-12-29', end: '2026-12-29', days: 1, reason: '적은부여', status: 'approved', updated: '2026-12-01' },
+    { id: 'c8', member_id: 'e1', type: 'loa', start: '2027-01-01', end: '2027-03-31', days: 0, reason: '', status: 'pending', stage: 'resign_req', updated: '2026-12-01' },
+    { id: 'c9', member_id: 'e1', type: 'annual', start: '2026-11-27', end: '2026-11-27', days: 1, reason: '지난달건', status: 'approved', approver: '관리가짜C', updated: '2026-11-20' }];
+  const envC = (x) => Object.assign({ leaves: LVC(), members: MEMC(), me: { id: 'a1', name: '관리가짜C', admin: true }, today: '2026-12-11', els: {}, confirms: [], alerts: [], confirmAns: true, saves: 0, renders: 0, badEnd: false }, x || {});
+  const setF = (A, t, s, e, r) => { ENVC.els.lvType.value = t; ENVC.els.lvStart.value = s; ENVC.els.lvEnd.value = e; ENVC.els.lvReason.value = r; };
+  const byC = (id) => ENVC.leaves.find((l) => l.id === id);
+  const chkC = (H) => {
+    const o = {};
+    // ① [수정] 단추: 관리자에게 대기·승인 휴가만(반려·사직·휴직·지운 줄 없음) · 직원에게는 없음
+    ENVC = envC(); let A = mkC(H);
+    const has = (id) => /data-lv-edit="/.test(A.row(byC(id)));
+    const adm = has('c1') && has('c2') && !has('c3') && !has('c4') && !has('c5') && !has('c8');
+    ENVC = envC({ me: { id: 'e1', name: '직원가짜C', admin: false } }); A = mkC(H);
+    o.btn = adm && !/data-lv-edit=/.test(A.row(byC('c1'))) && !/data-lv-edit=/.test(A.row(byC('c2'))) && A.open('c1') === false && A.save() === false && ENVC.saves === 0;
+    // ② 창 열기: 신청 창 칸에 그 줄 값 · 제목 '휴가 수정'·단추 '수정 저장' · 반려 줄 = 안 열림 · 닫으면 '휴가 신청'으로
+    ENVC = envC(); A = mkC(H);
+    const rej = A.open('c3') === false;
+    A.open('c1'); const E = ENVC.els;
+    o.open = rej && A.editId() === 'c1' && E.lvType.value === 'annual' && E.lvStart.value === '2026-12-01' && E.lvEnd.value === '2026-12-02' && E.lvEnd.disabled === false && E.lvReason.value === '지어낸사유'
+      && E.lvTitle.textContent === '휴가 수정' && E.lvSave.textContent === '수정 저장' && !!E.leaveBackdrop.cls.show && /승인된 휴가 — 고쳐도 승인 상태는 그대로/.test(E.lvEditNote.textContent) && /본인에게 알림/.test(E.lvEditNote.textContent);
+    A.close(); o.open = o.open && A.editId() === null && E.lvTitle.textContent === '휴가 신청' && E.lvSave.textContent === '신청' && !E.leaveBackdrop.cls.show && E.lvEditNote.style.display === 'none';
+    // ③ 승인된 연차(12/1~2 · 2일 · 지난 것) → 오전반차 12/1 = 0.5일 · 상태·승인자 그대로 · 수정 기록(전 값 5칸·누가) · 저장 1 · 남은 연차 1.5일 늘어남 · 창의 확인 글
+    ENVC = envC(); A = mkC(H);
+    const before = A.left('e1');
+    A.open('c1'); setF(A, 'half_am', '2026-12-01', '2026-12-05', '지어낸새사유');
+    const sv = A.save(), c1 = byC('c1'), after = A.left('e1'), cf = ENVC.confirms[0] || '';
+    o.save = sv === true && c1.type === 'half_am' && c1.start === '2026-12-01' && c1.end === '2026-12-01' && c1.days === 0.5 && c1.reason === '지어낸새사유' && c1.status === 'approved' && c1.approver === '관리가짜C'
+      && Array.isArray(c1.edits) && c1.edits.length === 1 && JSON.stringify(c1.edits[0].prev) === '{"type":"annual","start":"2026-12-01","end":"2026-12-02","days":2,"reason":"지어낸사유"}' && c1.edits[0].by === '관리가짜C' && c1.edits[0].by_id === 'a1' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(c1.edits[0].at)
+      && ENVC.saves === 1 && A.editId() === null && Math.round((after.left - before.left) * 100) === 150 && after.used === before.used - 1.5
+      && /전: 연차 2026-12-01 ~ 2026-12-02 \(2일\)\n후: 오전반차 2026-12-01 \(0\.5일\)/.test(cf) && /승인 상태는 그대로/.test(cf) && /본인에게 알림이 갑니다/.test(cf);
+    // ④ 종류·연도 바꿈: 연차 → 경조 = 연차 셈에서 빠짐 · 다음 사용기간(2027-03-05)으로 옮김 = 이번 기간 셈에서 빠짐 · 반반차 = 0.25
+    ENVC = envC(); A = mkC(H); const b4 = A.left('e1').used;
+    A.open('c1'); setF(A, 'family', '2026-12-01', '2026-12-02', '경조로'); A.save(); const fam = A.left('e1').used;
+    ENVC = envC(); A = mkC(H); A.open('c1'); setF(A, 'annual', '2027-03-05', '2027-03-06', '다음 기간'); A.save(); const nxt = A.left('e1');
+    ENVC = envC(); A = mkC(H); A.open('c2'); setF(A, 'quarter_pm', '2026-12-28', '', '반반차로'); A.save(); const q = byC('c2');
+    o.kinds = b4 === 3 && fam === 1 && nxt.used === 1 && nxt.scheduled === 0 && q.days === 0.25 && q.end === '2026-12-28' && q.status === 'pending';
+    // ⑤ 막는 것: 종료 < 시작 · 사유 없음 · 바뀐 것 없음 · 없는 종류 · 틀린 종료일 = 알림·저장 0 · 줄 그대로
+    ENVC = envC(); A = mkC(H); A.open('c1');
+    const tries = [['annual', '2026-12-05', '2026-12-03', '사유'], ['annual', '2026-12-01', '2026-12-02', '  '], ['annual', '2026-12-01', '2026-12-02', '지어낸사유'], ['resign', '2026-12-01', '2026-12-02', '사유']];
+    const blk = tries.map((t) => { setF(A, t[0], t[1], t[2], t[3]); return A.save(); });
+    ENVC.badEnd = true; setF(A, 'annual', '2026-12-01', '2026-13-40', '사유'); blk.push(A.save()); ENVC.badEnd = false;
+    o.block = blk.every((v) => v === false) && ENVC.saves === 0 && ENVC.alerts.length === 5 && /종료일이 시작일보다 빠릅니다/.test(ENVC.alerts[0]) && /사유를 입력/.test(ENVC.alerts[1]) && /바뀐 것이 없습니다/.test(ENVC.alerts[2]) && /종류를 고르세요/.test(ENVC.alerts[3]) && /^종료일 — /.test(ENVC.alerts[4]) && byC('c1').days === 2 && !byC('c1').edits;
+    // ⑥ 경고(막지 않음): 지난 달(11월)이 걸림 = 급여·월 총정리 안 따라옴 · 고친 뒤 남은 연차 음수(부여 1일 직원 3일로) · 확인 창 '취소' = 저장 0
+    ENVC = envC(); A = mkC(H); A.open('c2'); setF(A, 'annual', '2026-11-30', '2026-11-30', '지난달로'); A.save(); const w1a = ENVC.confirms[0] || '';
+    ENVC = envC(); A = mkC(H); A.open('c9'); setF(A, 'annual', '2026-12-30', '2026-12-30', '이번달로'); A.save(); const w1 = ENVC.confirms[0] || '';
+    ENVC = envC(); A = mkC(H); A.open('c7'); setF(A, 'annual', '2026-12-29', '2026-12-31', '늘림'); A.save(); const w2 = ENVC.confirms[0] || '';
+    ENVC = envC({ confirmAns: false }); A = mkC(H); A.open('c2'); setF(A, 'annual', '2026-12-29', '2026-12-29', '취소'); const cx = A.save();
+    o.warn = /지난 달이 걸린 휴가입니다 — 급여대장\(확정한 달 포함\)과 월 전결 총정리 카드는/.test(w1) && /지난 달이 걸린 휴가입니다/.test(w1a) &&/고친 뒤 남은 연차가 -2일입니다/.test(w2) && !/지난 달/.test(w2) && cx === false && ENVC.saves === 0 && byC('c2').start === '2026-12-28';
+    // ⑦ 관리자 본인 휴가 = 알림 문장 없음 · '수정됨' 칩·전 값(누르기 전엔 숨김 · 사유 글은 화면에만)
+    ENVC = envC(); A = mkC(H); A.open('c6'); const selfNote = ENVC.els.lvEditNote.textContent; setF(A, 'annual', '2026-12-24', '2026-12-24', '관리자본인'); A.save();
+    const sc = ENVC.confirms[0] || '';
+    const r0 = A.row(byC('c6')), h0 = A.hist(byC('c6'));
+    A.histOpen.c6 = true; const h1 = A.hist(byC('c6')), r1 = A.row(byC('c6'));
+    o.hist = !/본인에게 알림/.test(sc) && !/본인에게 알림/.test(selfNote) && /<span class="review-chip" data-lv-hist="c6"[^>]*>수정됨<\/span>/.test(r0) && h0 === '' && /고침 — 전: 연차 2026-12-23 1일 · 사유 관리자본인/.test(h1) && r1.indexOf(h1) > 0
+      && A.chip(byC('c1')) === '';
+    return o;
+  };
+  const okC = (o) => Object.keys(o).length === 7 && Object.keys(o).every((k) => o[k] === true);
+  const RC = chkC(html);
+  // 서버 알림 종류 이름(LEAVE_TYPE_KO) = 앱 LEAVE_TYPES · 신청 창 단추가 수정 모드로 갈림 · 병합 묶음 · 문서 경로
+  const gwdC = readFileSync(join(ROOT, 'netlify', 'functions', 'gw-data.js'), 'utf8');
+  const appT = new Function(lineC(html, '  var LEAVE_TYPES = ') + '\nreturn LEAVE_TYPES;')(), srvT = new Function(lineC(gwdC, 'const LEAVE_TYPE_KO = ') + '\nreturn LEAVE_TYPE_KO;')();
+  const wires = JSON.stringify(appT.map((t) => [t[0], t[1]])) === JSON.stringify(Object.keys(srvT).map((k) => [k, srvT[k]]))
+    && html.indexOf('document.getElementById("lvSave").addEventListener("click", function(){ if(lvEditId) saveLeaveEdit(); else saveLeaveApply(); });') > 0
+    && /wire\("data-lv-edit", function\(id\)\{ leaveEditOpen\(id\); \}\);/.test(fnC(html, 'bindLeaveHandlers'))
+    && /lvEditId=null; leaveEditMode\(false\);/.test(fnC(html, 'openLeaveApply'));
+  T('45-C381 판 C 휴가 수정 앱(실행 — 실제 @leave-edit 구간·leaveRowHtml·leaveDays·leaveRemaining): [수정] = 관리자·대기/승인 줄만(반려·사직·휴직·지운 줄·직원 0) · 신청 창 수정 모드(칸 = 줄 값 · 제목·단추 · 닫으면 신청 창) · 승인 연차 2일 → 오전반차 = 0.5일·끝 = 시작·상태·승인자 그대로·수정 기록(전 값 5칸·누가·언제) · 남은 연차 +1.5 · 연차→경조·다음 사용기간 = 셈에서 빠짐 · 반반차 0.25 · 막음 5(종료<시작·사유 없음·바뀐 것 없음·없는 종류·틀린 종료일) · 경고(지난 달 — 급여·월 총정리 안 따라옴 · 남은 연차 음수) · 취소 = 저장 0 · 관리자 본인 = 알림 문장 0 · 수정됨 칩·전 값 펼침 · 서버 알림 종류 이름 = 앱 표 · 단추 갈림',
+    okC(RC) && wires, JSON.stringify({ RC, wires }));
+  const MC = [
+    ['  function leaveEditCtl(l){ return (isAdmin() && leaveEditable(l))', '  function leaveEditCtl(l){ return (leaveEditable(l))'],
+    ['  function leaveEditable(l){ return !!l && l.del!==1 && l.type!=="resign" && l.type!=="loa" && (l.status==="pending" || l.status==="approved"); }', '  function leaveEditable(l){ return !!l && l.del!==1 && l.type!=="resign" && l.type!=="loa"; }'],
+    ['  function leaveEditOpen(id){\n    if(!isAdmin()) return false;', '  function leaveEditOpen(id){'],
+    ['    var nv={ type:type, start:start, end:end, days:leaveDays(type,start,end), reason:reason };', '    var nv={ type:type, start:start, end:end, days:l.days, reason:reason };'],
+    ['    var end=start;\n    if(!isPartialLeave(type)){', '    var end=start;\n    {'],
+    ['    if(end<start) return { ok:false, why:"종료일이 시작일보다 빠릅니다." };', ''],
+    ['    if(LEAVE_EDIT_F.every(function(k){ return String(l[k]==null?"":l[k])===String(nv[k]); })) return { ok:false, why:"바뀐 것이 없습니다." };', ''],
+    ['if([l.start, l.end, nv.start, nv.end].some(function(d){ return isDate(d) && d.slice(0,7)<ym; }))', 'if([nv.start].some(function(d){ return isDate(d) && d.slice(0,7)<ym; }))'],
+    ['    if(left!==null && left<0) warn.push(', '    if(false) warn.push('],
+    ['    try { l.type=nv.type; l.start=nv.start; l.end=nv.end; l.days=nv.days; l.status="approved";', '    try { l.type=nv.type; l.start=nv.start; l.end=nv.end; l.status="approved";'],
+    ['    ed.push({ at:at, by:who, by_id:whoId, prev:prev });', '    ed.push({ at:at, by:who, by_id:whoId });'],
+    ['    LEAVE_EDIT_F.forEach(function(k){ l[k]=nv[k]; });\n    l.updated=today;', '    LEAVE_EDIT_F.forEach(function(k){ l[k]=nv[k]; });\n    l.updated=today; l.status="pending";'],
+    ['+(self ? "" : "\\n본인에게 알림이 갑니다(날짜·종류만).")', '+"\\n본인에게 알림이 갑니다(날짜·종류만)."'],
+    ['    if(!confirm("이 휴가를 고칠까요?', '    if(!confirm("이 휴가를 고칠까요?") && false && !confirm("'],
+    ['    if(!l || !lvHistOpen[l.id] || !Array.isArray(l.edits)', '    if(!l || !Array.isArray(l.edits)'],
+    ['    if(typeof leaveEditCtl==="function") ctrl += leaveEditCtl(l);', '']];
+  const KC = [];
+  for (const [f, t] of MC) { const src = mutC(f, t); let v; try { v = okC(chkC(src)); } catch (e) { v = false; } KC.push(v); }   // 결함 사본이 검사 도중 예외를 내도 '잡힘'(결함 자리 일치 검사는 try 밖)
+  T('45-C381 판 C 휴가 수정 앱 결함 사본 ' + KC.length + '개(직원에게 단추 · 반려 줄도 수정 · 창 관리자 검사 없음 · 일수 안 고침 · 반차 끝 날짜 따로 · 종료<시작 통과 · 바뀐 것 없어도 저장 · 지난 달 경고 고친 값만 · 남은 연차 경고 없음 · 남은 연차 셈에 옛 일수 · 전 값 안 남김 · 수정이 승인을 되돌림 · 본인 휴가에도 알림 문장 · 확인 창 건너뜀 · 전 값 늘 펼침 · 단추 안 그림) = 모두 ✗', KC.every((v) => v === false), JSON.stringify(KC));
+} catch (e) { T('45-C381 판 C 앱 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
+
+// ── v606(45-C381 판 C — 휴가 수정(관리자)): 실행 검사는 위 '45-C381 판 C' 블록 · 여기는 문서·판 번호 정확 검사
+try {
+  const rd606 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D606 = { ft: rd606('FEATURES.md'), tl: rd606('TESTLIST.md'), sw: rd606('sw.js'), man: rd606('MANUAL.html'), cl: rd606('CLAUDE.md') };
+  const chk606 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v606 (12/11)', '\n### '), tlv = cut(d.tl, '\n## v606 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ["`leaveEditOpen`", "`saveLeaveEdit`", "`LEAVE_ADMIN_F`", "`notifyLeaves`", "원장 45-C381"];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const MAN = "<li>(2026-12 v606부터) 관리자는 휴가 탭의 대기·승인 휴가 줄에서 <span class=\"bt";
+    const ok = /기준: v606 \(2026-12-11\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
+      && d.man.indexOf(MAN) > 0 && !/leaveEditOpen|saveLeaveEdit|LEAVE_ADMIN_F|notifyLeaves|edits|leave_kept|PM/.test(cut(d.man, MAN, '\n'))
+      && d.cl.indexOf('**45-C381 판 C(v606') > 0
+      && /SHELL_CACHE = 'jw-shell-v606'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
+  };
+  const r606 = chk606(D606);
+  const mu606 = (k, f) => chk606(Object.assign({}, D606, { [k]: f(D606[k]) })).ok;
+  const M606 = [mu606('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v605 (')), mu606('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v605'")),
+    mu606('ft', (s) => s.split('`leaveEditOpen`').join('leaveEditOpen')),
+    mu606('man', (s) => s.replace('<li>(2026-12 v606부터) 관리자는 휴가 탭의 대기·승인 휴가 줄에서 <span class="bt', '')), mu606('cl', (s) => s.replace('**45-C381 판 C(v606', '45-C381 판 C(')),
+    mu606('tl', (s) => s.replace('\n- [x] (AI) `uismoke` \'45-C381 판 C\'', '\n- (AI) `uismoke` \'45-C381 판 C\''))];
+  T('v606 문서·판 번호(정확 검사): FEATURES 기준 v606 (2026-12-11)·v606 절(45-C381 판 C) · TESTLIST v606 칸 4(화면·운영 확인 2 · 게이트 [x] 2) · MANUAL 관리자 휴가 수정 안내 문장(내부 이름 0) · CLAUDE.md 한 줄 · sw jw-shell-v606 · 결함 사본(기준 줄·sw·FEATURES 낱말·MANUAL·CLAUDE.md·게이트 칸) 모두 ✗',
+    r606.ok && M606.every((v) => v === false), JSON.stringify({ r: r606.info, mut: M606 }));
+} catch (e) { console.log('  (v606 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);
