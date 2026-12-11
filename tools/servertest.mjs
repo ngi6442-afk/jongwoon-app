@@ -20293,11 +20293,31 @@ function J91a(x) { return JSON.stringify(x); }
     const au = auditMock.logs.filter((l) => l.col === 'leaves').flatMap((l) => l.ev || []).find((e) => e.op === '수정' && e.id === 'w1');
     o.edit = r.code === 200 && !('leave_kept' in r.body) && w1.type === 'half_am' && w1.start === '2027-01-04' && w1.days === 0.5 && w1.status === 'approved' && w1.approver === '관리가짜L' && Array.isArray(w1.edits) && w1.edits.length === 1 && w1.edits[0].prev.days === 2;
     o.push = p1.length === 1 && JSON.stringify(p1[0].ids) === '["uLE"]' && p1[0].body === '연차 2026-12-21~2026-12-22 → 오전반차 2027-01-04 — 휴가 탭에서 확인하세요.' && !sent.some((s) => /지어낸/.test(String(s.body) + String(s.title))) && p1[0].tag === 'leave-edit-w1';
-    o.audit = !!au && !!au.f && ['type', 'start', 'end', 'days', 'edits'].every((k) => k in au.f);
+    // 검토 Q: 휴가 감사에 사유 글 없음 — 사유 = '바뀜' · 수정 기록 = 개수만
+    const auAll = JSON.stringify(auditMock.logs.filter((l) => l.col === 'leaves'));
+    o.audit = !!au && !!au.f && ['type', 'start', 'end', 'days', 'edits'].every((k) => k in au.f) && JSON.stringify(au.f.reason) === '["","바뀜"]' && JSON.stringify(au.f.edits) === '["0건","1건"]' && !/지어낸/.test(auAll);
     // ② 같은 부서 동료 읽기(비관리자 가림) = 고친 날짜·종류는 보임 · 사유·수정 기록은 안 감
     r = await getL(LP);
     const pv = ((r.body.doc && r.body.doc.items) || []).find((x) => x.id === 'w1') || {};
     o.view = r.code === 200 && pv._view === 1 && pv.start === '2027-01-04' && pv.type === 'half_am' && !('edits' in pv) && !('reason' in pv);
+    // 검토 P: 복직 처리(실제 doReinstate 꼴 — 승인된 휴직 줄 end = 오늘·stage reinstated·updated) = 수정 알림 0 · 휴직 줄에 수정 기록을 붙여도 0 · 관리자가 [수정] 창 없이 날짜를 바꾼 저장(수정 기록 그대로) = 0 · 이미 있던 수정 기록 그대로 + 다른 칸 = 0
+    {
+      const LOA = { id: 'w8', member_id: 'uLE', member_name: '직원가짜L', type: 'loa', start: '2026-10-01', end: '2027-03-31', days: 0, reason: '', status: 'approved', stage: 'onloa', approver: '관리가짜L', updated: '2026-10-01' };
+      const seedR = () => SEEDC().concat([cp(LOA)]);
+      reset(); mem.gw_data['col:leaves'].items = seedR();
+      await save(seedR().map((x) => x.id === 'w8' ? Object.assign({}, x, { end: '2026-12-11', stage: 'reinstated', updated: '2026-12-11' }) : x), LA);
+      const rein = editPush().length === 0 && row('w8').stage === 'reinstated';
+      reset(); mem.gw_data['col:leaves'].items = seedR();
+      await save(edit(seedR(), 'w8', { end: '2026-12-11' }), LA);
+      const loaEd = editPush().length === 0;
+      reset(); await save(SEEDC().map((x) => x.id === 'w1' ? Object.assign({}, x, { start: '2026-12-20', updated: '2026-12-11' }) : x), LA);
+      const noEd = editPush().length === 0 && row('w1').start === '2026-12-20';
+      reset(); mem.gw_data['col:leaves'].items = edit(SEEDC(), 'w1', { start: '2026-12-20' });
+      await save(cp(mem.gw_data['col:leaves'].items).map((x) => x.id === 'w1' ? Object.assign(x, { end: '2026-12-23' }) : x), LA);
+      const oldEd = editPush().length === 0 && row('w1').end === '2026-12-23';
+      o.reinst = rein && loaEd && noEd && oldEd;
+      if (!o.reinst) o.reinstWhy = [rein, loaEd, noEd, oldEd];
+    }
     // ③ 관리자가 자기 휴가를 고침 = 알림 0 · 사유만 고침(대기 줄) = '사유를 고쳤습니다'(사유 글 0) · 끝 날짜만 고침 = 알림 · 승인(상태 바뀜) = 승인 알림만(수정 알림 0)
     reset(); await save(edit(SEEDC(), 'w4', { start: '2026-12-26', end: '2026-12-26' }), LA);
     const selfN = editPush().length;
@@ -20332,7 +20352,7 @@ function J91a(x) { return JSON.stringify(x); }
   };
   try {
     auditMock.diffItems = realDiff;
-    const okC = (o) => Object.keys(o).length === 7 && Object.keys(o).every((k) => o[k] === true);
+    const okC = (o) => Object.keys(o).length === 8 && Object.keys(o).every((k) => o[k] === true);
     const R0 = await chkC(compC(SRCC, SRCL));
     T('45-C381 판 C 휴가 수정(실제 gw-data·leaveguard · 지어낸 회원·휴가): 관리자가 직원 승인 연차를 반차·다른 날로 = 200·상태·승인자 그대로·수정 기록 저장 · 본인 1발(종류·날짜만 — 사유 글 0 · tag leave-edit-) · 감사 \'수정\'(type·start·end·days·edits) · 동료 읽기 = 고친 날짜(사유·수정 기록 0) · 관리자 자기 휴가 = 알림 0 · 사유만 = \'사유를 고쳤습니다\' · 끝 날짜만 = 알림 · 승인 = 승인 알림만 · 알림 설정 끔 = 0 · 직원이 꾸민 저장(남의 승인 줄·본인 승인 줄·본인 대기 줄 수정 기록·새 줄 수정 기록) = 서버 원본·leave_kept·알림 0',
       okC(R0), JSON.stringify(R0));
@@ -20345,10 +20365,15 @@ function J91a(x) { return JSON.stringify(x); }
       ['g', "&& (o.status === 'pending' || o.status === 'approved') && (x.status === 'pending' || x.status === 'approved')", "&& x.status === o.status && (x.status === 'pending' || x.status === 'approved')"],
       ['g', "&& (o.status === 'pending' || o.status === 'approved') && (x.status === 'pending' || x.status === 'approved')", "&& (o.status === 'pending' || o.status === 'approved')"],
       ['l', ', _view: 1, edits: 1 };', ', _view: 1 };'],
-      ['l', "    if (hasOwn(s, 'edits')) { s = Object.assign({}, s); delete s.edits; }", '']];
+      ['l', "    if (hasOwn(s, 'edits')) { s = Object.assign({}, s); delete s.edits; }", ''],
+      // 검토 P·Q
+      ['g', " && edLast(x) !== '' && edLast(x) !== edLast(o)", ''],
+      ['g', "&& x.type !== 'resign' && x.type !== 'loa' && o.type !== 'resign' && o.type !== 'loa' ", ''],
+      ['g', "        if (e.f.reason) e.f.reason = ['', '바뀜'];", ''],
+      ['g', "  if (col === 'leaves') ev.forEach(function (e) {", "  if (col === 'leaves_x') ev.forEach(function (e) {"]];
     const KC = [];
     for (const [w, f, t] of MC) { const g = w === 'g' ? mutS(SRCC, f, t) : SRCC, l = w === 'l' ? mutS(SRCL, f, t) : SRCL; let v; try { v = okC(await chkC(compC(g, l))); } catch (e) { v = false; } KC.push(v); }   // 결함 사본이 검사 도중 예외를 내도 '잡힘'(결함 자리 일치 검사는 try 밖)
-    T('45-C381 판 C 결함 사본 ' + KC.length + '개(관리자 자기 휴가도 알림 · 알림 설정 안 봄 · 끝 날짜 안 봄 · 본문에 사유 글 · 수정만 있으면 일찍 끝냄 · 고친 뒤 곧바로 승인하면 수정 알림 빠짐 · 반려하며 고쳐도 수정 알림 · 본인 대기 줄 수정 기록 받음 · 새 줄 수정 기록 받음) = 모두 ✗', KC.every((v) => v === false), JSON.stringify(KC));
+    T('45-C381 판 C 결함 사본 ' + KC.length + '개(관리자 자기 휴가도 알림 · 알림 설정 안 봄 · 끝 날짜 안 봄 · 본문에 사유 글 · 수정만 있으면 일찍 끝냄 · 고친 뒤 곧바로 승인하면 수정 알림 빠짐 · 반려하며 고쳐도 수정 알림 · 본인 대기 줄 수정 기록 받음 · 새 줄 수정 기록 받음 · 검토 P: 수정 기록 늘어남 안 봄(복직·창 없는 저장도 알림) · 휴직·사직 줄도 알림 · 검토 Q: 감사 사유 글 그대로 · 휴가 감사 가림 전부 걷음) = 모두 ✗', KC.every((v) => v === false), JSON.stringify(KC));
   } catch (e) { T('45-C381 판 C 검사 실행', false, String(e && e.stack || e).slice(0, 500)); }
   finally { pushMock.sendTo = sendKeepC; auditMock.diffItems = diffKeepC; if (lgKeep) require.cache[rpLG] = lgKeep; const kp = JSON.parse(keepC); mem.gw_users = kp.u; mem.gw_data = kp.d; }
 }

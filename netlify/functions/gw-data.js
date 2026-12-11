@@ -903,6 +903,12 @@ async function handleSave(event, d, R) {
       if (chkGuard) ev.push({ op: '공개범위 보호', id: '-', t: '비관리자 저장이 공개범위·담당(' + chkGuard + '종)을 되돌리려 해 서버가 원본을 이월했습니다 — 그 사람의 앱 화면이 낡은 사본입니다' });
     } else {
       ev = diffItems(oldItems, Array.isArray(doc.items) ? doc.items : []);
+      // 45-C381 검토 Q: 휴가 사유 글은 감사에 싣지 않음 — 사유 칸은 '바뀜'만 · 수정 기록 칸(전 값에 사유 글이 듦)은 개수만 · 다른 컬렉션·다른 칸은 그대로
+      if (col === 'leaves') ev.forEach(function (e) {
+        if (!e || !e.f) return;
+        if (e.f.reason) e.f.reason = ['', '바뀜'];
+        if (e.f.edits) { const n = function (it) { return it && Array.isArray(it.edits) ? it.edits.length : 0; }; const ot = (oldItems || []).find(function (it) { return it && it.id === e.id; }), nt = (doc.items || []).find(function (it) { return it && it.id === e.id; }); e.f.edits = [n(ot) + '건', n(nt) + '건']; }
+      });
     }
     if (taskKept.length) ev.push({ op: '지시 보호', id: taskKept.slice(0, 10).join(',').slice(0, 200), t: '서버가 받지 않은 지시 ' + taskKept.length + '줄(무관한 줄·권한 밖 칸·승인 건너뜀·같은 id 둘째 줄·뺀 줄은 지움 표시) — 그 사람의 앱이 서버 값으로 다시 읽음(C240 A-2b)' });
     if (leaveKept.length) ev.push({ op: '휴가 보호', id: leaveKept.slice(0, 10).join(',').slice(0, 200), t: '서버가 받지 않은 휴가 ' + leaveKept.length + '줄(승인·반려된 줄 고침·남의 줄·줄인 사본) — 그 사람의 앱이 서버 값으로 다시 읽음(C240 A-2a)' });
@@ -3187,9 +3193,12 @@ async function notifyLeaves(st, oldItems, newItems, member) {
   const decided = (newItems || []).filter(function (x) { const o = x && x.id && oldBy[x.id]; return o && o.status === 'pending' && (x.status === 'approved' || x.status === 'rejected') && x.member_id; });
   // 45-C381: 관리자가 남의 대기·승인 휴가의 종류·날짜·사유를 고친 저장 → 본인 1발(종류·날짜만 — 사유 글은 싣지 않음) · 본인 휴가를 고친 관리자에게는 안 보냄 · 설정 = 승인·반려 알림 칸(leave_result)
   //   고친 뒤 곧바로 승인해 한 저장에 같이 실린 것(앱 저장 1.2초 묶음)도 수정 알림을 따로 보냄(승인 알림과 둘) · 반려·지움으로 끝난 줄은 수정 알림 없음
+  //   검토 P: 수정 기록(edits)이 이 저장에서 새로 붙은 줄만(관리자 [수정] 창을 거친 저장) · 사직·휴직 줄 제외 — 복직 처리(휴직 줄 종료일·단계)·그 밖의 관리자 저장은 수정 알림 없음
+  const edLast = function (l) { const e = l && Array.isArray(l.edits) ? l.edits : []; return e.length ? JSON.stringify(e[e.length - 1]) : ''; };
   const edited = (member && member.admin) ? (newItems || []).filter(function (x) {
     const o = x && x.id && oldBy[x.id];
     return o && x.member_id && x.member_id === o.member_id && x.member_id !== member.id && x.del !== 1 && o.del !== 1 && (o.status === 'pending' || o.status === 'approved') && (x.status === 'pending' || x.status === 'approved')
+      && x.type !== 'resign' && x.type !== 'loa' && o.type !== 'resign' && o.type !== 'loa' && edLast(x) !== '' && edLast(x) !== edLast(o)
       && LEAVE_EDIT_F.some(function (k) { return String(o[k] == null ? '' : o[k]) !== String(x[k] == null ? '' : x[k]); });
   }) : [];
   if (!fresh.length && !decided.length && !edited.length) return out;
