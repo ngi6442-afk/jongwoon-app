@@ -27519,7 +27519,7 @@ try {
     r603.ok && M603.every((v) => v === false), JSON.stringify({ r: r603.info, mut: M603 }));
 } catch (e) { console.log('  (v603 검사 생략 — ' + e.message + ')'); fails++; }
 
-// ── v604(38-C379 갱신 도구의 잠금 시험은 도구가 스스로 잠금): 실행 검사는 brieftest C377(tools/brief_pc/update_test.ps1 27가지) · 여기는 문서·판 번호 정확 검사 + 갱신 도구의 잠금 보호 조건·순서 자리(실제 잠금은 진짜 실행에서만 · 잠김을 읽은 뒤에만 작업 시작) + 시험 파일이 PC를 잠그지 못하게 하는 자리
+// ── v604(38-C379 갱신 도구의 잠금 시험은 도구가 스스로 잠금): 실행 검사는 brieftest C377(tools/brief_pc/update_test.ps1 27가지) · 여기는 문서·판 번호 검사(v604 이상 — v605에서 풂) + 갱신 도구의 잠금 보호 조건·순서 자리(실제 잠금은 진짜 실행에서만 · 잠김을 읽은 뒤에만 작업 시작) + 시험 파일이 PC를 잠그지 못하게 하는 자리
 try {
   const rd604 = (p) => readFileSync(join(ROOT, p), 'utf8');
   const D604 = { ft: rd604('FEATURES.md'), tl: rd604('TESTLIST.md'), sw: rd604('sw.js'), cl: rd604('CLAUDE.md'), up: rd604('tools/brief_pc/update_brief.ps1'), ut: rd604('tools/brief_pc/update_test.ps1'), rm: rd604('tools/brief_pc/README.txt'), bt: rd604('tools/brieftest.mjs') };
@@ -27576,7 +27576,7 @@ try {
     mu604('rm', (s) => s.split('LOCK NOT READ').join('LOCK')),
     mu604('bt', (s) => s.replace('>= 30', '>= 27')),
     mu604('tl', (s) => s.replace('\n- [x] (AI) 갱신 도구 시험', '\n- (AI) 갱신 도구 시험'))];
-  T('v604 문서·판 번호(정확 검사): FEATURES 기준 v604 (2026-12-11)·v604 절(38-C379) · TESTLIST v604 칸 3(운영 확인 1 · 게이트 [x] 1 · 시험 [x] 1) · CLAUDE.md 한 줄 · sw jw-shell-v604 · 갱신 도구의 실제 잠금 줄은 하나이고 보호 조건 넷의 else 가지에만 · 신호를 못 읽으면 건너뜀 → 잠금 → 잠김 읽기 → 작업 시작 순서 · 시험 파일은 환경 표식을 세우고 잠금 함수가 글자까지 그대로인지 본 뒤에만, 늘 임시 폴더·-NoTask로 부름 · 결함 사본 목록은 보호 조건을 건드리지 않음 · README·brieftest 기준 30 · 결함 사본 모두 ✗',
+  T('v604 문서·판 번호(v604 이상 검사 — 뒤 판이 올라가도 통과): FEATURES 기준 v604 이상·v604 절(38-C379) · TESTLIST v604 칸 3(운영 확인 1 · 게이트 [x] 1 · 시험 [x] 1) · CLAUDE.md 한 줄 · sw jw-shell-v604 이상 · 갱신 도구의 실제 잠금 줄은 하나이고 보호 조건 넷의 else 가지에만 · 신호를 못 읽으면 건너뜀 → 잠금 → 잠김 읽기 → 작업 시작 순서 · 시험 파일은 환경 표식을 세우고 잠금 함수가 글자까지 그대로인지 본 뒤에만, 늘 임시 폴더·-NoTask로 부름 · 결함 사본 목록은 보호 조건을 건드리지 않음 · README·brieftest 기준 30 · 결함 사본 모두 ✗',
     r604.ok && M604.every((v) => v === false), JSON.stringify({ r: r604.info, mut: M604 }));
 } catch (e) { console.log('  (v604 검사 생략 — ' + e.message + ')'); fails++; }
 // ── 31-C382 판 A1 청구 검수 한 번(운영책임자 12/11 브리핑 판 A1 — 앱 쪽): 상신 창 청구 금액 칸 · 결정 버튼 = 관리자(자기 상신 빼고) · 승인 뒤 기성은 서버가 만든 줄에 '잇기'만
@@ -27595,10 +27595,11 @@ try {
     'function confirm(m){ ENV.confirms.push(m); return ENV.confirmAns; } function prompt(m, d){ ENV.prompts.push([m, d]); return ENV.promptAns.length ? ENV.promptAns.shift() : null; } function alert(m){ ENV.alerts.push(m); }',
     'function canDo(k){ return !!ENV.perm[k] && ENV.perm[k] === "do"; } function canSee(k){ return !!ENV.perm[k] && ENV.perm[k] !== "hide"; } function isAdmin(){ return !!ENV.me.admin; } function isBossMember(m){ return m.tier === "boss"; } function isPmMember(m){ return m.tier === "pm"; }',
     'function findProc(id){ for (var i = 0; i < contracts.length; i++) if (contracts[i].id === id) return contracts[i]; return null; }',
+    'var CON_APPR_OLD_MSG = "old"; function apprToastShow(){}',
     'function loadReceivables(){ ENV.loads++; return Promise.resolve().then(function(){ receivables.push.apply(receivables, ENV.later.splice(0)); }); }',
     fnA1(H, 'csNum'), fnA1(H, 'csDetId'), fnA1(H, 'apprBossOnly'), fnA1(H, 'apprGradeOf'), fnA1(H, 'apprCanDecide'),
-    fnA1(H, 'csBillAmt0'), fnA1(H, 'csApprSubmit'), fnA1(H, 'csDoneStage'), fnA1(H, 'conBillToRec'), fnA1(H, 'conBillNew'), fnA1(H, 'conBillLinkSoon'), fnA1(H, 'conBillLink'),
-    'return { submit: csApprSubmit, done: csDoneStage, can: apprCanDecide, bill: conBillToRec, creates: function(){ return apprPendingCreates; }, recs: function(){ return receivables; } };'].join('\n'))(ENVA1);
+    fnA1(H, 'csBillAmt0'), (H.indexOf('  function csBillAmtRead(') >= 0 ? fnA1(H, 'csBillAmtRead') : ''), fnA1(H, 'csApprSubmit'), fnA1(H, 'csDoneStage'), fnA1(H, 'conBillToRec'), fnA1(H, 'conBillNew'), fnA1(H, 'conBillLinkSoon'), fnA1(H, 'conBillLink'), fnA1(H, 'csApprTake'),
+    'return { submit: csApprSubmit, done: csDoneStage, can: apprCanDecide, bill: conBillToRec, take: csApprTake, isNew: conBillNew, creates: function(){ return apprPendingCreates; }, recs: function(){ return receivables; } };'].join('\n'))(ENVA1);
   let ENVA1 = null;
   const envA1 = (x) => Object.assign({ recs: [], cons: [], me: { id: 'uMG', name: '관리', admin: true, tier: 'admin' }, perm: { rec: 'do', con: 'do' }, confirms: [], prompts: [], promptAns: [], alerts: [], confirmAns: false, conSaves: 0, recSaves: 0, loads: 0, later: [] }, x || {});
   const conU = (id, st) => ({ id: id, client: '가짜발주', site: '가짜현장', title: '가짜공사', label: '준설', type: 'dredge', settle_amount: 4800, contract_info: { amount: 5000 }, scen: { v: 1 },
@@ -27648,10 +27649,32 @@ try {
     o.old = ENVA1.confirms.length === 1 && A.recs().length === 1 && A.recs()[0].id === 'rku8bill' && !A.recs()[0].reviewed && c.rec_id === 'rku8bill';
     // ⑥ 안내 글: 상신 거절 BILL_AMT_REQUIRED · 결재 응답 rec fail
     const fl = fnA1(H, 'apprFlushCreates'), dc = fnA1(H, 'apprDecide');
-    o.text = /error_code === "BILL_AMT_REQUIRED"\) \? "\\n청구 금액이 비어 있어/.test(fl) && /res\.body\.rec === "fail"\) alert\("청구 검수는 승인됐지만 기성\(미수\) 건을 만들지 못했습니다/.test(dc) && /return fetch\(REC_API, \{headers: ghHeaders\(\)\}\)/.test(fnA1(H, 'loadReceivables'));
+    // ⑦ 검토 J: 금액 칸 읽기 — 소수점·'-'·다른 글자·14자리 = 알림 뒤 다시 묻기(상신 없음) · 받는 꼴('2,000,000원' · '3 000 000') = 그 금액 · 받을 수 없는 꼴 뒤 취소 = 그만
+    ENVA1 = envA1(); A = mkA1(H); c = conU('ku9'); ENVA1.cons.push(c); ENVA1.promptAns = ['3,300,000.50', '1.5', '-100', '12345678901234', '1억', '2,000,000원'];
+    A.done(c, c.pipes[0], 1);
+    const badN = ENVA1.alerts.filter((m) => /원 단위 숫자로만/.test(m)).length, q9 = A.creates()[0] || {};
+    const j1 = badN === 5 && ENVA1.prompts.length === 6 && A.creates().length === 1 && q9.snap && q9.snap.bill_amt === '2000000' && ENVA1.prompts[1][1] === '3,300,000.50';
+    ENVA1 = envA1(); A = mkA1(H); c = conU('ku10'); ENVA1.cons.push(c); ENVA1.promptAns = ['1.5', null];
+    A.done(c, c.pipes[0], 1);
+    const j2 = A.creates().length === 0 && !c.pipes[0].stages[1].appr && ENVA1.prompts.length === 2;
+    ENVA1 = envA1(); A = mkA1(H); c = conU('ku11'); ENVA1.cons.push(c); ENVA1.promptAns = [' 3 000 000 '];
+    A.done(c, c.pipes[0], 1);
+    o.amtfmt = j1 && j2 && (A.creates()[0] || {}).snap && A.creates()[0].snap.bill_amt === '3000000';
+    // ⑧ 검토 K: 승인 기기의 계약 사본에 appr.bill_amt가 없어도 승인 카드 snap.bill_amt를 옮김 → 새 길(conBillNew) · 이미 있으면 그대로 · 사본 없는 카드·반려는 안 옮김 · appr.snap 안 건드림
+    ENVA1 = envA1(); A = mkA1(H);
+    const kA = conU('kk1', { appr: { cid: 'x', kind: '청구 검수', status: '대기', snap: { z: 1 } } }), kB = conU('kk2', { appr: { cid: 'y', kind: '청구 검수', status: '대기', bill_amt: 700 } });
+    const kC = conU('kk3', { appr: { cid: 'z', kind: '청구 검수', status: '대기' } }), kD = conU('kk4', { appr: { cid: 'w', kind: '청구 검수', status: '대기' } });
+    A.take(kA, kA.pipes[0], 1, { id: 'a1', kind: '청구 검수', status: '승인', snap: { bill_amt: '5000', chg_amt: '', chg_end: '' } });
+    A.take(kB, kB.pipes[0], 1, { id: 'a2', kind: '청구 검수', status: '승인', snap: { bill_amt: '9000' } });
+    A.take(kC, kC.pipes[0], 1, { id: 'a3', kind: '청구 검수', status: '승인' });
+    A.take(kD, kD.pipes[0], 1, { id: 'a4', kind: '청구 검수', status: '반려', snap: { bill_amt: '5000' } });
+    o.take = kA.pipes[0].stages[1].appr.bill_amt === 5000 && A.isNew(kA) === true && JSON.stringify(kA.pipes[0].stages[1].appr.snap) === '{"z":1}'
+      && kB.pipes[0].stages[1].appr.bill_amt === 700 && !kC.pipes[0].stages[1].appr.bill_amt && A.isNew(kC) === false && !kD.pipes[0].stages[1].appr.bill_amt
+      && fnA1(H, 'csApprOnDecided').indexOf('csApprTake(c, p, i, { id: it.id, kind: it.kind, status: it.status,') > 0;   // 결정 직후 길도 카드 종류·사본을 넘김(실행 검사는 consheet_check '검토 K')
+    o.text = /error_code === "BILL_AMT_REQUIRED"\) \? "\\n청구 금액이 없거나 받을 수 없는 꼴이라/.test(fl) && /res\.body\.rec === "fail"\) alert\("청구 검수는 승인됐지만 기성\(미수\) 건을 만들지 못했습니다/.test(dc) && /return fetch\(REC_API, \{headers: ghHeaders\(\)\}\)/.test(fnA1(H, 'loadReceivables'));
     return o;
   };
-  const okU = (o) => Object.keys(o).length === 6 && Object.keys(o).every((k) => o[k] === true);
+  const okU = (o) => Object.keys(o).length === 8 &&Object.keys(o).every((k) => o[k] === true);
   const RU = await chkU(html);
   T('31-C382 판 A1 앱(실행 — 실제 csDoneStage·csApprSubmit·apprCanDecide·conBillToRec·conBillLink·csDetId): 상신 창 = 청구 금액 칸(미리 채움 = 정산액 · 취소·0원 = 상신 없음 · "1,500,000원" = 1500000) · 큐 snap {bill_amt}·단계 appr.bill_amt·본문 청구 금액 · 금액 없는 상신 = false · 계약 단계 = 종전 confirm · 결정 버튼 = 관리부 됨·자기 상신 안 됨·운영책임자 됨·지시 안 됨·대표 큐 그대로 · 승인 뒤 기성 = 확인 창 없이 서버 줄에 잇기(새 줄·기성 저장 0) · 목록에 없으면 한 번 다시 읽고 잇기 · 보기 권한도 잇기 · 숨김 = 안 함 · 금액 사본 없는 옛 승인 = 종전 확인 창 · 안내 글 2(BILL_AMT_REQUIRED·rec fail)',
     okU(RU), JSON.stringify(RU));
@@ -27659,7 +27682,13 @@ try {
     ['    var bill = kind === "청구 검수" ? csNum(billAmt) : 0; if (kind === "청구 검수" && !bill) return false;', '    var bill = kind === "청구 검수" ? csNum(billAmt) : 0;'],
     [': (bill ? { bill_amt: String(bill) } : undefined)', ': undefined'],
     ['    if (bill) s.appr.bill_amt = bill;', ''],
-    ['        if (!bv){ alert("청구 금액을 넣어 주세요', '        if (false){ alert("청구 금액을 넣어 주세요'],
+    ['          if (bv > 0) break;', '          break;'],
+    ['          bv = csBillAmtRead(bt);', '          bv = csNum(bt);'],
+    ['    if (!/^[0-9,\\s]*[0-9][0-9,\\s]*원?$/.test(s)) return -1;', ''],
+    ['    if (d.length > 13) return -1;', ''],
+    ['    if (st === "승인" && it.kind === "청구 검수" && it.snap && csNum(it.snap.bill_amt) > 0 && !(csNum(s.appr.bill_amt) > 0)){', '    if (false){'],
+    ['&& !(csNum(s.appr.bill_amt) > 0)){ s.appr.bill_amt', '){ s.appr.bill_amt'],
+    ['csApprTake(c, p, i, { id: it.id, kind: it.kind, status: it.status,', 'csApprTake(c, p, i, { id: it.id, status: it.status,'],
     ['var a0 = csBillAmt0(c),', 'var a0 = 0,'],
     ['    if (it.kind === "청구 검수" && String(it.ref || "").indexOf("con:") === 0 && (it.to || "pm") === "pm" && !isP && apprPmPresent) return !(it.by && it.by.id === myId());', ''],
     ['return !(it.by && it.by.id === myId());', 'return true;'],
@@ -27692,7 +27721,10 @@ try {
     const bc = { kind: '청구 검수', ref: 'con:k1|main|1', grade: 1, to: 'pm', snap: { bill_amt: '1234567' }, body: '청구 금액 9원' };
     const l1 = A.snap(bc), l0 = A.snap({ kind: '청구 검수', ref: 'con:k1|main|1', snap: {} }), lD = A.snap({ kind: '청구 검수', snap: { bill_amt: '5' } });
     const lC = A.snap({ kind: '계약 단계', ref: 'con:k1|chg|0', snap: { chg_amt: '700', chg_end: '2026-12-31' } });
-    o.card = /승인하면 기성 금액 1,234,567원/.test(l1) && !/9원/.test(l1) && l0 === '' && lD === '' && /변경 계약금액 700원 · 변경 종료일 2026-12-31/.test(lC) && !/기성 금액/.test(lC);
+    // L: 계약 표시 = 사본 con_label(이스케이프) · 없으면 붙이지 않음
+    const lL = A.snap(Object.assign({}, bc, { snap: { bill_amt: '1234567', con_label: '가짜<발주> · 현장 · 공사' }, title: '[계약] 다른 계약' }));
+    o.card = /승인하면 기성 금액 1,234,567원/.test(l1) && !/9원/.test(l1) && l0 === '' && lD === '' && /변경 계약금액 700원 · 변경 종료일 2026-12-31/.test(lC) && !/기성 금액/.test(lC)
+      && /승인하면 기성 금액 1,234,567원 \(검수 ✓로 만들어짐\) · 계약: 가짜&lt;발주&gt; · 현장 · 공사<\/div>/.test(lL) && !/계약:/.test(l1) && !/다른 계약/.test(lL);
     // I: 계약 청구 검수 카드(PM 큐) = '①관리자 결정'·'관리자(관리부 포함) 결정' · 같은 등급의 다른 종류·ref 없는 청구 검수 = 'PM 전결' 그대로 · 대표 큐 = 종전
     const g1 = { kind: '지시', grade: 1, to: 'pm' }, g1b = { kind: '청구 검수', grade: 1, to: 'pm' };
     o.label = /①관리자 결정/.test(A.badge(bc)) && /관리자\(관리부 포함\) 결정/.test(A.stage(bc)) && !/PM 전결/.test(A.badge(bc) + A.stage(bc))
@@ -27710,7 +27742,8 @@ try {
     // F 자리: 기성 목록을 받은 성공 길에서 그린 뒤 한 번 부름 · E: 결재 응답 rec had = 안내 한 줄(새 줄 안 만듦 · 금액 반영 안 됨)
     const lr = fnB1(H, 'loadReceivables'), dc = fnB1(H, 'apprDecide');
     o.wire = /renderReceivables\(\); renderDashboard\(\);\s*if \(typeof conBillLinkAll === "function"\) conBillLinkAll\(\);/.test(lr)
-      && /res\.body\.rec === "had"\) alert\("이 계약에는 기성\(미수\) 줄이 이미 있어 새 줄을 만들지 않았습니다 — 상신한 청구 금액은 그 줄에 반영되지 않았으니/.test(dc);
+      && /res\.body\.rec === "had"\) alert\("이 계약에는 기성\(미수\) 줄이 이미 있어 새 줄을 만들지 않았습니다 — 상신한 청구 금액은 그 줄에 반영되지 않았으니/.test(dc)
+      && /res\.body\.rec === "skip" && it && it\.kind === "청구 검수" && it\.snap && csNum\(it\.snap\.bill_amt\) > 0\) alert\("청구 검수는 승인됐지만 그 계약을 찾지 못해/.test(dc);   // 검토 N: 사본 있는 카드의 skip만 안내
     return o;
   };
   const okB1 = (o) => Object.keys(o).length === 4 && Object.keys(o).every((k) => o[k] === true);
@@ -27726,7 +27759,11 @@ try {
     ['      if (!c || c.del === 1 || c.rec_id || !conBillNew(c)) return;', '      if (!c || c.del === 1 || c.rec_id) return;'],
     ['      if (k.hit && k.hit.con_id === c.id){ c.rec_id = k.hit.id; n++; }', '      if (k.hit){ c.rec_id = k.hit.id; n++; }'],
     ['        if (typeof conBillLinkAll === "function") conBillLinkAll();', ''],
-    ['      else if (res.body && res.body.rec === "had") alert(', '      else if (false) alert(']];
+    ['      else if (res.body && res.body.rec === "had") alert(', '      else if (false) alert('],
+    ["+ (cl ? ' · 계약: ' + esc(cl) : '')", ''],
+    ["+ (cl ? ' · 계약: ' + esc(cl) : '')", "+ (cl ? ' · 계약: ' + cl : '')"],
+    ['      else if (res.body && res.body.rec === "skip" && it && it.kind === "청구 검수" && it.snap && csNum(it.snap.bill_amt) > 0) alert(', '      else if (false) alert('],
+    ['res.body.rec === "skip" && it && it.kind === "청구 검수" && it.snap && csNum(it.snap.bill_amt) > 0)', 'res.body.rec === "skip")']];
   const KB1 = [];
   for (const [f, t] of MB1) { const src = mutB1(f, t); let v; try { v = okB1(chkB1(src)); } catch (e) { v = false; } KB1.push(v); }
   T('31-C382 판 A1 검토 반영 앱 결함 사본 ' + KB1.length + '개(카드 금액 줄 없음 · 사본 없어도 줄 · 관리자 결정 배지 없음 · 결정권자 글 없음 · 다른 청구 검수까지 관리자 글 · 옛 계약도 보정 · 다른 계약 줄에 잇기 · 보정 부름 없음 · had 안내 없음) = 모두 ✗', KB1.every((v) => v === false), JSON.stringify(KB1));

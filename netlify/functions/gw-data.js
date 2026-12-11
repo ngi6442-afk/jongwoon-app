@@ -5293,11 +5293,13 @@ async function handleApprovalCreate(event, d, R) {
   // 31-C382 판 A1: 계약의 청구 검수 상신은 청구 금액 사본(snap.bill_amt — 1 이상 정수)이 있어야 받는다. 승인 때 서버가 이 값으로 기성 건을 만든다(옛 화면·0원 상신은 4xx → 앱이 미전송으로 되돌림)
   if (kind0 === '청구 검수' && refRaw.indexOf('con:') === 0 && !billAmtOf(d.snap)) return jr(400, { status: 'REJECTED', error_code: 'BILL_AMT_REQUIRED', hint: '화면을 새로 고친 뒤 청구 금액을 넣어 다시 상신해 주세요', request_id: R });
   // 31-C382 판 A1 검토 A: 승인되면 기성 건이 되는 상신이라 대상이 실제 청구 단계인지 서버가 확인 — 계약·줄·단계가 있고 그 단계의 고유 종류(_lib/conappr ownKind)가 '청구 검수'여야 받음
+  let billLabel = '';
   if (kind0 === '청구 검수' && refRaw.indexOf('con:') === 0) {
     const bt = await billRefCheck(store(DATA), refRaw);
     if (!bt.ok) return jr(bt.http || 400, { status: bt.http === 500 ? 'ERROR' : 'REJECTED', error_code: bt.code, request_id: R });
+    billLabel = bt.label;
   }
-  const r = await apprCreateItem(store(DATA), c.member, { kind: kind0, title: title, body: d.body, ref: d.ref, cid: d.cid, boss_up: !!d.boss_up, self_decide: selfDecide, tc: tc, snap: d.snap });
+  const r = await apprCreateItem(store(DATA), c.member, { kind: kind0, title: title, body: d.body, ref: d.ref, cid: d.cid, boss_up: !!d.boss_up, self_decide: selfDecide, tc: tc, snap: d.snap, billLabel: billLabel });
   if (!r.ok) return jr((r.http === 400 || r.http === 403 || r.http === 409) ? r.http : 500, { status: r.http === 400 ? 'REJECTED' : (r.http === 403 ? 'FORBIDDEN' : (r.http === 409 ? 'CONFLICT' : 'ERROR')), error_code: r.code, request_id: R });
   const out = { status: 'OK', id: r.id, request_id: R };
   if (r.dedup) out.dedup = true;
@@ -5331,7 +5333,10 @@ async function billRefCheck(st, refRaw) {
   const p = (c && Array.isArray(c.pipes)) ? c.pipes.find(function (q) { return q && q.key === m[2]; }) : null;
   const s = (p && Array.isArray(p.stages)) ? p.stages[Number(m[3])] : null;
   if (!s || CONAPPR.ownKind(s) !== '청구 검수') return { ok: false, http: 400, code: 'BILL_REF_INVALID' };
-  return { ok: true };
+  // 검토 L: 카드 금액 줄의 계약 표시 = 서버가 ref로 읽은 계약에서 직접(상신자가 보낸 제목·본문과 무관) — 발주처·현장·공사명(계약 시트 줄과 같은 칸)
+  const cTitle = c.title || ((c.contract_info && c.contract_info.title) || '');
+  const label = [c.client, c.site, cTitle].map(function (x) { return String(x == null ? '' : x).trim(); }).filter(Boolean).join(' · ').slice(0, 120);
+  return { ok: true, label: label || String(c.id) };
 }
 // 기성 문서 읽기(못 읽음·깨진 꼴 = 실패 · 없음 = 빈 문서)
 async function billRecRead(st) {
@@ -5509,7 +5514,11 @@ async function apprCreateItem(st, member, o) {
   // P1 판24-③ 재검토(11/15 — 원천): 계약 단계 상신(ref 'con:')의 변경 금액·종료일 사본 — 서버가 받은 값으로 카드에 적고(결재권자 화면에 보임) 이후 바꾸는 길이 없다(cid 멱등은 기존 카드 그대로·정정 흡수는 ab:·stmt:만).
   //   계약 저장 대조(_lib/conappr ④)가 단계의 appr.snap을 이 값과 맞춘다
   if (refIn.indexOf('con:') === 0 && o.snap && typeof o.snap === 'object' && !Array.isArray(o.snap)) item.snap = { chg_amt: String(o.snap.chg_amt == null ? '' : o.snap.chg_amt).slice(0, 30), chg_end: String(o.snap.chg_end == null ? '' : o.snap.chg_end).slice(0, 20) };
-  if (item.snap && kind0 === '청구 검수') item.snap.bill_amt = String(billAmtOf(o.snap) || '');   // 31-C382 판 A1: 청구 금액 사본도 같은 자리(승인 뒤 바꾸는 길 없음)
+  if (item.snap && kind0 === '청구 검수') {   // 31-C382 판 A1: 청구 금액 사본도 같은 자리(승인 뒤 바꾸는 길 없음)
+    item.snap.chg_amt = ''; item.snap.chg_end = '';   // 검토 M: 변경 금액·종료일은 변경계약 종류에만 — 청구 검수는 받지 않음(키는 빈 값으로 두어 conappr 대조 꼴 그대로)
+    item.snap.bill_amt = String(billAmtOf(o.snap) || '');
+    item.snap.con_label = String(o.billLabel || '').slice(0, 120);   // 검토 L: 서버가 ref로 읽은 계약 표시(handleApprovalCreate billRefCheck)
+  }
   if (grade) {
     item.grade = grade;
     item.to = (grade === 3) ? 'boss' : 'pm';   // ①·② 1단계는 PM 큐, ③은 즉시 대표 큐(v308 운반일지 하드코딩의 일반화)

@@ -1211,6 +1211,16 @@ T('준공·만기 칸: d3 없음 → "-" · 지난 날짜 → vs-dan · 완료 �
   const nAll = E.conBillLinkAll();
   T('31-C382 판 A1 검토 F: 잇기 다시 읽기에서도 줄이 없으면 rec_id 빈 채(다시 읽기 1회·확인 창 0) → 기성 목록을 받은 뒤 conBillLinkAll이 이음(1건) · 이미 이어진 계약은 다시 세지 않음',
     midEmpty && nAll === 1 && cM.rec_id === 'rcA1x8bill' && api2.confirms.length === cf1 && E.conBillLinkAll() === 0, JSON.stringify({ midEmpty, nAll, rid: cM.rec_id || '', cf: api2.confirms.length - cf1 }));
+  // ②-K 검토 K: 승인 기기의 계약 사본에 상신 기기가 적은 appr.bill_amt가 없음(상신 기록만 있음) → 결정 알림의 카드 사본 snap.bill_amt를 옮겨 새 길(확인 창 0 · 서버 줄에 잇기)
+  const cK = mkN('cA1x7'); cons2.push(cK);
+  cK.pipes[0].stages[6].appr = { cid: 'kK', kind: '청구 검수', status: '대기', at: '2026-10-13T00:00:00Z', by_id: 'm1' };
+  E.rec().push({ id: 'rcA1x7bill', con_id: 'cA1x7', amount: 5000, reviewed: { by: '관리', date: '2026-10-13' } });
+  const cfK = api2.confirms.length, rnK = E.rec().length;
+  api2.csApprOnDecided({ id: 'apK', kind: '청구 검수', ref: 'con:cA1x7|main|6', cid: 'kK', status: '승인', decided_by: { name: '관리' }, decided_at: '2026-10-13T01:00:00Z', snap: { bill_amt: '5000', chg_amt: '', chg_end: '', con_label: 'x' } }); await tick(400);
+  const sK = cK.pipes[0].stages[6];
+  T('31-C382 판 A1 검토 K: 승인 기기 계약 사본에 금액 사본이 없어도 결정 알림의 카드 사본으로 옮김 → 단계 done · appr.bill_amt 5000 · 확인 창 0 · 새 줄 0 · rec_id = 서버 줄',
+    sK.status === 'done' && sK.appr.bill_amt === 5000 && api2.confirms.length === cfK && E.rec().length === rnK && cK.rec_id === 'rcA1x7bill',
+    JSON.stringify({ st: sK.status, b: sK.appr.bill_amt, cf: api2.confirms.length - cfK, rn: E.rec().length - rnK, rid: cK.rec_id || '' }));
   // ③ 옛 길 그대로: 영숫자 아닌 계약 번호(시나리오 결재 있어도 서버는 만들지 않음) → 확인 창 1 · 새 줄 1(화면) · 보정 대상 아님
   const cO = mkN('c_old1'); cons2.push(cO);
   api2.csApprSubmit(cO, cO.pipes[0], 6, 3000); const ao = cO.pipes[0].stages[6].appr || {};

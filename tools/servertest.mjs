@@ -20056,9 +20056,12 @@ function J91a(x) { return JSON.stringify(x); }
     const z = [await mk(STa, 'z1', 'con:ka1|main|1'), await mk(STa, 'z2', 'con:ka1|main|1', { bill_amt: '0' }), await mk(STa, 'z3', 'con:ka1|main|1', { bill_amt: '' }), await mk(STa, 'z4', 'con:ka1|main|1', { bill_amt: '1,000' })];
     o.zero = z.every((r) => r.code === 400 && r.body.error_code === 'BILL_AMT_REQUIRED') && ap().length === 0;
     sent.length = 0;
-    const c1 = await mk(STa, 'b1', 'con:ka1|main|1', { bill_amt: '1234000' });
+    const c1 = await mk(STa, 'b1', 'con:ka1|main|1', { bill_amt: '1234000', chg_amt: '777', chg_end: '2027-01-01' });
     const it1 = ap().find((x) => x.cid === 'b1');
-    o.create = c1.code === 200 && !!it1 && it1.grade === 1 && it1.to === 'pm' && it1.snap && it1.snap.bill_amt === '1234000';
+    // 검토 L·M: 사본 키 넷 = chg_amt·chg_end(청구 검수는 받지 않음 = 빈 값) · bill_amt · con_label(서버가 ref 계약에서 뽑은 발주처·현장·공사명 — 상신 제목과 무관)
+    o.create = c1.code === 200 && !!it1 && it1.grade === 1 && it1.to === 'pm' && it1.snap && it1.snap.bill_amt === '1234000'
+      && JSON.stringify(Object.keys(it1.snap).sort()) === JSON.stringify(['bill_amt', 'chg_amt', 'chg_end', 'con_label']) && it1.snap.chg_amt === '' && it1.snap.chg_end === ''
+      && it1.snap.con_label === '가짜발주ka1 · 가짜현장 · 가짜공사ka1';
     // ② 요청 푸시 = 관리부 쪽(운영책임자·대표 등급 아님 · 상신자 아님) — 운영책임자·대표 0
     const pr1 = sent.find((s) => /^결재 요청: /.test(s.title || ''));
     o.push = !!pr1 && JSON.stringify(pr1.ids.slice().sort()) === '["uMGa","uMGb"]' && sent.every((s) => s.ids.indexOf('uPMa') < 0 && s.ids.indexOf('uBSa') < 0);
@@ -20132,7 +20135,9 @@ function J91a(x) { return JSON.stringify(x); }
       okA(R0), JSON.stringify(R0));
     const MA = [
       ['  if (kind0 === \'청구 검수\' && refRaw.indexOf(\'con:\') === 0 && !billAmtOf(d.snap)) return', '  if (false) return'],
-      ['  if (item.snap && kind0 === \'청구 검수\') item.snap.bill_amt', '  if (false) item.snap.bill_amt'],
+      ["    item.snap.bill_amt = String(billAmtOf(o.snap) || '');", "    item.snap.bill_amt = '';"],
+      ["    item.snap.chg_amt = ''; item.snap.chg_end = '';", ''],
+      ["    item.snap.con_label = String(o.billLabel || '').slice(0, 120);", "    item.snap.con_label = String(o.title || '').slice(0, 120);"],
       ['const ids = billQ ? await billReviewIds(st, tc, member) : (', 'const ids = ('],
       ['&& tc.pmIds.length && !billOpen) return', '&& tc.pmIds.length) return'],
       ['  const billOpen = !!preGrade && preQ === \'pm\' && billKind(pre);', '  const billOpen = !!preGrade && preQ === \'pm\';'],
@@ -20146,7 +20151,7 @@ function J91a(x) { return JSON.stringify(x); }
       ['return id !== me && tc.pmIds.indexOf(id) < 0 && tc.bossIds.indexOf(id) < 0;', 'return id !== me;']];
     const KA = [];
     for (const [f, t] of MA) { const src = mutA(f, t); let v; try { v = okA(await chkA(compA(src))); } catch (e) { v = false; } KA.push(v); }   // 결함 사본이 검사 도중 예외를 내도 '잡힘'(결함 자리 일치 검사는 try 밖)
-    T('31-C382 판 A1 결함 사본 ' + KA.length + '개(금액 검사 걷음 · 카드 사본 안 적음 · 푸시 종전 · PM_ONLY 그대로 · 종류 안 가림 · 자기 결정 검사 걷음 · 기성 생성 안 부름 · 있는 줄 다시 만듦 · 검수 안 찍음 · 금액 = 계약 금액 · 지운 줄 다시 씀 · 배정표 안 봄 · 운영책임자도 푸시) = 모두 ✗', KA.every((v) => v === false), JSON.stringify(KA));
+    T('31-C382 판 A1 결함 사본 ' + KA.length + '개(금액 검사 걷음 · 카드 사본 안 적음 · 청구 검수에 변경 값 받음(M) · 계약 표시 = 상신 제목(L) ·푸시 종전 · PM_ONLY 그대로 · 종류 안 가림 · 자기 결정 검사 걷음 · 기성 생성 안 부름 · 있는 줄 다시 만듦 · 검수 안 찍음 · 금액 = 계약 금액 · 지운 줄 다시 씀 · 배정표 안 봄 · 운영책임자도 푸시) = 모두 ✗', KA.every((v) => v === false), JSON.stringify(KA));
   } catch (e) { T('31-C382 판 A1 검사 실행', false, String(e && e.stack || e).slice(0, 500)); }
   finally { pushMock.sendTo = sendKeepA; blobsMock.hooks.failGet = failGetKeepA; const kp = JSON.parse(keepA); mem.gw_users = kp.u; mem.gw_data = kp.d; }
 }
