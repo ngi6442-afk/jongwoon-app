@@ -1568,8 +1568,8 @@ try {
 try {
   const sc = html.slice(html.indexOf('// @con-scen-start'), html.indexOf('// @con-scen-end'));
   const lists = {}; for (const m of sc.matchAll(/"(\w+:(?:pub|pri))": \[([^\]]*)\]/g)) lists[m[1]] = (m[2].match(/"/g) || []).length / 2;
-  const want = { 'asbestos:pri': 8, 'asbestos:pub': 10, 'demolition:pri': 8, 'demolition:pub': 10, 'combo:pri': 9, 'combo:pub': 11, 'waste:pri': 6, 'waste:pub': 7, 'dredge:pub': 8, 'dredge:pri': 6 };   // 31-C384 판 B: 폐기물 관급·준설 사급 끝에 '실적신고·대장 종결'
-  T('v382 CON_SCEN 10목록(석면 8/10 · 철거 8/10 · 혼합 9/11 · 운반 6/7 · 준설 8/6 — 31-C384) · 괄호 = 선택 단계 판정 · 적격심사 낙찰건은 맨 앞',
+  const want = { 'asbestos:pri': 8, 'asbestos:pub': 10, 'demolition:pri': 8, 'demolition:pub': 10, 'combo:pri': 9, 'combo:pub': 11, 'waste:pri': 6, 'waste:pub': 6, 'dredge:pub': 8, 'dredge:pri': 6 };   // 31-C384 판 B: 준설 사급 끝에 '실적신고·대장 종결'(폐기물 관급은 그대로 — 검토 AG)
+  T('v382 CON_SCEN 10목록(석면 8/10 · 철거 8/10 · 혼합 9/11 · 운반 6/6 · 준설 8/6 — 31-C384) · 괄호 = 선택 단계 판정 · 적격심사 낙찰건은 맨 앞',
     Object.keys(want).every((k) => lists[k] === want[k]) && /function conIsOptName\(n\)\{ return \/\^\\\(\.\+\\\)\$\//.test(sc) && /if \(extra && extra\.qual\) out\.unshift\(\{ name:"적격심사"/.test(sc), JSON.stringify(lists));
   T('v382 옛 요소 체크 UI 제거(conElems·renderConElems·conElemChecked·conBuildStages 0) · 모달 conCombo/conScenPreview · 종류·사급/관급·혼합 change → renderConScen · 카드형 renderContractsCards 제거',
     !/conElems\b/.test(html) && !/renderConElems|conElemChecked|conBuildStages/.test(html) && ids.has('conCombo') && ids.has('conScenPreview') && ids.has('conComboWrap')
@@ -28291,7 +28291,15 @@ try {
     EC = envC4(); A = mkC4(H); c = conC4('kd7', MIX, 3, { type: 'asbestos' }); EC.cons.push(c); c.pipes[0].stages[3].appr = { cid: 'q7', kind: '청구 검수', status: '승인' }; c.ks_stage = { v: 'yes', cid: 'q7' };
     A.apply(c, c.pipes[0], 3);
     const mixNoAdd = c.pipes[0].stages.length === 5 && c.pipes[0].cur === 4;
-    o.after = add && none && have && stale && seven && mixKeep && mixNoAdd;
+    // 검토 AG: 폐기물 관급 상수 꼴(실적 단계 없음 · 청구가 끝) — 있음 = 끝에 한 번 붙임·그 지시 · 없음 = 건너뛸 단계 없이 종결(고른 사람·날은 ks_stage)
+    const WPUB = new Function(lineC4(H, /\n  var CON_SCEN = \{[\s\S]*?\n  \};/) + '\n return CON_SCEN["waste:pub"];')(), wb = WPUB.length - 1;
+    EC = envC4(); A = mkC4(H); c = conC4('kd8', WPUB, wb, { type: 'waste' }); EC.cons.push(c); c.pipes[0].stages[wb].appr = { cid: 'q8', kind: '청구 검수', status: '승인' }; c.ks_stage = { v: 'yes', cid: 'q8' };
+    A.apply(c, c.pipes[0], wb);
+    const wYes = WPUB[wb] === '청구 및 입금확인' && c.pipes[0].stages.length === WPUB.length + 1 && c.pipes[0].stages[wb + 1].name === '실적신고·대장 종결' && c.pipes[0].cur === wb + 1 && EC.tasks.some((x) => x.stage_i === wb + 1 && x.status === 'open');
+    EC = envC4(); A = mkC4(H); c = conC4('kd9', WPUB, wb, { type: 'waste' }); EC.cons.push(c); c.pipes[0].stages[wb].appr = { cid: 'q9', kind: '청구 검수', status: '승인' }; c.ks_stage = { v: 'none', cid: 'q9', by: '담당자', by_id: 'uW', at: '2026-12-11' };
+    A.apply(c, c.pipes[0], wb);
+    const wNone = c.pipes[0].stages.length === WPUB.length && c.status === 'done' && c.ks_stage.by_id === 'uW' && c.ks_stage.at === '2026-12-11' && !EC.tasks.some((x) => x.stage_i > wb);
+    o.after = add && none && have && stale && seven && mixKeep && mixNoAdd && wYes && wNone;
     // ⑨ 검토 AB·AF: 변경계약 줄(chg)·금액 변경(aw amt) 단계 지시 = 종전 완료 → 승인 대기 · 이미 승인 대기(결재함 상신 등)인 지시는 한 번 완료가 건드리지 않음
     EC = envC4(); A = mkC4(H); c = conC4('kf1', PRI6, 2); c.pipes.push({ key: 'chg', cur: 0, stages: [{ name: '변경계약 1차', status: 'open', aw: 'amt', aid: 'change_contract', task_id: 'tchg' }] }); EC.cons.push(c);
     const tc = { id: 'tchg', title: '변경계약', who_id: 'uW', from_id: 'uB', status: 'open', proc_id: 'kf1', pipe: 'chg', stage_i: 0 }; EC.tasks.push(tc); A.toggle('tchg');
