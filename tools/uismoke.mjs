@@ -6182,8 +6182,10 @@ try {
     'recTaxExport', 'addReceivable', 'toggleRecReview', 'toggleRecPaid', 'toggleRecInvoice', 'toggleRecMismatch', 'toggleRecHl', 'saveRecModal', 'closeRecModal', 'recAging', 'recRowHtml', 'renderRecAging', 'recAgingKey', 'cliLinkReset', 'cliNameKey', 'cliDigits', 'cliBn10', 'cliResolve', 'cliLinkIdx', 'liveContracts', 'recIsCredit', 'recMatchesSearch', 'unpaidReceivables',
     'renderReceivablesLegacy', 'bindRecHandlers', 'recSortCmp', 'fillRecSort', 'selCount', 'selBoxHtml', 'bindSelBoxes', 'renderSelBar', 'hardDelete', 'bulkDelete', 'bulkRestore', 'renderDeletedList',
     'moduleArr', 'moduleLive', 'moduleDeleted', 'moduleCan', 'moduleFind', 'saveModule', 'scheduleModuleSave', 'renderModuleList', 'renderModule', 'csTitle', 'csSiteText',
-    'impEsc', 'xlsxUnescape', 'xlsxCol', 'xlsxZip', 'xlsxEntry', 'xlsxSS', 'xlsxSheet', 'xlsxRows', 'recImportMap', 'recDayGap', 'recMergeTwins', 'recImportPlan', 'recNewRec', 'recImportApply', 'recMergeInto', 'handleRecImportFile', 'showRecImportPreview', 'confirmRecImport'];
-  const VARS40 = ['  var CS_PAY_STAGE_RE = ', '  var showRecAging = ','  var recSearchTerm = ', '  var recSort = ', '  var REC_SORTS = ', '  var pendingImport = ', '  var editingRecId = ', '  var REC_MERGE_DAYS = '].map((h) => line40(html, h));
+    'impEsc', 'xlsxUnescape', 'xlsxCol', 'xlsxZip', 'xlsxEntry', 'xlsxSS', 'xlsxSheet', 'xlsxRows', 'recImportMap', 'recDayGap', 'recMergeTwins', 'recImportPlan', 'recNewRec', 'recImportApply', 'recMergeInto', 'handleRecImportFile', 'showRecImportPreview', 'confirmRecImport',
+    'recPayReviewed', 'recPayOpen', 'recPayClose', 'recPayErr', 'recPaySave', 'recPayConMark', 'recBillWho', 'recBillNotify', 'dateFieldRead'];   // 31-C383 판 A2: [입금완료] = 입금 창(실제 함수) → 창의 [입금 처리](pay40)
+  const VARS40 = ['  var CS_PAY_STAGE_RE = ', '  var showRecAging = ','  var recSearchTerm = ', '  var recSort = ', '  var REC_SORTS = ', '  var pendingImport = ', '  var editingRecId = ', '  var REC_MERGE_DAYS = ',
+    '  var REC_PAY_NO_REVIEW = ', '  var recPayId = null', '  var DATE_FIELD_WHY = '].map((h) => line40(html, h));
   const PRE40 = [
     'var receivables = ENV.recs, tasks = ENV.tasks, contracts = ENV.procs, members = ENV.members, vehicles = [];',
     'var clients = ENV.clients, CLI_LINK = null;',   // v464 C081 ②: 거래처별 미수 집계가 거래처 탭 잇기(cliLinkIdx)를 씀
@@ -6212,13 +6214,15 @@ try {
     'function openRecModal(id){ if (!canDo("rec")) return; ENV.log.push("edit:" + id); }',
     'function switchTab(n){ ENV.log.push("tab:" + n); }',
     'function completeStageNow(){ return "none"; }',
+    'function scheduleContractSave(){ ENV.log.push("conSave"); } function renderContracts(){}',   // 31-C383 판 A2: 입금 창이 이어진 계약에 입금일 칸을 적고 계약 저장
     'function buildSimpleXlsx(name, rows){ ENV.xlsx = { name: name, rows: rows }; return "blob"; } function downloadBlob(n){ ENV.log.push("download:" + n); }'].join('\n');
   const SRC40 = [PRE40].concat(REAL40.map((n) => fn40(html, n)), VARS40, [blk40, rsb40, 'function recWire40(){\n' + wire40 + '\n}', 'function sbAfter(f){ f(); }',   // C331 판 B-2: 반영 글을 저장 200 뒤로 미루는 것은 C331 판 B-2 블록 — 여기는 바로
     'return { render: renderReceivables, def: recSheetDef, vs: vsSheetRender, inst: vsInst, filter: vsSheetFilter, setQ: vsSheetSetQ, check: vsSheetCheckDef, minW: vsSheetMinW, cols: vsSheetCols, reveal: vsSheetReveal,'
     + ' tv: taskVisible, addRec: addReceivable, homeRows: recSheetHomeRows, closeModal: closeRecModal,'
     + ' legacy: renderReceivablesLegacy, act: recSheetAct, del: recSheetDelete, panel: recSheetPanel, dropOk: recSheetDropOk, homeRow: recSheetHomeRow, fromGs: recSheetFromGs, sText: recSheetSearchText,'
     + ' rowHtml: recRowHtml, bindRec: bindRecHandlers, tax: recTaxExport, saveModal: saveRecModal, setEditing: function(id){ editingRecId = id; }, imp: handleRecImportFile, impConfirm: confirmRecImport, impPlan: recImportPlan, impApply: recImportApply, wire: recWire40,'
-    + ' recs: function(){ return receivables; }, tasks: function(){ return tasks; }, sel: function(){ return selSets; }, delSel: function(){ return delSelSets; }, setShowDel: function(v){ showDeletedRec = v; } };']).join('\n');
+    + ' recs: function(){ return receivables; }, tasks: function(){ return tasks; }, sel: function(){ return selSets; }, delSel: function(){ return delSelSets; }, setShowDel: function(v){ showDeletedRec = v; },'
+    + ' paySave: recPaySave, payOpen: recPayOpen, payClose: recPayClose, procs: function(){ return contracts; } };']).join('\n');
   // 작은 DOM — 선택자는 태그·#id·.class·[속성]·[속성="값"]을 붙여 쓴 것까지(자손 결합자 없음). closest는 자기 자신만(평평한 DOM)
   const match40 = (el, sel) => {
     const re = /(#[\w-]+)|(\.[\w-]+)|(\[[\w-]+(?:="(?:[^"\\]|\\.)*")?\])|([a-zA-Z][\w-]*)/g; let m, at = 0;
@@ -6287,7 +6291,8 @@ try {
     env.host = (id) => doc.byId[id];
     ['recSheet', 'recList', 'recPaidList', 'recPaidToggle', 'recHead', 'recTopHead', 'recSelBar', 'recDeletedToggle', 'recDeletedList', 'recAgingToggle', 'recAgingSummary', 'recListHead', 'recSearch',
       'recAddCard', 'recImportCard', 'recAbCard', 'recAddOpen', 'recImpOpen', 'recAbOpen', 'recClient', 'recDesc', 'recAmount', 'recBilled', 'recCo', 'recImpCo', 'recImpMsg', 'recImpSummary', 'recImpPreview', 'recImpBackdrop', 'recEditBackdrop', 'view-rec', 'dashHost',
-      'reCo', 'reClient', 'reDesc', 'reAmount', 'reBilled', 'reAssignee', 'vsT'].forEach((id) => env.mkHost(id));
+      'reCo', 'reClient', 'reDesc', 'reAmount', 'reBilled', 'reAssignee', 'vsT',
+      'recPayBackdrop', 'rpTitle', 'rpWhat', 'rpDate', 'rpErr', 'rpInvWrap', 'rpInv', 'rpSave'].forEach((id) => env.mkHost(id));   // 31-C383 판 A2 입금 창 칸
     ['recAddOpen', 'recImpOpen', 'recAbOpen'].forEach((id, i) => { env.host(id).setAttribute('data-rec-panel', ['add', 'imp', 'ab'][i]); env.host(id).style.display = 'none'; });   // HTML 그대로(처음엔 숨김 — 갈래가 정함)
     env.host('recSheet').style.display = 'none'; env.host('recImpCo').value = 'env';
     const win = { get innerWidth() { return env.width; }, matchMedia: (q) => ({ media: q, get matches() { return mq40(q, env.width); }, addEventListener: (t, f) => { env.mql.push(f); } }), requestAnimationFrame: (f) => { env.raf.push(f); } };
@@ -6319,6 +6324,8 @@ try {
   };
   const fake40 = (X, act, id) => { const det = X.host.querySelector('[data-vs-det]'); if (!det) throw new Error('펼침 없음'); const b = X.env.mkEl('button', { type: 'button', class: 'mini-btn', 'data-rec-act': act, 'data-rec-id': id }); det.fire('click', ev40(X, b)); };   // 화면에 없는 버튼을 만들어 누름(누름 길의 지금 규칙을 봄)
   const rc40 = (X, id) => X.api.recs().find((r) => r.id === id) || {};
+  // 31-C383 판 A2: [입금완료]는 입금 창을 엶 — 창이 열렸으면 기본값(오늘·계산서 발행함 체크) 그대로 [입금 처리]를 누름(창이 안 열렸으면 아무것도 안 함)
+  const pay40 = (X) => { if (X.env.host('recPayBackdrop').classList.contains('show')) X.api.paySave(); };
   const liveT40 = (X, rid) => X.api.tasks().filter((t) => t.rec_id === rid && t.del !== 1);
   const ADMIN_ORDER40 = 'r3,r4,r6,r2,r1,r9,r5';
   const Z40 = Array.from({ length: 35 }, (_, i) => 'z' + (35 - i)).join(',');
@@ -6400,7 +6407,7 @@ try {
     && JSON.stringify(kv5.r5v) === JSON.stringify(['입금확인: 사아공단 준설토 운반 22,000,000원 <span class="vs-dsub">(진행)</span>', '20,000,000 · 2,000,000', '<span style="color:#9AA09C;">발행 건이라 검수 없음</span>', '직접 등록'])
     && kv5.r7v[0].indexOf('<span class="rec-st chg">금액 바뀜</span>') === 0 && kv5.r7v[1] === '2026-11-03'
     && det5.r1 === 'review,pay,mm,hl,edit,del' && det5.r2 === 'unreview,pay,inv,mm,hl,edit,del' && det5.r4 === 'pay,uninv,mm,hl,edit,del' && det5.r5 === 'pay,uninv,unmm,hl,edit,del'
-    && det5.r6 === 'review,pay,mm,unhl,edit,del' && det5.r7 === 'unpay,uninv,rechk,hl,edit,del' && det5.r8 === 'unpay,uninv,hl,edit,del'
+    && det5.r6 === 'review,pay,mm,unhl,edit,del' && det5.r7 === 'unpay,payfix,uninv,rechk,hl,edit,del' && det5.r8 === 'unpay,payfix,uninv,hl,edit,del'   /* 31-C383 판 A2: 입금 줄 관리자 [입금일 고치기] */
     && detB5.r1 === 'mm,hl,edit,del' && detB5.r5 === 'unmm,hl,edit' && detB5.r7 === 'rechk,hl,edit' && detB5.r5task === '입금확인 지시 <span class="vs-dsub">(진행)</span>'
     && detC5.r1 === '' && detC5.r2 === '' && detC5.r2k === KV15.replace('·계약', '') + '·메모',
     JSON.stringify({ det5, detB5, detC5, kv5: { r1: kv5.r1 === KV15, r2v: kv5.r2v, r5v: kv5.r5v, r7v: kv5.r7v, dh: kv5.dh.slice(0, 80) } }));
@@ -6446,18 +6453,18 @@ try {
     JSON.stringify({ s7, om7 }));
 
   // ⑧ 입금·검수·★·삭제·누름 길 권한(관리자): [검수] r6 = 검수자·날짜 · [검수 해제] r2 = 확인 창 → 검수 대기 · [입금완료] r5 = 입금 오늘·불일치 지움·연결 지시 완료 → 입금 완료 칩 [미수전환] = 미수·지시 다시 진행
-  //   · 검수 전 r1 [입금완료] = 확인 창 '검수 없이' · [삭제] r3 = 확인 창·휴지통(del 1) · 직원B 흉내 [입금완료]·[검수]·[미수전환] 무시 · 화면에 없는(관리자 전용) r9를 직원B가 흉내 누름 = 무시
+  //   · 검수 전 r1 [입금완료] = 안내 '검수 전 청구는 입금 처리할 수 없습니다'·입금 안 됨(31-C383 판 A2 — 종전 확인 창 '검수 없이' 걷음) · [삭제] r3 = 확인 창·휴지통(del 1) · 직원B 흉내 [입금완료]·[검수]·[미수전환] 무시 · 화면에 없는(관리자 전용) r9를 직원B가 흉내 누름 = 무시
   const X8 = mk40(), L8 = X8.env.log; X8.api.render(); chip40(X8, 'all');
   openRow40(X8, 'r6'); pressDet40(X8, 'review', 'r6'); const s8 = [JSON.stringify(rc40(X8, 'r6').reviewed)];
   openRow40(X8, 'r2'); pressDet40(X8, 'unreview', 'r2'); s8.push(rc40(X8, 'r2').reviewed, L8.some((l) => /^confirm:검수를 해제할까요\?/.test(l)));
-  openRow40(X8, 'r5'); pressDet40(X8, 'pay', 'r5'); s8.push(rc40(X8, 'r5').paid, rc40(X8, 'r5').mismatch, X8.api.tasks()[0].status);
+  openRow40(X8, 'r5'); pressDet40(X8, 'pay', 'r5'); pay40(X8); s8.push(rc40(X8, 'r5').paid, rc40(X8, 'r5').mismatch, X8.api.tasks()[0].status);
   pressDet40(X8, 'unpay', 'r5'); s8.push(rc40(X8, 'r5').paid, X8.api.tasks()[0].status);
-  openRow40(X8, 'r1'); pressDet40(X8, 'pay', 'r1'); s8.push(rc40(X8, 'r1').paid, L8.some((l) => l === 'confirm:이 청구는 관리부 검수 전입니다. 검수 없이 입금 처리할까요?'));
+  openRow40(X8, 'r1'); pressDet40(X8, 'pay', 'r1'); pay40(X8); s8.push(rc40(X8, 'r1').paid, L8.some((l) => l === 'alert:검수 전 청구는 입금 처리할 수 없습니다 — 먼저 [검수]를 눌러 주세요.') && !L8.some((l) => /검수 없이 입금/.test(l)));   // 31-C383 판 A2: 확인 창 대신 안내 뒤 그만
   openRow40(X8, 'r3'); pressDet40(X8, 'del', 'r3'); s8.push(rc40(X8, 'r3').del, L8.some((l) => /^confirm:이 기성을 삭제할까요\? \(나중에 복구 가능\)\n마바상사 3,300,000원$/.test(l)), order40(X8.host._h).split(',').indexOf('r3'));
   const Y8 = mk40({ user: U40.B }); Y8.api.render(); chip40(Y8, 'all'); openRow40(Y8, 'r6'); ['pay:r6', 'review:r6', 'unpay:r7', 'del:r9', 'hl:r9'].forEach((x) => fake40(Y8, x.split(':')[0], x.split(':')[1]));
   s8.push(rc40(Y8, 'r6').paid, rc40(Y8, 'r6').reviewed || null, rc40(Y8, 'r7').paid, rc40(Y8, 'r9').del || 0, rc40(Y8, 'r9').hl || 0);
-  T('v440 ⑧ 입금·검수·★·삭제·누름 길 권한: [검수] r6 = {관리자A·2026-11-10} · [검수 해제] r2 = 확인 창 → 해제 · [입금완료] r5 = 입금 11-10·불일치 지움·연결 지시 완료 → [미수전환] = 미수·지시 다시 진행 · 검수 전 r1 [입금완료] = 확인 창 "검수 없이 입금 처리할까요?" · [삭제] r3 = 확인 창(거래처·금액)·휴지통·행 빠짐 · 직원B 흉내 [입금완료]·[검수]·[미수전환] 무시 · 화면 밖(관리자 전용) r9 흉내 [삭제]·[★ 표시] 무시',
-    JSON.stringify(s8) === JSON.stringify(['{"by":"관리자A","date":"2026-11-10"}', null, true, '2026-11-10', false, 'done', null, 'open', '2026-11-10', true, 1, true, -1, null, null, '2026-11-03', 0, 0]),
+  T('v440 ⑧ 입금·검수·★·삭제·누름 길 권한: [검수] r6 = {관리자A·2026-11-10} · [검수 해제] r2 = 확인 창 → 해제 · [입금완료] r5 = 입금 11-10·불일치 지움·연결 지시 완료 → [미수전환] = 미수·지시 다시 진행 · 검수 전 r1 [입금완료] = 안내 "검수 전 청구는 입금 처리할 수 없습니다"·입금 안 됨(31-C383) · [삭제] r3 = 확인 창(거래처·금액)·휴지통·행 빠짐 · 직원B 흉내 [입금완료]·[검수]·[미수전환] 무시 · 화면 밖(관리자 전용) r9 흉내 [삭제]·[★ 표시] 무시',
+    JSON.stringify(s8) === JSON.stringify(['{"by":"관리자A","date":"2026-11-10"}', null, true, '2026-11-10', false, 'done', null, 'open', null, true, 1, true, -1, null, null, '2026-11-03', 0, 0]),
     JSON.stringify(s8));
 
   // ⑨ 줄 누르기 = 펼침(★ 저장 안 함 — 명세 '줄 누르기 뜻이 바뀜'): r6 줄 누름 = 펼침·hl 1 그대로·저장 0 → 다시 누름 = 닫힘 → [★ 표시 해제] = hl 0·저장 → 거래처 칸 ★ 없음 → r1 [★ 표시] = hl 1
@@ -6663,7 +6670,8 @@ try {
   // ⑳ 연속 누름 막기(v439 taskSheetBindAct와 같은 꼴 — 누름 하나가 표를 다시 그려 같은 자리에 다음 버튼): 전체 칩 r1 [입금완료] 뒤 같은 자리 [미수전환] → 바로(0ms)·499ms 누름 버림 → 500ms 통과 · 더블클릭 둘째 누름(detail 2) 버림 · 시계가 뒤로 가면 막지 않음 · 자리(recSheet)에 리스너 0
   const X20 = mk40(), s20 = []; X20.api.render(); chip40(X20, 'all'); openRow40(X20, 'r1');
   const pd20 = (act, id, o) => { try { pressDet40(X20, act, id, o); } catch (e) { s20.push('!' + act + ':' + id); } };
-  pd20('pay', 'r1'); s20.push(rc40(X20, 'r1').paid, detActs40(X20.host._h).split(',')[0]);
+  rc40(X20, 'r1').reviewed = { by: '관리자A', date: '2026-11-09' };   // 31-C383 판 A2: 검수 전 줄은 입금 안 됨 — 누름 막기만 보려고 검수 ✓로 둔 뒤 입금 창 저장(pay40), 입금 뒤 검수 표시를 걷어 아래 [검수] 누름 그대로
+  pd20('pay', 'r1'); X20.env.host('rpInv').checked = false; pay40(X20); s20.push(rc40(X20, 'r1').paid, detActs40(X20.host._h).split(',')[0]); rc40(X20, 'r1').reviewed = null;   // 계산서 체크 끔 — 발행 표시가 붙으면 미수전환 뒤 [검수] 단추가 없어짐
   pd20('unpay', 'r1', { fast: true }); s20.push(rc40(X20, 'r1').paid);
   X20.env.now += 499; pd20('unpay', 'r1', { fast: true }); s20.push(rc40(X20, 'r1').paid);
   X20.env.now += 1; pd20('unpay', 'r1', { fast: true }); s20.push(rc40(X20, 'r1').paid);
@@ -6803,7 +6811,7 @@ try {
   (liveT40(X27, 'r2').find((t) => t.status !== 'done') || {}).status = 'done'; rc40(X27, 'r2').invoice = false; X27.api.render();
   sf27(() => { openRow40(X27, 'r2'); pressDet40(X27, 'inv', 'r2'); }, '완료 지시 가리킨 채 발행'); s27.push(liveT40(X27, 'r2').filter((t) => t.status !== 'done').length, liveT40(X27, 'r2').length);
   T('v440 ㉗ 발행 버튼(검토 반영): 입금 r8 [발행 취소] = 발행 표시만 지움·지시 0·펼침에 [계산서 발행] → [계산서 발행] = 표시만·지시 0 · r2 발행 → 담당 완료 → [발행 취소] → [계산서 발행] = 열린 지시 1·완료 1·task_id = 새 지시(종전 findRecTask는 완료 지시를 \'이미 있음\'으로 봐 0) · 홈택스 r4 [발행 취소] → 관리자가 같은 계산서 목록을 다시 불러옴 = "신규 1건 · 갱신 1건 · 취소반영 0건 · 이미있음 0건" → 반영 = 발행 되살림·지시 안 늘어남 · 직원B가 불러온 새 줄 = invoice false·처리 상태 검수 대기 · task_id가 완료 지시를 가리킨 채 발행 표시만 빠진 r2 [계산서 발행] = 열린 지시 1(모두 3)',
-    JSON.stringify(s27) === JSON.stringify([false, 0, 'unpay,inv,hl,edit,del', true, 0, 1, 1, true, false, '신규 1건 · 갱신 1건 · 취소반영 0건 · 이미있음 0건', true, true, false, '<span class="rec-st wait">검수 대기</span>', 1, 3]),
+    JSON.stringify(s27) === JSON.stringify([false, 0, 'unpay,payfix,inv,hl,edit,del', true, 0, 1, 1, true, false, '신규 1건 · 갱신 1건 · 취소반영 0건 · 이미있음 0건', true, true, false, '<span class="rec-st wait">검수 대기</span>', 1, 3]),
     JSON.stringify(s27));
 
   // ㉘ 세무 내보내기 공급받는자 번호(검토 반영): 관리자 = 원문(개인 900101-1234567 그대로) · 직원B(기성 수행) = 사업자번호 꼴만 NNN-NN-NNNNN(줄표 없는 10자리도), 개인은 '개인(번호 숨김)' — 파일 어디에도 그 번호 없음 · 번호 없는 줄은 빈칸
@@ -6821,7 +6829,7 @@ try {
   const X29 = mk40(), LX29 = X29.env.log; X29.api.render(); chip40(X29, 'all'); openRow40(X29, 'r3'); pressDet40(X29, 'review', 'r3'); pressDet40(X29, 'inv', 'r3');
   const t29 = liveT40(X29, 'r3')[0] || {}; s29.push(t29.status);
   X29.api.del(['r3'], true); s29.push(rc40(X29, 'r3').del, t29.del || 0, t29.rec_id, rc40(X29, 'r4').task_id === t29.id, rc40(X29, 'r3').task_id, LX29.some((l) => /^confirm:이 기성을 삭제할까요\? \(나중에 복구 가능\)\n마바상사 3,300,000원\n진행 중인 입금확인 지시 1건은 지우지 않고 남는 '중복 의심' 짝 줄\(같은 거래처·금액·청구일\)로 옮깁니다\.$/.test(l)));
-  openRow40(X29, 'r4'); pressDet40(X29, 'pay', 'r4'); s29.push(rc40(X29, 'r4').paid, t29.status);
+  openRow40(X29, 'r4'); pressDet40(X29, 'pay', 'r4'); pay40(X29); s29.push(rc40(X29, 'r4').paid, t29.status);
   T('v440 ㉙ 삭제(검토 반영): 직원B 펼침 r1 [삭제] 있음 · r2(검수 ✓) 없음 · 흉내 [삭제] r2 무시 · r2·r5만 고름 = 안내 "검수·발행·입금된 기성은 관리자만 지울 수 있습니다."·안 지움 · r1·r5 = r1만·확인 창 "…(검수·발행·입금된 1건은 관리자만 지울 수 있어 뺐습니다)" · 관리자 r3 [검수] → [계산서 발행](지시 진행) → r3 삭제 = 지시를 r4로 옮김(지시 살아 있음·rec_id r4·r4.task_id·r3 task_id 비움·확인 창 문구) → r4 [입금완료] = 그 지시 완료',
     JSON.stringify(s29) === JSON.stringify(['mm,hl,edit,del', 'mm,hl,edit', 0, 0, 0, true, 1, 0, true, 'open', 1, 0, 'r4', true, null, true, '2026-11-10', 'done']),
     JSON.stringify(s29));
@@ -6838,7 +6846,7 @@ try {
     JSON.stringify({ opts30, f30a, f30b, c30, bad30 }));
 
   // C326 ①(11/27 · TESTLIST 651): 실제 toggleRecPaid — 연동 계약(c1)의 지금 단계에 따라 [입금완료] 뒤 '수금(입금)확인 단계를 완료할까요?' 확인창. 새 시나리오 '청구 및 입금확인'(결재 단계)·옛 '청구'는 안 뜸 · 옛 '수금확인'·'입금확인'·'(수금확인)'은 뜸
-  const pay326 = (nm) => { const X = mk40(); X.env.confirmAns = false; X.env.procs[0].pipes = [{ key: 'main', cur: 0, stages: [{ name: nm, status: 'open' }] }]; X.api.render(); openRow40(X, 'r2'); pressDet40(X, 'pay', 'r2'); X.env.tick(300); return [!!rc40(X, 'r2').paid, X.env.log.some((l) => /^confirm:입금 처리 완료 — 연동된 계약/.test(l))]; };
+  const pay326 = (nm) => { const X = mk40(); X.env.confirmAns = false; X.env.procs[0].pipes = [{ key: 'main', cur: 0, stages: [{ name: nm, status: 'open' }] }]; X.api.render(); openRow40(X, 'r2'); pressDet40(X, 'pay', 'r2'); pay40(X); X.env.tick(300); return [!!rc40(X, 'r2').paid, X.env.log.some((l) => /^confirm:입금 처리 완료 — 연동된 계약/.test(l))]; };
   const s326 = ['청구 및 입금확인', '청구', '수금확인', '입금확인', '(수금확인)'].map((nm) => pay326(nm).join(':'));
   T('C326 ① 기성 입금 처리 — 계약 단계 확인창(실행): 청구 및 입금확인 = 입금만·확인창 없음 · 청구 = 없음 · 수금확인·입금확인·(수금확인) = 확인창',
     JSON.stringify(s326) === JSON.stringify(['true:false', 'true:false', 'true:true', 'true:true', 'true:true']), JSON.stringify(s326));
@@ -27769,6 +27777,136 @@ try {
   T('31-C382 판 A1 검토 반영 앱 결함 사본 ' + KB1.length + '개(카드 금액 줄 없음 · 사본 없어도 줄 · 관리자 결정 배지 없음 · 결정권자 글 없음 · 다른 청구 검수까지 관리자 글 · 옛 계약도 보정 · 다른 계약 줄에 잇기 · 보정 부름 없음 · had 안내 없음) = 모두 ✗', KB1.every((v) => v === false), JSON.stringify(KB1));
 } catch (e) { T('31-C382 판 A1 검토 반영 앱 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
 
+// ── 31-C383 판 A2 입금 창·알림·계약 쪽 돈 표시(운영책임자 12/11 브리핑 판 A2 — 앱 쪽):
+//   (실행 — 실제 toggleRecPaid·toggleRecReview·recPayReviewed·recPayOpen·recPayClose·recPayErr·recPaySave·recPayConMark·recBillWho·recBillNotify·dateFieldRead·csMoneyChip·csStagePush·csStagePushFlush · 대역은 그리기·저장·창 칸)
+//   결함 사본 = 고친 자리 하나씩 되돌린 index.html 글로 같은 검사 → 모두 ✗
+try {
+  const fnA2 = (src, name) => { const i = src.indexOf('  function ' + name + '('); if (i < 0) throw new Error('함수 없음: ' + name); let d = 0, st = false; for (let j = i; j < src.length; j++) { const ch = src[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return src.slice(i, j + 1); } } throw new Error('중괄호 짝 안 맞음: ' + name); };
+  const lnA2 = (src, head) => { const i = src.indexOf(head); if (i < 0) throw new Error('줄 없음: ' + head); return src.slice(i, src.indexOf('\n', i)); };
+  const mutA2 = (from, to) => { const P = Array.isArray(from) ? from : [[from, to]]; let s = html; for (const [f, t] of P) { if (s.split(f).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + f.slice(0, 60)); s = s.replace(f, () => t); } return s; };   // [[from, to], …] = 여러 곳을 함께
+  const FA2 = ['toggleRecPaid', 'toggleRecReview', 'recPayReviewed', 'recPayOpen', 'recPayClose', 'recPayErr', 'recPaySave', 'recPayConMark', 'recBillWho', 'recBillNotify', 'dateFieldRead', 'csMoneyChip', 'csStagePush', 'csStagePushFlush'];
+  const mkA2 = (H, me) => {
+    const env = { me, pushes: [], alerts: [], confirms: [], log: [], timers: [], tasksDone: [], created: [] };
+    const el = (id) => ({ id, value: '', max: '', checked: false, disabled: false, textContent: '', style: { display: '' }, validity: { badInput: false }, classList: { s: new Set(), add(k) { this.s.add(k); }, remove(k) { this.s.delete(k); }, contains(k) { return this.s.has(k); } } });
+    const byId = {}; ['recPayBackdrop', 'rpTitle', 'rpWhat', 'rpDate', 'rpErr', 'rpInvWrap', 'rpInv', 'rpSave'].forEach((k) => { byId[k] = el(k); });
+    env.byId = byId;
+    env.recs = [
+      { id: 'q1', client: '가짜갑', desc: '1차', amount: 1000, paid: null, invoice: false, reviewed: { by: '관리가짜', date: '2026-12-01' }, con_id: 'k1' },
+      { id: 'q2', client: '가짜을', desc: '2차', amount: 2000, paid: null, invoice: false, reviewed: null, con_id: 'k1' },
+      { id: 'q3', client: '가짜병', amount: 3000, paid: null, invoice: true, src: 'hometax' },
+      { id: 'q4', client: '가짜정', amount: 4000, paid: null, invoice: false, reviewed: null, con_id: 'k2' },
+      { id: 'q5', client: '가짜무', amount: 5000, paid: '2026-11-20', invoice: true, con_id: 'k2' }];
+    env.cons = [
+      { id: 'k1', title: '가짜공사1', client: '가짜발주1', who_id: 'uWho', pipes: [{ key: 'main', cur: 1, stages: [{ name: '작업', status: 'done' }, { name: '청구 및 입금확인', status: 'open',
+        appr: { kind: '청구 검수', status: '반려', by_id: 'uOld', at: '2026-11-01T00:00:00Z' } }, { name: '청구 및 입금확인 2', status: 'open', appr: { kind: '청구 검수', status: '승인', by_id: 'uBill', at: '2026-11-02T00:00:00Z' } }] }] },
+      { id: 'k2', title: '가짜공사2', client: '가짜발주2', who_id: 'uWho2', pipes: [{ key: 'main', cur: 0, stages: [{ name: '청구 및 입금확인', status: 'open' }] }] }];
+    const SRC = [
+      'var receivables = ENV.recs, contracts = ENV.cons, tasks = [];',
+      'var document = { getElementById: function(id){ return ENV.byId[id] || null; } };',
+      'function setTimeout(f){ ENV.timers.push(f); }',
+      'function todayStr(){ return "2026-12-11"; } function myId(){ return ENV.me.id; } function myName(){ return ENV.me.name; } function isAdmin(){ return !!ENV.me.admin; }',
+      'function canDo(k){ return ENV.me.admin || (ENV.me.perms || {})[k] === "do"; } function isDate(s){ return typeof s === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(s); }',
+      'function esc(s){ return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }',
+      'function findRec(id){ for (var i = 0; i < receivables.length; i++) if (receivables[i].id === id) return receivables[i]; return null; }',
+      'function findProc(id){ for (var i = 0; i < contracts.length; i++) if (contracts[i].id === id) return contracts[i]; return null; }',
+      'function csTitle(c){ return c ? c.title : ""; } function recSheetMoney(n){ return String(n); }',
+      'function pushNotify(to, t, b, tag){ ENV.pushes.push({ to: to, title: t, body: b, tag: tag }); }',
+      'function alert(m){ ENV.alerts.push(m); } function confirm(m){ ENV.confirms.push(m); return false; }',
+      'function completeRecTask(r){ ENV.tasksDone.push(r.id); } function reopenRecTask(r){ ENV.log.push("reopen:" + r.id); } function createRecTask(r){ ENV.created.push(r.id); } function removeRecTask(){}',
+      'function scheduleContractSave(){ ENV.log.push("conSave"); } function renderContracts(){} function saveRecCache(){} function renderReceivables(){} function renderDashboard(){} function scheduleRecSave(){ ENV.log.push("recSave"); }',
+      'function completeStageNow(){ return "none"; } function sbAfter(f){ f(); }',
+      lnA2(H, '  var CS_PAY_STAGE_RE = '), lnA2(H, '  var REC_PAY_NO_REVIEW = '), lnA2(H, '  var recPayId = null'), lnA2(H, '  var DATE_FIELD_WHY = ')]
+      .concat(FA2.map((n) => fnA2(H, n)))
+      .concat(['return { paid: toggleRecPaid, review: toggleRecReview, open: recPayOpen, save: recPaySave, close: recPayClose, chip: csMoneyChip, sp: csStagePush, flush: function(){ ENV.timers.splice(0).forEach(function(f){ f(); }); } };']).join('\n');
+    env.api = new Function('ENV', SRC)(env);
+    env.rec = (id) => env.recs.find((x) => x.id === id);
+    env.con = (id) => env.cons.find((x) => x.id === id);
+    env.shown = () => byId.recPayBackdrop.classList.contains('show');
+    return env;
+  };
+  const ADM = { id: 'uAdm', name: '관리가짜', admin: true }, STF = { id: 'uStf', name: '공무가짜', admin: false, perms: { rec: 'do', con: 'do' } };
+  const chkA2 = (H) => {
+    const o = {};
+    // ① 검수 전(검수·발행 없음) q2 [입금완료] = 안내 1번·창 안 엶·입금 안 됨·확인 창 0
+    let E = mkA2(H, ADM);
+    E.api.paid('q2');
+    o.noReview = E.alerts.length === 1 && /검수 전 청구는 입금 처리할 수 없습니다/.test(E.alerts[0]) && !E.shown() && E.rec('q2').paid === null && E.confirms.length === 0;
+    // ② 검수 ✓ q1 [입금완료] = 창(제목 입금 처리 · 날짜 기본 오늘 · max 오늘 · 계산서 체크·보임) → 날짜 12-05로 바꿔 저장 = 입금 12-05·발행 표시·지시 만들지 않음·연동 지시 완료·계약 k1 입금일 칸·계약 저장 · 알림 = 청구 검수 승인 건 상신자 1통(태그 rec-paid-q1·금액 글 없음)
+    E = mkA2(H, ADM); E.api.paid('q1');
+    const b = E.byId;
+    o.open = E.shown() && b.rpTitle.textContent === '입금 처리' && b.rpDate.value === '2026-12-11' && b.rpDate.max === '2026-12-11' && b.rpInv.checked === true && b.rpInvWrap.style.display === '' && b.rpInv.disabled === false;
+    b.rpDate.value = '2026-12-05'; E.api.save();
+    const q1 = E.rec('q1');
+    o.save = !E.shown() && q1.paid === '2026-12-05' && q1.invoice === true && E.created.length === 0 && E.tasksDone.join() === 'q1' && E.con('k1').rec_paid === '2026-12-05' && E.log.indexOf('conSave') >= 0 && E.log.indexOf('recSave') >= 0;
+    o.push = E.pushes.length === 1 && E.pushes[0].to === 'uBill' && E.pushes[0].tag === 'rec-paid-q1' && /^입금 확인: 가짜공사1/.test(E.pushes[0].title) && /2026-12-05/.test(E.pushes[0].body) && !/1000|1,000/.test(E.pushes[0].title + E.pushes[0].body);
+    // ③ 입금일 고치기(같은 창 · 날짜만): 제목·계산서 칸 숨김 · 앞날 = 거절 글·그대로 · 빈 날짜 = 거절 · 12-01 = 입금일·계약 칸 바뀜 · 알림 0
+    E.api.open('q1', true);
+    o.fixOpen = E.shown() && b.rpTitle.textContent === '입금일 고치기' && b.rpInvWrap.style.display === 'none' && b.rpDate.value === '2026-12-05';
+    b.rpDate.value = '2026-12-12'; E.api.save(); const fut = E.shown() && b.rpErr.classList.contains('show') && /앞날/.test(b.rpErr.textContent) && q1.paid === '2026-12-05';
+    b.rpDate.value = ''; E.api.save(); const emp = E.shown() && q1.paid === '2026-12-05';
+    b.rpDate.value = '2026-12-01'; E.api.save();
+    o.fix = fut && emp && !E.shown() && q1.paid === '2026-12-01' && E.con('k1').rec_paid === '2026-12-01' && E.pushes.length === 1;
+    // ④ [미수전환] = 입금 지움·지시 다시·계약 입금일 칸 빈 글
+    E.api.paid('q1');
+    o.unpay = q1.paid === null && E.log.indexOf('reopen:q1') >= 0 && E.con('k1').rec_paid === '';
+    // ⑤ 계산서 체크 끔 = 발행 표시 없이 입금 · 홈택스 발행 q3(검수 없음) = 창 열림(발행을 검수로 봄)·체크 잠김 · 계약 없는 줄 = 알림 0·계약 저장 0
+    E = mkA2(H, ADM); E.api.paid('q3'); const q3open = E.shown() && E.byId.rpInv.disabled === true; E.api.save();
+    E.api.paid('q1'); E.byId.rpInv.checked = false; E.api.save();
+    o.inv = q3open && E.rec('q3').paid === '2026-12-11' && E.rec('q1').paid === '2026-12-11' && E.rec('q1').invoice === false && E.created.length === 0 && E.pushes.length === 1 && E.pushes[0].tag === 'rec-paid-q1';
+    // ⑥ 받는 사람: 청구 검수 결재 없는 계약 k2 = 계약 담당 · 누른 사람이 그 사람이면 0 · 기성 [검수] 계약 연동 줄 = 같은 대상 '검수 ✓' 1통(해제는 0)
+    E = mkA2(H, ADM); E.api.review('q4');
+    const rv = E.pushes.slice();
+    E.rec('q4').reviewed = null; E.confirms.length = 0;
+    const E2 = mkA2(H, { id: 'uWho2', name: '담당가짜', admin: true }); E2.api.review('q4');
+    o.who = rv.length === 1 && rv[0].to === 'uWho2' && /^검수 ✓: 가짜공사2/.test(rv[0].title) && rv[0].tag === 'rec-rv-q4' && E2.pushes.length === 0;
+    // ⑦ 관리자 아님 = 창 안 엶·[입금완료] 무시
+    E = mkA2(H, STF); E.api.paid('q1'); E.api.open('q5', true);
+    o.staff = !E.shown() && E.rec('q1').paid === null && E.alerts.length === 0;
+    // ⑧ 계약 돈 칩(계약 자료만): 입금일 칸 = '입금 MM-DD' · 최근 상신 승인 = 검수 ✓ · 대기·보류 = 검수 대기 · 반려·상신 없음 = 칩 없음
+    E = mkA2(H, ADM);
+    const k1 = E.con('k1'), st = k1.pipes[0].stages;
+    const c1 = E.api.chip(k1); st[2].appr.status = '대기'; const c2 = E.api.chip(k1); st[2].appr.status = '보류'; const c3 = E.api.chip(k1); st[2].appr.status = '반려'; const c4 = E.api.chip(k1);
+    k1.rec_paid = '2026-12-05'; const c5 = E.api.chip(k1); k1.rec_paid = ''; const c6 = E.api.chip(E.con('k2'));
+    o.chip = /class="rec-st ok"[^>]*>검수 ✓</.test(c1) && /class="rec-st wait"[^>]*>검수 대기</.test(c2) && /검수 대기</.test(c3) && c4 === '' && /class="rec-st paid"[^>]*>입금 12-05</.test(c5) && c6 === '';
+    // ⑨ 새 단계 지시 알림: 본인 담당·담당 없음 = 0 · 같은 담당 두 단계 = 한 통('2건') · 다른 담당 = 따로
+    E = mkA2(H, ADM);
+    E.api.sp({ id: 't1', title: '단계가', who_id: 'uAdm' }); E.api.sp({ id: 't2', title: '단계나', who_id: '' });
+    E.api.sp({ id: 't3', title: '단계다', who_id: 'uX', due: '2026-12-20' }); E.api.sp({ id: 't4', title: '단계라', who_id: 'uX' }); E.api.sp({ id: 't5', title: '단계마', who_id: 'uY' });
+    const before = E.pushes.length; E.api.flush();
+    const px = E.pushes.filter((p) => p.to === 'uX'), py = E.pushes.filter((p) => p.to === 'uY');
+    o.stage = before === 0 && E.pushes.length === 2 && px.length === 1 && /^새 단계 지시 2건: 단계다 외/.test(px[0].title) && px[0].tag === 'task-t3' && /기한 2026-12-20/.test(px[0].body) && py.length === 1 && /^새 단계 지시: 단계마$/.test(py[0].title);
+    // ⑩ 배선·자리(정적): 창 HTML · 단추 배선 · materializeStage가 새 지시만 알림 · 목록 단계 칸·개요에 칩 · 저장 응답 rec_paid_kept 받아 다시 읽음 · 펼침 [입금일 고치기]
+    o.wire = /<div class="modal-backdrop" id="recPayBackdrop">/.test(H) && /<input type="date" id="rpDate">/.test(H) && /<label class="chk" id="rpInvWrap"><input type="checkbox" id="rpInv" checked> 계산서 발행함<\/label>/.test(H)
+      && H.indexOf('document.getElementById("rpSave").addEventListener("click", recPaySave);') >= 0 && H.indexOf('document.getElementById("rpCancel").addEventListener("click", recPayClose);') >= 0
+      && H.indexOf('    if (!k.hit && typeof csStagePush === "function") csStagePush(t);') >= 0
+      && /\(\(mc = \(typeof csMoneyChip === "function"\) \? csMoneyChip\(c\) : ""\) \? ' ' \+ mc : ''\)/.test(fnA2(H, 'csRowHtml')) && /csMoneyChip\(c\)/.test(fnA2(H, 'csOverviewHtml'))
+      && /rec_paid_kept: \(res\.body && Array\.isArray\(res\.body\.rec_paid_kept\)\) \? res\.body\.rec_paid_kept : null,/.test(H) && /json\.rec_paid_kept && json\.rec_paid_kept\.length\)\{ gwToast\(/.test(fnA2(H, 'doSaveRec'))
+      && /if \(adm && r\.paid\) b\.push\(recSheetBtn\("payfix"/.test(fnA2(H, 'recSheetDetBtns')) && /else if \(act === "payfix"\)\{ if \(adm && r\.paid\) recPayOpen\(id, true\); \}/.test(fnA2(H, 'recSheetAct'))
+      && !/검수 없이 입금 처리할까요/.test(H);
+    return o;
+  };
+  const okA2 = (o) => Object.keys(o).length === 13 && Object.keys(o).every((k) => o[k] === true);
+  const R0A2 = chkA2(html);
+  T('31-C383 판 A2 입금 창·알림·돈 칩(실행 — 실제 함수): 검수 전 [입금완료] = 안내·창 안 엶 · 검수 ✓ = 창(오늘·앞날 막음·계산서 체크) → 12-05 저장 = 입금·발행 표시(지시 안 만듦)·연동 지시 완료·계약 입금일 칸·청구 상신자 알림 1통(금액 없음) · 입금일 고치기 = 날짜만·앞날·빈 값 거절·알림 0 · 미수전환 = 계약 칸 비움 · 체크 끔 = 발행 없이 · 홈택스 발행 = 창 열림 · 받는 사람 상신자 → 계약 담당 · 본인 0 · [검수] 계약 줄 1통 · 직원 무시 · 칩 입금/검수 ✓/검수 대기/없음 · 새 단계 지시 담당별 한 통 · 배선',
+    okA2(R0A2), JSON.stringify(R0A2));
+  const MA2 = [
+    [[['      if (!recPayReviewed(r)){ alert(REC_PAY_NO_REVIEW); return; }\n      recPayOpen(id, false);', '      recPayOpen(id, false);'], ['    if (!fix && !recPayReviewed(r)){ alert(REC_PAY_NO_REVIEW); return; }\n', '']]],   // 누름 길·창 열기 두 겹 모두
+    ['  function recPayReviewed(r){ return !!(r && (r.reviewed || r.invoice)); }', '  function recPayReviewed(r){ return !!(r && r.reviewed); }'],
+    ['    if (v > today){ recPayErr(', '    if (false){ recPayErr('],
+    ['      if (document.getElementById("rpInv").checked && !r.invoice) r.invoice = true;', '      if (document.getElementById("rpInv").checked && !r.invoice){ r.invoice = true; createRecTask(r); }'],
+    ['    recPayConMark(r, v);\n', ''],
+    ['    if (r.paid){ r.paid = null; reopenRecTask(r); recPayConMark(r, ""); }', '    if (r.paid){ r.paid = null; reopenRecTask(r); }'],
+    ['    return who === myId() ? "" : who;', '    return who;'],
+    ['    who = (best && best.by_id) || c.who_id || "";', '    who = c.who_id || "";'],
+    ['      recBillNotify(r, "입금 확인: ", "입금일 " + v, "rec-paid-");', ''],
+    ['    if (!t || !t.who_id || t.who_id === myId()) return;', '    if (!t || !t.who_id) return;'],
+    ['    (csStagePush.q[t.who_id] = csStagePush.q[t.who_id] || []).push(t);', '    csStagePush.q[t.who_id + "#" + t.id] = [t];'],
+    ['    if (isDate(c.rec_paid)) return \'<span class="rec-st paid"', '    if (false) return \'<span class="rec-st paid"'],
+    ['    wrap.style.display = fix ? "none" : "";', '    wrap.style.display = "";'],
+    ['    if (!isAdmin() || !r || r.del === 1 || !r.paid !== !fix) return;', '    if (!r || r.del === 1 || !r.paid !== !fix) return;']];
+  const KA2 = MA2.map(([f, t]) => { let v; try { v = okA2(chkA2(mutA2(f, t))); } catch (e) { v = false; } return v; });
+  T('31-C383 판 A2 결함 사본 ' + KA2.length + '개(검수 전 막기 걷음 · 발행을 검수로 안 봄 · 앞날 받음 · 체크가 지시 만듦 · 계약 입금일 안 적음 · 미수전환에 칸 안 비움 · 본인에게도 알림 · 상신자 안 봄 · 입금 알림 없음 · 단계 알림 본인 포함 · 묶지 않음 · 입금 칩 없음 · 고치기에 계산서 칸 · 관리자 확인 걷음) = 모두 ✗', KA2.every((v) => v === false), JSON.stringify(KA2));
+} catch (e) { console.log('  (31-C383 판 A2 검사 생략 — ' + e.message + ')'); fails++; }
 // ── v605(31-C382 판 A1 — 청구 검수 한 번): 실행 검사는 위 '31-C382 판 A1' 블록 · 여기는 문서·판 번호 정확 검사
 try {
   const rd605 = (p) => readFileSync(join(ROOT, p), 'utf8');

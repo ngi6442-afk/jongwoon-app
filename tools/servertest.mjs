@@ -226,7 +226,7 @@ r = await call({ action: 'save', collection: 'receivables', base: 7000, doc: { s
   T('기성: 직원이 기존 건 입금·발행·검수 조작 → 서버가 복원', r.code === 200 && r1 && r1.paid === null && r1.invoice === false && !r1.reviewed, JSON.stringify(r1));
   T('기성: 직원 신규 청구는 미입금·미발행·미검수로 강제', r2 && r2.paid === null && r2.invoice === false && !r2.reviewed && r2.amount === 200, JSON.stringify(r2));
 }
-r = await call({ action: 'save', collection: 'receivables', doc: { schema: 1, items: [{ id: 'r1', client: '갑', amount: 100, paid: '2026-08-04', invoice: false }, { id: 'r2', client: '을', amount: 200, paid: null, invoice: false }] } }, tokA);
+r = await call({ action: 'save', collection: 'receivables', doc: { schema: 1, items: [{ id: 'r1', client: '갑', amount: 100, paid: '2026-08-04', invoice: false, reviewed: { by: '관리', date: '2026-08-04' } }, { id: 'r2', client: '을', amount: 200, paid: null, invoice: false }] } }, tokA);   // 31-C383 판 A2: 검수 전 청구 입금은 서버가 되돌림 — 관리자 입금 표본은 검수 ✓ 줄로
 T('기성: 관리자는 입금 처리 가능', r.code === 200 && mem.gw_data['col:receivables'].items.find((x) => x.id === 'r1').paid === '2026-08-04');
 
 // 15d 정기업무 봇 ingest(autotask — S1 이후 리포 tasks.json 스테일 사고의 수리 경로)
@@ -20376,6 +20376,84 @@ function J91a(x) { return JSON.stringify(x); }
     T('45-C381 판 C 결함 사본 ' + KC.length + '개(관리자 자기 휴가도 알림 · 알림 설정 안 봄 · 끝 날짜 안 봄 · 본문에 사유 글 · 수정만 있으면 일찍 끝냄 · 고친 뒤 곧바로 승인하면 수정 알림 빠짐 · 반려하며 고쳐도 수정 알림 · 본인 대기 줄 수정 기록 받음 · 새 줄 수정 기록 받음 · 검토 P: 수정 기록 늘어남 안 봄(복직·창 없는 저장도 알림) · 휴직·사직 줄도 알림 · 검토 Q: 감사 사유 글 그대로 · 휴가 감사 가림 전부 걷음) = 모두 ✗', KC.every((v) => v === false), JSON.stringify(KC));
   } catch (e) { T('45-C381 판 C 검사 실행', false, String(e && e.stack || e).slice(0, 500)); }
   finally { pushMock.sendTo = sendKeepC; auditMock.diffItems = diffKeepC; if (lgKeep) require.cache[rpLG] = lgKeep; const kp = JSON.parse(keepC); mem.gw_users = kp.u; mem.gw_data = kp.d; }
+}
+
+{ // ---- 31-C383 판 A2 검수 전 입금 막기(운영책임자 12/11 브리핑 판 A2): 관리자 기성 저장도 '검수·발행 없음 → 입금일 생김' 전이는 그 칸만 되돌림 · 이미 입금된 줄은 그대로 ----
+  //   실제 gw-data를 메모리에서 컴파일(같은 mock) · 결함 사본 = 고친 자리 하나씩 되돌림. 시험 자료는 지어낸 값(회원 'uADc'·'uSTc' · 줄 'p1'…)
+  const fsC = require('fs'), ModC = require('module');
+  const GWPC = join(FN, 'gw-data.js');
+  const SRCC = fsC.readFileSync(GWPC, 'utf8').replace(/\r\n/g, '\n');
+  const compC = (src) => { const m = new ModC(GWPC); m.filename = GWPC; m.paths = ModC._nodeModulePaths(dirname(GWPC)); m._compile(src, GWPC); return m.exports; };
+  const mutC = (pairs) => { let s = SRCC; for (const [f, t] of pairs) { if (s.split(f).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + f.slice(0, 60)); s = s.replace(f, () => t); } return s; };
+  const clC = (mod) => async (body, tok, dev) => { const r = await mod.handler({ httpMethod: 'POST', headers: Object.assign({ authorization: tok ? 'Bearer ' + tok : '' }, dev ? { 'x-device-id': dev } : {}), body: JSON.stringify(body) }); return { code: r.statusCode, body: JSON.parse(r.body || '{}') }; };
+  const keepC = JSON.stringify({ u: mem.gw_users, d: mem.gw_data }), failGetKeepC = blobsMock.hooks.failGet;
+  const ADc = { id: 'uADc', name: '관리가짜C', admin: true, perms: {}, tier: 'admin' }, STc = { id: 'uSTc', name: '공무가짜C', admin: false, perms: { rec: 'do' } };
+  const RV = { by: '관리가짜C', date: '2026-12-01' };
+  const base = () => [
+    { id: 'p1', client: '가', amount: 1, paid: null, invoice: false, reviewed: RV },              // 검수 ✓ 미입금
+    { id: 'p2', client: '나', amount: 2, paid: null, invoice: false, reviewed: null },            // 검수 대기
+    { id: 'p3', client: '다', amount: 3, paid: '2026-11-01', invoice: false, reviewed: null },    // 지나간 입금(검수 없음)
+    { id: 'p4', client: '라', amount: 4, paid: null, invoice: true, src: 'hometax' },             // 홈택스 발행(검수 단추 없는 줄)
+    { id: 'p5', client: '마', amount: 5, paid: null, invoice: false }];                          // 검수 칸 없음
+  const resetC = () => {
+    mem.gw_users = { 'device:dev1': { status: 'approved' } };
+    [ADc, STc].forEach((m) => { mem.gw_users['member:' + m.id] = JSON.parse(JSON.stringify(m)); });
+    mem.gw_data = { 'col:receivables': { schema: 1, items: base(), updated_at: 10 } };
+  };
+  const chkC = async (mod) => {
+    const call = clC(mod), o = {}, tA = issueSession(ADc).token, tS = issueSession(STc).token;
+    const items = () => mem.gw_data['col:receivables'].items, it = (id) => items().find((x) => x.id === id) || {};
+    const save = (L, tok) => call({ action: 'save', collection: 'receivables', doc: { schema: 1, items: L } }, tok || tA, 'dev1');
+    const D = '2026-12-10';
+    // ① 관리자 한 번 저장: 검수 ✓ p1 입금 = 받음 · 검수 대기 p2 입금 = 그 칸만 null(다른 칸 고침은 받음) · 지나간 입금 p3 날짜 고침 = 받음 · 홈택스 발행 p4 입금 = 받음 · 검수 칸 없는 p5·새 줄 n1 입금 = null · 새 줄 n2(검수 ✓) 입금 = 받음
+    resetC();
+    const L1 = base(); L1[0].paid = D; L1[1].paid = D; L1[1].client = '나고침'; L1[2].paid = '2026-11-02'; L1[3].paid = D; L1[4].paid = D;
+    L1.push({ id: 'n1', client: '새', amount: 6, paid: D, invoice: false }, { id: 'n2', client: '새2', amount: 7, paid: D, invoice: false, reviewed: RV });
+    const auN = auditMock.logs.length;
+    const r1 = await save(L1);
+    o.one = r1.code === 200 && it('p1').paid === D && it('p2').paid === null && it('p2').client === '나고침' && it('p3').paid === '2026-11-02' && it('p4').paid === D
+      && it('p5').paid === null && it('n1').paid === null && it('n2').paid === D && items().length === 7;
+    o.resp = JSON.stringify(r1.body.rec_paid_kept) === '["p2","p5","n1"]';
+    o.audit = auditMock.logs.slice(auN).some((e) => e.col === 'receivables' && (e.ev || []).some((x) => x.op === '입금 되돌림' && /3건/.test(x.t || '')));
+    // ② 같은 저장에서 검수와 입금을 함께 = 받음 · 발행 표시와 함께(입금 창의 '계산서 발행함') = 받음 · 정상 저장 응답엔 rec_paid_kept 없음
+    resetC();
+    const L2 = base(); L2[1].paid = D; L2[1].reviewed = RV; L2[4].paid = D; L2[4].invoice = true;
+    const r2 = await save(L2);
+    o.both = r2.code === 200 && it('p2').paid === D && it('p5').paid === D && it('p5').invoice === true && !('rec_paid_kept' in r2.body);
+    // ③ 지나간 입금 줄은 검수 여부와 상관없이 그대로 저장(아무것도 안 바꾼 저장 = 되돌림 0)
+    resetC();
+    const r3 = await save(base());
+    o.past = r3.code === 200 && it('p3').paid === '2026-11-01' && !('rec_paid_kept' in r3.body);
+    // ④ 직전 문서를 못 읽음 + 검수 전 입금 줄 = 500 PREV_READ_FAILED(문서 그대로 — handleSave 머리의 종전 멈춤 · 이 판 막기는 그 뒤에서만 돎)
+    resetC();
+    const L4 = base(); L4[1].paid = D;
+    blobsMock.hooks.failGet = (k) => k === 'col:receivables';
+    let r4; try { r4 = await save(L4); } finally { blobsMock.hooks.failGet = failGetKeepC; }
+    o.fail = r4.code === 500 && r4.body.error_code === 'PREV_READ_FAILED' && it('p2').paid === null;
+    // ⑤ 비관리자 저장은 종전 그대로(돈 상태 통째 서버 값) — 검수 ✓ p1 입금도 되돌림
+    resetC();
+    const L5 = base(); L5[0].paid = D;
+    const r5 = await save(L5, tS);
+    o.staff = r5.code === 200 && it('p1').paid === null;
+    return o;
+  };
+  try {
+    const okC = (o) => Object.keys(o).length === 7 && Object.keys(o).every((k) => o[k] === true);
+    const R0 = await chkC(compC(SRCC));
+    T('31-C383 판 A2 검수 전 입금 막기(실제 gw-data · 지어낸 회원·줄): 관리자 저장 — 검수 ✓ 입금 받음 · 검수 대기·검수 칸 없음·새 줄(검수 없음) 입금 = 그 칸만 null(다른 칸 고침은 받음) · 지나간 입금 날짜 고침 받음 · 홈택스 발행 입금 받음 · 응답 rec_paid_kept 3건 · 감사 "입금 되돌림" · 검수·발행과 함께 저장 = 받음·정상 응답에 칸 없음 · 손 안 댄 저장 = 지나간 입금 그대로 · 직전 문서 못 읽음 = 500 PREV_READ_FAILED · 비관리자 = 종전 그대로',
+      okC(R0), JSON.stringify(R0));
+    const MC = [
+      [['  if (col === \'receivables\' && Array.isArray(doc.items)) recPaidKept = recPaidGuard(', '  if (false) recPaidKept = recPaidGuard(']],
+      [['!x.paid || x.reviewed || x.invoice) return false;', '!x.paid || x.reviewed) return false;']],
+      [['!x.paid || x.reviewed || x.invoice) return false;', '!x.paid || x.invoice) return false;']],
+      [['return !(o && o.paid); });', 'return true; });']],
+      [['  if (recPaidKept.length) okOut.rec_paid_kept', '  if (false) okOut.rec_paid_kept']],
+      [['    if (recPaidKept.length) ev.push({ op: \'입금 되돌림\'', '    if (false) ev.push({ op: \'입금 되돌림\'']]];
+    const KC = [];
+    for (const pairs of MC) { const src = mutC(pairs); let v; try { v = okC(await chkC(compC(src))); } catch (e) { v = false; } KC.push(v); }
+    T('31-C383 판 A2 결함 사본 ' + KC.length + '개(막기 안 부름 · 발행을 검수로 안 봄 · 검수를 안 봄 · 지나간 입금도 되돌림 · 응답 칸 없음 · 감사 없음) = 모두 ✗', KC.every((v) => v === false), JSON.stringify(KC));
+  } catch (e) { T('31-C383 판 A2 검사 실행', false, String(e && e.stack || e).slice(0, 500)); }
+  finally { blobsMock.hooks.failGet = failGetKeepC; const kp = JSON.parse(keepC); mem.gw_users = kp.u; mem.gw_data = kp.d; }
 }
 
 console.log(fail ? '\n실패 ' + fail + ' / 통과 ' + pass : '\n서버 테스트 전 항목 통과 (' + pass + ')');process.exit(fail ? 1 : 0);

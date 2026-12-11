@@ -821,6 +821,10 @@ async function handleSave(event, d, R) {
     });
     oldItems.forEach(function (o) { if (o && o.id && !seenRec[o.id] && recProcessed(o) && o.del !== 1) { doc.items.push(o); recDelKept++; } });   // 처리된 줄을 빼고 보냄 = 서버 원본 이월
   }
+  // 31-C383 판 A2(운영책임자 12/11 브리핑 판 A2): 검수 전 청구는 입금 처리 안 됨 — 관리자 저장도(비관리자 저장은 위에서 돈 상태를 통째 서버 값으로 되돌림).
+  //   이번 저장에서 입금일이 새로 생긴 줄 ∧ 검수(reviewed)도 발행(invoice)도 없는 줄 = 그 칸만 직전 값(미입금)으로 · 응답 rec_paid_kept · 감사 '입금 되돌림' — 규칙 recPaidGuard
+  let recPaidKept = [];
+  if (col === 'receivables' && Array.isArray(doc.items)) recPaidKept = recPaidGuard(oldItems, doc.items);
   // P1 판2 검토(S1): 지시 완료 창(veh_due_set)이 바꾼 만기일 보호 — 앱 vehDueMergeKeep와 같은 규칙(옛 캐시 앱·같은 날 로컬 우선 병합으로 올라온 낡은 사본의 마지막 문)
   let vehDueKept = 0;
   if (col === 'vehicles' && Array.isArray(doc.items)) vehDueKept = vehDueGuard(oldItems, doc.items);
@@ -912,6 +916,7 @@ async function handleSave(event, d, R) {
     }
     if (taskKept.length) ev.push({ op: '지시 보호', id: taskKept.slice(0, 10).join(',').slice(0, 200), t: '서버가 받지 않은 지시 ' + taskKept.length + '줄(무관한 줄·권한 밖 칸·승인 건너뜀·같은 id 둘째 줄·뺀 줄은 지움 표시) — 그 사람의 앱이 서버 값으로 다시 읽음(C240 A-2b)' });
     if (leaveKept.length) ev.push({ op: '휴가 보호', id: leaveKept.slice(0, 10).join(',').slice(0, 200), t: '서버가 받지 않은 휴가 ' + leaveKept.length + '줄(승인·반려된 줄 고침·남의 줄·줄인 사본) — 그 사람의 앱이 서버 값으로 다시 읽음(C240 A-2a)' });
+    if (recPaidKept.length) ev.push({ op: '입금 되돌림', id: recPaidKept.slice(0, 10).join(',').slice(0, 200), t: '검수 전(검수·발행 없음) 청구 ' + recPaidKept.length + '건의 입금 처리를 받지 않았습니다 — 그 사람의 앱이 서버 값으로 다시 읽음(31-C383)' });
     if (recDelKept) ev.push({ op: '삭제 보호', id: '-', t: '비관리자 저장이 처리된(입금·발행·검수) 기성 ' + recDelKept + '건을 지우려 해 서버가 원본을 남겼습니다(v464 — 지우기는 관리자만)' });
     if (obPurged) ev.push({ op: '정리', id: '', t: '부동산 정리 ' + obPurged + '건(마감 ' + BIDS_KEEP_DAYS + '일 경과 신규·패스 — 저장 때)' });   // v444
     if (vehDueKept) ev.push({ op: '만기일 보호', id: '-', t: '낡은 사본이 지시 완료 창 만기일 ' + vehDueKept + '칸을 바꾸기 전 날짜로 되돌리려 해 서버 값을 지켰습니다 — 그 사람의 앱 화면이 낡은 사본입니다' });   // P1 판2 검토(S1)
@@ -948,6 +953,7 @@ async function handleSave(event, d, R) {
   if (vehEv.marks.length) okOut.veh_ev = vehEv.marks;   // C224(C185 판6): 앱 줄이 서버 표식과 다른 차(찍음·지움) — 앱이 그 줄·받은 사본을 맞춤(정상 저장엔 칸 없음)
   if (conKept.length) okOut.con_kept = conKept;   // P1 판24 5차: 앱이 그 계약을 서버 값으로 다시 읽음
   if (leaveKept.length) okOut.leave_kept = leaveKept.slice(0, 50);
+  if (recPaidKept.length) okOut.rec_paid_kept = recPaidKept.slice(0, 50);   // 31-C383 판 A2: 되돌린 입금 줄 — 앱이 알림 뒤 기성을 다시 읽음(정상 저장엔 칸 없음)
   if (taskKept.length) okOut.task_kept = taskKept.slice(0, 50);   // C240 A-2b: 받지 않은 지시 줄 — 앱이 지시를 다시 읽고 알림(정상 저장엔 칸 없음)   // C240 A-2a: 받지 않은 휴가 줄 — 앱이 휴가를 다시 읽고 알림(정상 저장엔 칸 없음)
   if (saveAuFail) okOut.audit = false;   // C251: 정상 때는 칸 없음(응답 종전 그대로)
   return jr(200, okOut);
@@ -2372,6 +2378,17 @@ async function handleTaskNotmine(event, d, R) {
 //   검토 S1: 그 병합은 같은 날이면 로컬 줄이 이기므로(mergeVeh) 그 줄에 표식 due_set{칸: {prev, at}}을 남기고, 앱 vehDueMergeKeep·서버 vehDueGuard(save vehicles)가 표식을 모르는 사본의 '바꾸기 전 날짜'를 걸러 서버 값을 지킨다.
 //   검토 S2: 버전 링 스냅샷 뒤 쓰기 직전 차량 문서를 다시 읽어, 그 사이 일반 저장이 끝났으면 새 문서에 적용(그 칸이 바뀌었으면 409).
 const VEH_TASK_KEY_RE = new RegExp('^veh:(' + AUTOTASK_ID + '):(insp|ins):(' + AUTOTASK_DATE + ')(?::re:' + AUTOTASK_MONTH + ')?$');
+// 31-C383 판 A2: 기성 저장의 '검수 전 입금' 막기(앱 recPayReviewed와 같은 규칙 — 검수 ✓ 또는 발행이면 검수 뒤로 봄: 홈택스로 불러온 발행 건은 검수 단추가 없는 줄).
+//   전이만 본다 — 직전 서버 줄이 이미 입금이면 검수 여부와 상관없이 그대로(지나간 자료) · 입금일이 새로 생긴 줄(직전 미입금·없던 줄)인데 결과 줄에 검수·발행 둘 다 없으면 그 칸만 직전 값(null).
+//   직전 문서를 못 읽은 저장은 이 앞(handleSave 머리 '직전 문서 못 읽음 = 500')에서 이미 멈춤 — 문서가 아직 없는 첫 저장만 여기 옴(지나간 입금이 없으니 모든 줄이 새 줄) · 반환 = 되돌린 줄 id 목록
+function recPaidGuard(oldItems, items) {
+  const oldBy = {};
+  (oldItems || []).forEach(function (o) { if (o && o.id) oldBy[o.id] = o; });
+  const bad = (items || []).filter(function (x) { if (!x || typeof x !== 'object' || !x.paid || x.reviewed || x.invoice) return false; const o = x.id ? oldBy[x.id] : null; return !(o && o.paid); });
+  if (!bad.length) return [];
+  bad.forEach(function (x) { x.paid = null; });
+  return bad.map(function (x) { return String(x.id || '-'); });
+}
 // 검토 S1: 차량 저장(save vehicles)의 만기일 보호. veh_due_set은 그 줄에 표식 due_set{칸: {prev: 바꾸기 전 값, at: ms}}을 남긴다.
 //   들어온 줄이 서버 줄의 표식을 모르고(at 다름·없음) 그 칸이 prev 그대로면(= 바꾸기 전 사본) 서버 값을 지킨다 · 다른 값이면 사람 편집이라 받음 · 표식은 늘 서버 것을 이어 감.
 //   앱 mergeVeh의 vehDueMergeKeep와 같은 규칙(uismoke P1 판2 검토 대조). 알려진 한계: 낡은 사본으로 일부러 prev 날짜로 되돌리면 지켜진다(새로고침 뒤 고치면 됨). 반환 = 지킨 칸 수
