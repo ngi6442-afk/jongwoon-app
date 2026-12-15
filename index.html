@@ -18393,7 +18393,9 @@
   function csKsKind(s){ var n = String((s && s.name) || "").replace(/\s+/g, ""); return n === CS_KS_STAGE_NAME.replace(/\s+/g, "") ? "ks" : (/실적/.test(n) ? "mix" : ""); }
   // 31-C389: 청구 상신 때 '없음'을 고른 계약(ks_stage = 객체 ∧ v "none" — 마지막으로 고른 값, cid는 보지 않음). 종결 훅이 2/15 실적신고 할 일(csOnDone)·실적 초안(csSiteDone)을 만들지 않음.
   //   있음·안 고름(칸 없음·옛 계약)·이상한 값 = 종전. 서버 묶음 대상(_lib/autorules.js ksConNone)도 같은 식
-  function csKsNone(c){ var k = c ? c.ks_stage : null; return !!(k && typeof k === "object" && k.v === "none"); }
+  //   단, 원 계약 줄(main)의 전용 단계(csKsKind "ks")가 끝난(done) 계약 = 없음 아님(반려·대기 뒤 그 단계를 실제로 한 계약 — 종전) · 건너뜀·단계 없음 = 없음 그대로
+  function csKsStageDone(c){ var ps = (c && c.pipes) || [], p = null, i; for (i = 0; i < ps.length; i++){ if (ps[i] && ps[i].key === "main"){ p = ps[i]; break; } } return !!(p && p.stages && p.stages.some(function(s){ return !!s && s.status === "done" && csKsKind(s) === "ks"; })); }
+  function csKsNone(c){ var k = c ? c.ks_stage : null; return !!(k && typeof k === "object" && k.v === "none") && !csKsStageDone(c); }
   // 청구 검수 상신 때 물을지: 반환 = 보일 단계 이름(물음) · "" = 묻지 않음(mix 단계가 있는 계약)
   function csKsQ(c, p, i){
     var j, k, ks = "";

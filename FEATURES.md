@@ -257,12 +257,12 @@ PM 지시 "문서함 일단 다 올리고 등재결재랑 공개범위 만들어
 - **왜**: v608부터 청구 검수 상신 때 '실적신고·대장 종결 단계 없음'을 고를 수 있는데, 그 계약이 종결되면 종결 훅이 여전히 2/15 실적신고 할 일과 현장 대장 실적 초안을 만들었음 — 운영책임자 승인 문장(12/15).
 - **이 판에서 운영이 달라지는 것**: 청구 상신 때 '없음'을 고른 계약은 종결될 때 2/15 실적신고 할 일과 현장 대장 실적 초안을 만들지 않고, 매년 1/15~2/15 서버 묶음 지시(지난해 끝난 현장 실적 신고) 대상에서도 빠짐(할 일이 없다는 이유로 다시 생기지 않게). 현장 대장 종결(상태·끝 날짜)은 그대로. '있음'·안 고름·옛 계약·이미 만든 할 일과 초안은 그대로.
 
-- 판정 한 곳: 앱 `csKsNone` = 계약 `ks_stage`가 객체 ∧ v "none"(cid 대조 없음 — 마지막으로 고른 값) · 서버 `_lib/autorules.js` `ksConNone`(같은 식) · 칸 없음·빈 값·글자·yes = 종전
+- 판정 한 곳: 앱 `csKsNone` = 계약 `ks_stage`가 객체 ∧ v "none"(cid 대조 없음 — 마지막으로 고른 값) · 서버 `_lib/autorules.js` `ksConNone`(같은 식) · 칸 없음·빈 값·글자·yes = 종전 · 단 원 계약 줄(main)의 전용 단계 '실적신고·대장 종결'(`csKsKind` "ks"와 같은 이름 비교 · 공백 무시)이 done이면 없음 아님(반려·대기 뒤 그 단계를 실제로 끝낸 계약 = 종전 · 앱 `csKsStageDone`·서버 `ksStageDone`) · 건너뜀·단계 없음 = 없음 그대로
 - 앱 종결 훅: `csOnDone` 2/15 할 일 조건에 `!csKsNone(c)`(typeof 가드) — 없음이면 task_hook도 찍지 않음(다시 상신해 있음을 고르면 다음 종결에 만듦) · `csSiteDone`은 없음이면 실적 초안(ks 칸·draft)만 건너뜀 — 대장 status done·끝·site_hook은 종전 · 부르는 자리(advanceProc·csApprApply·csRecalc·csLinkSite·csSiteHooksRetry)는 그대로
 - 서버: `ksTargets` — 번호 빈칸 판정 뒤·할 일 판정 앞에서 연결 계약이 없음이면 대상에서 뺌(수만 `ks_none`) · 같은 함수를 쓰는 묶음 지시 계획(`planKsReport`)·완료 신호(`ksSignal`)가 같이 바뀜 · 참고 수 칸(ref)·화면 글·gw-data 무변경
 - 바꾸지 않은 것: 단계 목록 상수(CON_SCEN)·상신 창·문구·`csKsAfterBill`·이미 만든 할 일·초안(운영 none 계약 0건) · 전수 표 `09_조사_문서/45_Phase1_자료_20261113/C389_실적없음_1215/01_전수표_1215.md`
 - 검토: 독립 검토 전(작업자 전수 표·결함 사본·시험 화면까지 — 검토는 조율 세션 몫)
-- 시험: uismoke '31-C389'(실제 csOnDone·csSiteDone·csSiteHooksRetry·csKsNone 실행 5 · 결함 사본 5) · servertest '31-C389 서버'(실제 ksTargets·planKsReport·doneif · 결함 사본 2) · 앱 스크립트 전체 문법 0 · v609 문서 정확 검사 · sw v609.
+- 시험: uismoke '31-C389'(실제 csOnDone·csSiteDone·csSiteHooksRetry·csKsNone 실행 6 — ⑥ 없음 + main 전용 단계 done = 만듦 · 결함 사본 6) · servertest '31-C389 서버'(실제 ksTargets·planKsReport·doneif · 없음 + 전용 단계 done = 종전 · 결함 사본 3) · 앱 스크립트 전체 문법 0 · v609 문서 정확 검사 · sw v609.
 
 ### v608 (12/11) — 31-C384 판 B: 계약 단계 흐름 — 단계 지시 [완료] 한 번 · 청구 상신 때 실적신고·대장 종결 있음/없음 · 직접 생성 '작업이 끝난 건(청구부터)' · 담당 바꾸기 (원장 31-C384)
 

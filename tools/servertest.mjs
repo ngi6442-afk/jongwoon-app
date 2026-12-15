@@ -20616,16 +20616,27 @@ function J91a(x) { return JSON.stringify(x); }
     const onlyN = SITES9().filter((x) => x.id === 'n1');
     const r0 = E.run('ks_report', { sites: onlyN, contracts: CONS9(), tasks: [] }, ctx, [], opt, true);
     o.only = r0.made.length === 0 && AR.ksTargets(onlyN, CONS9(), [], 2026).count === 0 && AR.ksConNone({ ks_stage: { v: 'none' } }) === true && AR.ksConNone({ ks_stage: 'none' }) === false && AR.ksConNone({}) === false && AR.ksConNone(null) === false;
-    o.ok = ['targets', 'plan', 'signal', 'only'].every((k) => o[k] === true); return o;
+    // 없음 값이어도 원 계약 줄(main)의 전용 단계 done = 종전(할 일 없으면 대상 · 할 일 있으면 할 일 있음) · 건너뜀·main 밖 줄·mix 단계만 done = 없음 그대로
+    const pS = (st) => [{ key: 'main', stages: [{ name: '청구', status: 'done' }, { name: '실적신고 · 대장 종결', status: st }] }];
+    const S2 = [{ id: 'd1', seq: 41, status: 'done', end: '2026-12-15', con_id: 'cD' }, { id: 's1', seq: 42, status: 'done', end: '2026-12-15', con_id: 'cS' }, { id: 'w1', seq: 43, status: 'done', end: '2026-12-15', con_id: 'cW' }];
+    const C2 = [{ id: 'cD', ks_stage: { v: 'none', cid: 'q8' }, pipes: pS('done') }, { id: 'cS', ks_stage: { v: 'none', cid: 'q9' }, pipes: pS('skipped') },
+      { id: 'cW', ks_stage: { v: 'none', cid: 'qa' }, pipes: [{ key: 'main', stages: [{ name: '실적보고', status: 'done' }] }, { key: 'sub', stages: [{ name: '실적신고·대장 종결', status: 'done' }] }] }];
+    const t2 = AR.ksTargets(S2, C2, [], 2026), t3 = AR.ksTargets(S2, C2, [{ id: 'k9', title: '실적신고(2/15) — 가짜', con_ref: 'cD', status: 'open' }], 2026);
+    const r2 = E.run('ks_report', { sites: S2, contracts: C2, tasks: [] }, ctx, [], opt, true), m2 = r2.made[0] || {};
+    o.stage = t2.count === 1 && t2.ids.join() === 'd1' && t2.ks_none === 2 && t3.count === 0 && t3.has_task === 1 && t3.ks_none === 2
+      && r2.made.length === 1 && m2.title === '지난해 끝난 현장 실적 신고 — 대상 1건' && m2.detail.indexOf('대장 연번 41') > 0
+      && AR.ksConNone(C2[0]) === false && AR.ksConNone(C2[1]) === true && AR.ksConNone(C2[2]) === true;
+    o.ok = ['targets', 'plan', 'signal', 'only', 'stage'].every((k) => o[k] === true); return o;
   };
   try {
     const P9 = chk9();
-    T('31-C389 서버 묶음 지시(실제 ksTargets·planKsReport·doneif): 청구 상신 때 실적 단계 없음을 고른 계약의 대장 = 대상 아님(수만 ks_none) · 있음+할 일·번호 있음·지운 할 일·옛 계약(ks_stage 없음)·연결 없음·지운 계약 = 종전 · 묶음 지시 글에 없음 대장 연번 0 · 참고 수 칸 그대로 · 신호 = 없음 대장은 남은 수에 안 셈 · 없음 계약뿐 = 0건',
+    T('31-C389 서버 묶음 지시(실제 ksTargets·planKsReport·doneif): 청구 상신 때 실적 단계 없음을 고른 계약의 대장 = 대상 아님(수만 ks_none) · 있음+할 일·번호 있음·지운 할 일·옛 계약(ks_stage 없음)·연결 없음·지운 계약 = 종전 · 묶음 지시 글에 없음 대장 연번 0 · 참고 수 칸 그대로 · 신호 = 없음 대장은 남은 수에 안 셈 · 없음 계약뿐 = 0건 · 없음이어도 main 전용 단계 done = 종전(대상·할 일 있음) · 건너뜀·main 밖·mix = 없음',
       P9.ok, JSON.stringify(P9));
     const M9 = [["    if (r.con_id && ksConNone(con[r.con_id])) { out.ks_none++; return; }   // 31-C389", ''],
-      ["function ksConNone(c) { const k = c ? c.ks_stage : null; return !!(k && typeof k === 'object' && k.v === 'none'); }", "function ksConNone(c) { const k = c ? c.ks_stage : null; return !k || k.v !== 'yes'; }"]];   // 칸 없는 옛 계약·연결 계약 없음도 없음으로
+      ["function ksConNone(c) { const k = c ? c.ks_stage : null; return !!(k && typeof k === 'object' && k.v === 'none') && !ksStageDone(c); }", "function ksConNone(c) { const k = c ? c.ks_stage : null; return !k || k.v !== 'yes'; }"],   // 칸 없는 옛 계약·연결 계약 없음도 없음으로
+      ["function ksConNone(c) { const k = c ? c.ks_stage : null; return !!(k && typeof k === 'object' && k.v === 'none') && !ksStageDone(c); }", "function ksConNone(c) { const k = c ? c.ks_stage : null; return !!(k && typeof k === 'object' && k.v === 'none'); }"]];   // 전용 단계 done 예외 걷음
     const K9 = M9.map(([a, b]) => { try { return chk9(mut9(SRC9.ar, a, b)).ok; } catch (e) { return 'err ' + e.message; } });
-    T('31-C389 서버 결함 사본 ' + K9.length + '개(없음 대장 제외 걷음 · 옛 계약도 없음으로) = 모두 ✗', K9.every((v) => v === false), JSON.stringify(K9));
+    T('31-C389 서버 결함 사본 ' + K9.length + '개(없음 대장 제외 걷음 · 옛 계약도 없음으로 · 전용 단계 done 예외 걷음) = 모두 ✗', K9.every((v) => v === false), JSON.stringify(K9));
   } catch (e) { T('31-C389 서버 검사 실행', false, String(e && e.stack || e).slice(0, 500)); }
 }
 

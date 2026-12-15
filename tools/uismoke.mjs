@@ -28384,12 +28384,12 @@ try {
   const mkC9 = (H) => new Function('ENV', [
     'var tasks = ENV.tasks, asb = ENV.asb, contracts = ENV.cons, asbLoaded = true, csSiteLinkQueue = {}, csSiteFillQueue = {};',
     'var SITE_KIND = { asbestos:"석면", demolition:"철거", dredge:"준설" };',
-    lineC9(H, /\n  var CON_SITE_BIZ = [^\n]*/), lineC9(H, /\n  var CON_SITE_CORP = [^\n]*/),
+    lineC9(H, /\n  var CS_KS_STAGE_NAME = [^\n]*/), lineC9(H, /\n  var CON_SITE_BIZ = [^\n]*/), lineC9(H, /\n  var CON_SITE_CORP = [^\n]*/),
     'function todayStr(){ return ENV.today; } function genId(p){ return p + "n" + (++ENV.gid); } function csTitle(c){ return c.title || ""; } function memberName(){ return ""; } function myName(){ return "시험"; } function myId(){ return "uT"; }',
     'function saveTasksCache(){} function scheduleTasksSave(){ ENV.taskSaves++; } function scheduleContractSave(){ ENV.conSaves++; } function scheduleAsbSave(){ ENV.asbSaves++; } function renderSites(){}',
     'function findAsb(id){ for (var i = 0; i < asb.length; i++) if (asb[i].id === id) return asb[i]; return null; } function findProc(id){ for (var i = 0; i < contracts.length; i++) if (contracts[i].id === id) return contracts[i]; return null; }',
     'function canDo(){ return true; } function canSee(){ return true; } function loadAsb(){} function conAmtEff(c){ return Number(c.settle_amount) || 0; } function csLinkSite(){} function csSiteStartFill(){}',
-    fnC9(H, 'csKsNone'), fnC9(H, 'csSiteKindOf'), fnC9(H, 'csNextFeb15'), fnC9(H, 'csOnDone'), fnC9(H, 'csSiteDone'), fnC9(H, 'csSiteHooksRetry'), fnC9(H, 'csDetId'), fnC9(H, 'csDetKeep'),
+    fnC9(H, 'csKsKind'), fnC9(H, 'csKsStageDone'), fnC9(H, 'csKsNone'), fnC9(H, 'csSiteKindOf'), fnC9(H, 'csNextFeb15'), fnC9(H, 'csOnDone'), fnC9(H, 'csSiteDone'), fnC9(H, 'csSiteHooksRetry'), fnC9(H, 'csDetId'), fnC9(H, 'csDetKeep'),
     'return { done: csOnDone, retry: csSiteHooksRetry, none: csKsNone };'].join('\n'))(ENV9);
   let ENV9 = null;
   const envC9 = () => ({ tasks: [], asb: [], cons: [], today: '2026-12-15', gid: 0, taskSaves: 0, conSaves: 0, asbSaves: 0 });
@@ -28419,21 +28419,33 @@ try {
     ENV9 = envC9(); A = mkC9(H); const cn = conC9('h1', { v: 'none', cid: 'q6' }), cy = conC9('h2', { v: 'yes', cid: 'q7' }); ENV9.cons.push(cn, cy); ENV9.asb.push(rowC9('h1'), rowC9('h2'));
     A.retry(); const rn = ENV9.asb[0], ry = ENV9.asb[1];
     o.retry = rn.status === 'done' && rn.ks === undefined && cn.site_hook === '2026-12-15' && ry.status === 'done' && !!ry.ks && ry.ks.draft === 1 && ENV9.tasks.length === 0;
-    o.ok = ['none', 'yes', 'old', 'redo', 'retry'].every((k) => o[k] === true);
+    // ⑥ 없음 값이어도 원 계약 줄(main)의 전용 단계가 done(반려·대기 뒤 사람이 실제로 끝냄) = 종전대로 할 일·초안 · 건너뜀·main 밖 줄·mix 단계만 done = 없음 그대로(0)
+    ENV9 = envC9(); A = mkC9(H);
+    const pD = (st) => [{ key: 'main', stages: [{ name: '청구', status: 'done' }, { name: '실적신고 · 대장 종결', status: st }] }];
+    const cd = Object.assign(conC9('d1', { v: 'none', cid: 'q8' }), { pipes: pD('done') }), cs = Object.assign(conC9('s1', { v: 'none', cid: 'q9' }), { pipes: pD('skipped') }),
+      cw = Object.assign(conC9('w1', { v: 'none', cid: 'qa' }), { pipes: [{ key: 'main', stages: [{ name: '실적보고', status: 'done' }] }, { key: 'sub', stages: [{ name: '실적신고·대장 종결', status: 'done' }] }] });
+    ENV9.cons.push(cd, cs, cw); ENV9.asb.push(rowC9('d1'), rowC9('s1'), rowC9('w1'));
+    A.done(cd); A.done(cs); A.done(cw);
+    const ad = ENV9.asb[0], as = ENV9.asb[1], aw = ENV9.asb[2];
+    o.stage = zC9(ENV9, 'd1') === 1 && cd.task_hook === '2026-12-15' && !!ad.ks && ad.ks.draft === 1 && A.none(cd) === false
+      && zC9(ENV9, 's1') === 0 && as.ks === undefined && !cs.task_hook && A.none(cs) === true
+      && zC9(ENV9, 'w1') === 0 && aw.ks === undefined && A.none(cw) === true;
+    o.ok = ['none', 'yes', 'old', 'redo', 'retry', 'stage'].every((k) => o[k] === true);
     return o;
   };
   const R9 = chkC9(html);
-  T('31-C389 실적 단계 없음 계약(실제 csOnDone·csSiteDone·csSiteHooksRetry·csKsNone 실행): ① 없음 = 종결·다시 종결 모두 2/15 실적신고 할 일 0·실적 초안 0(대장 종결·끝·site_hook은 그대로 · task_hook 안 찍음) ② 있음 = 할 일 1(기한 2027-02-15·con_ref)·초안 · 다시 종결 = 1 그대로 ③ ks_stage 없음·빈 값·글자 = 종전대로 만듦 ④ 다시 상신해 있음 → 다음 종결에 만듦 ⑤ 대장을 늦게 받은 기기 보정 = 없음은 초안 없음',
+  T('31-C389 실적 단계 없음 계약(실제 csOnDone·csSiteDone·csSiteHooksRetry·csKsNone 실행): ① 없음 = 종결·다시 종결 모두 2/15 실적신고 할 일 0·실적 초안 0(대장 종결·끝·site_hook은 그대로 · task_hook 안 찍음) ② 있음 = 할 일 1(기한 2027-02-15·con_ref)·초안 · 다시 종결 = 1 그대로 ③ ks_stage 없음·빈 값·글자 = 종전대로 만듦 ④ 다시 상신해 있음 → 다음 종결에 만듦 ⑤ 대장을 늦게 받은 기기 보정 = 없음은 초안 없음 ⑥ 없음이어도 main 전용 단계 done = 종전대로 만듦 · 건너뜀·main 밖·mix = 0',
     R9.ok, JSON.stringify(R9));
   const MC9 = [
     ['    if (!c.task_hook && csSiteKindOf(c) && !(typeof csKsNone === "function" && csKsNone(c))){', '    if (!c.task_hook && csSiteKindOf(c)){'],   // 할 일 막음 걷음
     ['    if (!(typeof csKsNone === "function" && csKsNone(c))){   // 31-C389', '    if (true){   // 31-C389'],   // 초안 막음 걷음
-    ['return !!(k && typeof k === "object" && k.v === "none"); }', 'return !!(k && typeof k === "object" && k.v !== "yes"); }'],   // 안 고름·옛 계약까지 없음으로
-    ['return !!(k && typeof k === "object" && k.v === "none"); }', 'return !!(k && typeof k === "object" && !!k.v); }'],   // 있음까지 없음으로
+    ['return !!(k && typeof k === "object" && k.v === "none") && !csKsStageDone(c); }', 'return !!(k && typeof k === "object" && k.v !== "yes") && !csKsStageDone(c); }'],   // 안 고름·옛 계약까지 없음으로
+    ['return !!(k && typeof k === "object" && k.v === "none") && !csKsStageDone(c); }', 'return !!(k && typeof k === "object" && !!k.v) && !csKsStageDone(c); }'],   // 있음까지 없음으로
+    ['return !!(k && typeof k === "object" && k.v === "none") && !csKsStageDone(c); }', 'return !!(k && typeof k === "object" && k.v === "none"); }'],   // 전용 단계 done 예외 걷음
     ['      c.task_hook = todayStr(); c.updated = todayStr(); scheduleContractSave();\n    }\n  }', '      c.task_hook = todayStr(); c.updated = todayStr(); scheduleContractSave();\n    }\n    else if (c.ks_stage) c.task_hook = todayStr();\n  }']   // 없음에도 task_hook을 찍어 다시 상신 '있음'을 막음
   ];
   const K9 = MC9.map(([a, b]) => { try { return chkC9(mutC9(a, b)).ok; } catch (e) { return 'err ' + e.message; } });
-  T('31-C389 결함 사본 ' + K9.length + '개(할 일 막음 걷음 · 초안 막음 걷음 · 안 고름도 없음 · 있음도 없음 · 없음에 task_hook) = 모두 ✗', K9.every((v) => v === false), JSON.stringify(K9));
+  T('31-C389 결함 사본 ' + K9.length + '개(할 일 막음 걷음 · 초안 막음 걷음 · 안 고름도 없음 · 있음도 없음 · 없음에 task_hook · 전용 단계 done 예외 걷음) = 모두 ✗', K9.every((v) => v === false), JSON.stringify(K9));
 } catch (e) { T('31-C389 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
 
 // ── v608(31-C384 판 B — 계약 단계 흐름): 실행 검사는 위 '31-C384 판 B' 블록 · 여기는 문서·판 번호 정확 검사

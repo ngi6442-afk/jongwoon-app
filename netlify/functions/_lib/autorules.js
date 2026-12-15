@@ -86,7 +86,10 @@ const KS_FROM = '01-15', KS_DUE = '02-15';   // 건설산업기본법 시행규�
 function ksConNo(c) { let v = ''; (c && Array.isArray(c.pipes) ? c.pipes : []).forEach(function (p) { ((p && Array.isArray(p.stages)) ? p.stages : []).forEach(function (s) { const x = (s && s.status !== 'skipped' && s.vals) ? s.vals.ks_no : ''; if (!v && x !== undefined && x !== null && String(x).trim()) v = String(x); }); }); return v; }
 // 31-C389: 청구 상신 때 실적신고·대장 종결 단계 '없음'을 고른 계약(ks_stage 객체 ∧ v 'none' — 앱 csKsNone과 같은 식) — 앱이 그 계약의 2/15 할 일을 만들지 않으므로
 //   '계약별 할 일 없음'으로 묶음 대상에 다시 들어가지 않게 뺌(수만 ks_none · 번호가 있으면 종전대로 번호 있음)
-function ksConNone(c) { const k = c ? c.ks_stage : null; return !!(k && typeof k === 'object' && k.v === 'none'); }
+//   단, 원 계약 줄(main)의 전용 단계 '실적신고·대장 종결'(이름 비교 공백 무시 — 앱 csKsKind "ks"와 같은 비교)이 done이면 없음 아님(종전) · 건너뜀·단계 없음 = 없음 그대로
+const KS_STAGE_NAME = '실적신고·대장 종결';   // 앱 CS_KS_STAGE_NAME과 같은 이름
+function ksStageDone(c) { const n = KS_STAGE_NAME.replace(/\s+/g, ''); const p = (c && Array.isArray(c.pipes) ? c.pipes : []).find(function (x) { return x && x.key === 'main'; }); return !!(p && Array.isArray(p.stages) && p.stages.some(function (s) { return !!s && s.status === 'done' && String(s.name || '').replace(/\s+/g, '') === n; })); }
+function ksConNone(c) { const k = c ? c.ks_stage : null; return !!(k && typeof k === 'object' && k.v === 'none') && !ksStageDone(c); }
 function ksTargets(sites, contracts, tasks, year) {
   const con = {}; live(contracts).forEach(function (c) { if (c && c.id) con[c.id] = c; });
   const ref = {}; asList(tasks).forEach(function (t) { if (t && t.del !== 1 && t.con_ref) ref[String(t.con_ref)] = 1; });
