@@ -84,10 +84,13 @@ function ceq31(vehRows, today, existingKeys) {
 //   그 계약의 계약별 할 일이 없음(지우지 않은 지시의 con_ref = con_id — 열림·완료 모두 '있음' · 제목은 보지 않음 — 착수계획 검토 8) · 끝난 날이 빈 종결 줄 = 대상 아님(수만)
 const KS_FROM = '01-15', KS_DUE = '02-15';   // 건설산업기본법 시행규칙 22조①(2월 15일) — 앱 csNextFeb15와 같은 날
 function ksConNo(c) { let v = ''; (c && Array.isArray(c.pipes) ? c.pipes : []).forEach(function (p) { ((p && Array.isArray(p.stages)) ? p.stages : []).forEach(function (s) { const x = (s && s.status !== 'skipped' && s.vals) ? s.vals.ks_no : ''; if (!v && x !== undefined && x !== null && String(x).trim()) v = String(x); }); }); return v; }
+// 31-C389: 청구 상신 때 실적신고·대장 종결 단계 '없음'을 고른 계약(ks_stage 객체 ∧ v 'none' — 앱 csKsNone과 같은 식) — 앱이 그 계약의 2/15 할 일을 만들지 않으므로
+//   '계약별 할 일 없음'으로 묶음 대상에 다시 들어가지 않게 뺌(수만 ks_none · 번호가 있으면 종전대로 번호 있음)
+function ksConNone(c) { const k = c ? c.ks_stage : null; return !!(k && typeof k === 'object' && k.v === 'none'); }
 function ksTargets(sites, contracts, tasks, year) {
   const con = {}; live(contracts).forEach(function (c) { if (c && c.id) con[c.id] = c; });
   const ref = {}; asList(tasks).forEach(function (t) { if (t && t.del !== 1 && t.con_ref) ref[String(t.con_ref)] = 1; });
-  const out = { done: 0, numbered: 0, has_task: 0, no_end: 0, ids: [], seqs: [] }, y = String(year);
+  const out = { done: 0, numbered: 0, has_task: 0, no_end: 0, ks_none: 0, ids: [], seqs: [] }, y = String(year);
   live(sites).forEach(function (r) {
     if (r.status !== 'done') return;
     if (!isDate(r.end)) { out.no_end++; return; }
@@ -95,6 +98,7 @@ function ksTargets(sites, contracts, tasks, year) {
     out.done++;
     const no = (r.ks && typeof r.ks === 'object' && String(r.ks.no == null ? '' : r.ks.no).trim()) || (r.con_id ? ksConNo(con[r.con_id]) : '');
     if (no) { out.numbered++; return; }
+    if (r.con_id && ksConNone(con[r.con_id])) { out.ks_none++; return; }   // 31-C389
     if (r.con_id && ref[String(r.con_id)]) { out.has_task++; return; }
     out.ids.push(r.id); if (r.seq != null) out.seqs.push(r.seq);
   });
@@ -174,4 +178,4 @@ function piiScan(obj) {
   return '';
 }
 
-module.exports = { GREY, VEH90_MIN, VEH90_MAX, CEQ_SIZE, CEQ31, isCeq, ceq31, KS_FROM, KS_DUE, ksConNo, ksTargets, ksWindow, WK_SINCE_YEAR, live, isDate, dayDiff, siteMissing, veh90, birth6, wkMissing, monthKeyOf, siteKey, wkKey, piiScan, VEH_DUE_KIND, vehRedo };
+module.exports = { GREY, VEH90_MIN, VEH90_MAX, CEQ_SIZE, CEQ31, isCeq, ceq31, KS_FROM, KS_DUE, ksConNo, ksConNone, ksTargets, ksWindow, WK_SINCE_YEAR, live, isDate, dayDiff, siteMissing, veh90, birth6, wkMissing, monthKeyOf, siteKey, wkKey, piiScan, VEH_DUE_KIND, vehRedo };

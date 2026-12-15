@@ -18391,6 +18391,9 @@
   var CS_KS_ASK = '이 계약에 "{n}" 단계가 있습니까?\n\n[확인] = 있음(기본) — 청구 검수가 승인되면 "{n}" 지시가 담당에게 갑니다.\n[취소] = 없음(예외) — 한 번 더 확인합니다.';
   var CS_KS_NONE = '"{n}" 단계 없이, 청구 검수가 승인되면 계약을 종결합니다.\n\n[확인] = 없음으로 상신\n[취소] = 상신 그만두기';
   function csKsKind(s){ var n = String((s && s.name) || "").replace(/\s+/g, ""); return n === CS_KS_STAGE_NAME.replace(/\s+/g, "") ? "ks" : (/실적/.test(n) ? "mix" : ""); }
+  // 31-C389: 청구 상신 때 '없음'을 고른 계약(ks_stage = 객체 ∧ v "none" — 마지막으로 고른 값, cid는 보지 않음). 종결 훅이 2/15 실적신고 할 일(csOnDone)·실적 초안(csSiteDone)을 만들지 않음.
+  //   있음·안 고름(칸 없음·옛 계약)·이상한 값 = 종전. 서버 묶음 대상(_lib/autorules.js ksConNone)도 같은 식
+  function csKsNone(c){ var k = c ? c.ks_stage : null; return !!(k && typeof k === "object" && k.v === "none"); }
   // 청구 검수 상신 때 물을지: 반환 = 보일 단계 이름(물음) · "" = 묻지 않음(mix 단계가 있는 계약)
   function csKsQ(c, p, i){
     var j, k, ks = "";
@@ -18491,7 +18494,7 @@
   function csOnDone(c){
     if (!c || !c.scen || c.status !== "done") return;
     csSiteDone(c);
-    if (!c.task_hook && csSiteKindOf(c)){   // 매년 2/15 실적신고 할 일(건설업 등록 — 통합실적관리시스템) — 같은 제목이 열려 있으면 안 만든다
+    if (!c.task_hook && csSiteKindOf(c) && !(typeof csKsNone === "function" && csKsNone(c))){   // 매년 2/15 실적신고 할 일(건설업 등록 — 통합실적관리시스템) — 같은 제목이 열려 있으면 안 만든다 · 31-C389: 실적 단계 없음 계약은 안 만들고 task_hook도 안 찍음(다시 상신해 있음이면 다음 종결에 만듦)
       var title = "실적신고(2/15) — " + (csTitle(c) || c.site || c.label || "");
       if (!tasks.some(function(t){ return t && t.del !== 1 && t.title === title && t.status !== "done"; })){
         tasks.push({ id: csDetId("t", c, "zhook", tasks).id, title: title, detail: "통합실적관리시스템(icms.or.kr) 연도별 신고 — 안전 › 현장 대장(계약액 행)과 계약 탭 연결 탭의 실적 초안(업종·금액·계약일)을 확인하고 신고. 신고번호 입력 칸은 후속(현재는 메모로)", who_id: c.who_id || "", who: memberName(c.who_id || ""), from: myName() || "", from_id: myId(), by: myName() || "",
@@ -18511,10 +18514,12 @@
     if (!r) return false;   // 로컬에 없음(다른 기기 생성·갱신 전) — 표식 없이 보류, 다음 loadAsb 때 재시도(F8: 없음 ≠ 삭제)
     if (r.del === 1){ if (c.site_hook !== "none"){ c.site_hook = "none"; c.updated = todayStr(); scheduleContractSave(); } return false; }   // 대장이 삭제됨 — 할 일 없음(재연결하면 해제)
     r.status = "done"; if (!r.end && !(/^\d{4}-\d{2}-\d{2}$/.test(String(r.start || "")) && todayStr() < r.start)) r.end = todayStr();   // 원장 C256: 시작일(착공일)이 아직 앞날이면 끝을 넣지 않는다 — 끝 < 시작인 줄을 자동으로 만들지 않음
-    var kd = { no: "", year: todayStr().slice(0, 4), biz: CON_SITE_BIZ[csSiteKindOf(c)] || "", amount: amt || 0, done_amount: amt || 0, contract_date: ((c.contract_info||{}).d1) || c.start || "", approve: "-", corp: CON_SITE_CORP[csSiteKindOf(c)] || "" };
-    r.ks = (r.ks && typeof r.ks === "object") ? r.ks : {};
-    Object.keys(kd).forEach(function(k){ if (r.ks[k] === undefined || r.ks[k] === null || r.ks[k] === "") r.ks[k] = kd[k]; });   // 초안은 빈 칸만 채운다 — 사람이 넣은 값은 지우지 않는다
-    if (!r.ks.no) r.ks.draft = 1;
+    if (!(typeof csKsNone === "function" && csKsNone(c))){   // 31-C389: 실적 단계 없음 계약은 실적 초안(ks 칸·draft)을 만들지 않음 — 대장 종결·site_hook은 종전
+      var kd = { no: "", year: todayStr().slice(0, 4), biz: CON_SITE_BIZ[csSiteKindOf(c)] || "", amount: amt || 0, done_amount: amt || 0, contract_date: ((c.contract_info||{}).d1) || c.start || "", approve: "-", corp: CON_SITE_CORP[csSiteKindOf(c)] || "" };
+      r.ks = (r.ks && typeof r.ks === "object") ? r.ks : {};
+      Object.keys(kd).forEach(function(k){ if (r.ks[k] === undefined || r.ks[k] === null || r.ks[k] === "") r.ks[k] = kd[k]; });   // 초안은 빈 칸만 채운다 — 사람이 넣은 값은 지우지 않는다
+      if (!r.ks.no) r.ks.draft = 1;
+    }
     r.updated = todayStr(); scheduleAsbSave();
     c.site_hook = todayStr(); c.updated = todayStr(); scheduleContractSave();
     return true;

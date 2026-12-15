@@ -28375,6 +28375,67 @@ try {
     KC4.every((v) => v === false) && wire, JSON.stringify({ KC4, wire }));
 } catch (e) { T('31-C384 판 B 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
 
+// ── 31-C389 실적 단계 없음 계약(운영책임자 승인 문장: 청구 상신 때 '실적신고·대장 종결 단계 없음'을 고른 계약은, 종결될 때 2/15 실적신고 할 일과 실적 초안을 만들지 않는다)
+//   (실행 — 실제 csKsNone·csOnDone·csSiteDone·csSiteHooksRetry·csSiteKindOf·csNextFeb15·csDetId·csDetKeep·CON_SITE_BIZ·CON_SITE_CORP · 대역 = 저장·그리기·사람 이름·날짜) · 결함 사본은 모두 ✗여야 함
+try {
+  const fnC9 = (src, name) => { const i = src.indexOf('  function ' + name + '('); if (i < 0 || src.indexOf('  function ' + name + '(', i + 1) >= 0) throw new Error('함수 없음·둘: ' + name); let d = 0, st = false; for (let j = i; j < src.length; j++) { const ch = src[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return src.slice(i, j + 1); } } throw new Error('끝 없음: ' + name); };
+  const lineC9 = (src, re) => { const m = src.match(re); if (!m) throw new Error('줄 없음: ' + re); return m[0]; };
+  const mutC9 = (from, to) => { if (html.split(from).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + from.slice(0, 60)); return html.replace(from, () => to); };
+  const mkC9 = (H) => new Function('ENV', [
+    'var tasks = ENV.tasks, asb = ENV.asb, contracts = ENV.cons, asbLoaded = true, csSiteLinkQueue = {}, csSiteFillQueue = {};',
+    'var SITE_KIND = { asbestos:"석면", demolition:"철거", dredge:"준설" };',
+    lineC9(H, /\n  var CON_SITE_BIZ = [^\n]*/), lineC9(H, /\n  var CON_SITE_CORP = [^\n]*/),
+    'function todayStr(){ return ENV.today; } function genId(p){ return p + "n" + (++ENV.gid); } function csTitle(c){ return c.title || ""; } function memberName(){ return ""; } function myName(){ return "시험"; } function myId(){ return "uT"; }',
+    'function saveTasksCache(){} function scheduleTasksSave(){ ENV.taskSaves++; } function scheduleContractSave(){ ENV.conSaves++; } function scheduleAsbSave(){ ENV.asbSaves++; } function renderSites(){}',
+    'function findAsb(id){ for (var i = 0; i < asb.length; i++) if (asb[i].id === id) return asb[i]; return null; } function findProc(id){ for (var i = 0; i < contracts.length; i++) if (contracts[i].id === id) return contracts[i]; return null; }',
+    'function canDo(){ return true; } function canSee(){ return true; } function loadAsb(){} function conAmtEff(c){ return Number(c.settle_amount) || 0; } function csLinkSite(){} function csSiteStartFill(){}',
+    fnC9(H, 'csKsNone'), fnC9(H, 'csSiteKindOf'), fnC9(H, 'csNextFeb15'), fnC9(H, 'csOnDone'), fnC9(H, 'csSiteDone'), fnC9(H, 'csSiteHooksRetry'), fnC9(H, 'csDetId'), fnC9(H, 'csDetKeep'),
+    'return { done: csOnDone, retry: csSiteHooksRetry, none: csKsNone };'].join('\n'))(ENV9);
+  let ENV9 = null;
+  const envC9 = () => ({ tasks: [], asb: [], cons: [], today: '2026-12-15', gid: 0, taskSaves: 0, conSaves: 0, asbSaves: 0 });
+  const conC9 = (id, ks) => Object.assign({ id: id, type: 'dredge', scen: { v: 1 }, status: 'done', title: '가짜공사' + id, settle_amount: 4800, who_id: 'uW', site_id: 'a_' + id, contract_info: { d1: '2026-11-02' } }, ks === undefined ? {} : { ks_stage: ks });
+  const rowC9 = (id) => ({ id: 'a_' + id, kind: 'dredge', title: '가짜공사' + id, status: 'run', start: '2026-11-03', end: '', con_id: id });
+  const zC9 = (E, id) => E.tasks.filter((t) => t.con_ref === id && /^실적신고\(2\/15\)/.test(t.title)).length;
+  const chkC9 = (H) => {
+    const o = {};
+    // ① 없음: 종결 = 2/15 할 일 0 · 대장 실적 초안 0(ks 칸 없음) · 대장 종결·끝·site_hook은 그대로 · task_hook 안 찍음 · 다시 종결해도 0
+    ENV9 = envC9(); let A = mkC9(H); let c = conC9('n1', { v: 'none', cid: 'q1', by: '담당자', by_id: 'uW', at: '2026-12-15' }); ENV9.cons.push(c); ENV9.asb.push(rowC9('n1'));
+    A.done(c); A.done(c); let r = ENV9.asb[0];
+    o.none = zC9(ENV9, 'n1') === 0 && ENV9.tasks.length === 0 && !c.task_hook && r.ks === undefined && r.status === 'done' && r.end === '2026-12-15' && c.site_hook === '2026-12-15' && A.none(c) === true;
+    // ② 있음: 할 일 1(기한 다음 2/15 · con_ref) · 초안(draft·업종·계약일) · 다시 종결 = 그대로 1
+    ENV9 = envC9(); A = mkC9(H); c = conC9('y1', { v: 'yes', cid: 'q2' }); ENV9.cons.push(c); ENV9.asb.push(rowC9('y1'));
+    A.done(c); A.done(c); r = ENV9.asb[0];
+    const t2 = ENV9.tasks[0] || {};
+    o.yes = zC9(ENV9, 'y1') === 1 && ENV9.tasks.length === 1 && t2.due === '2027-02-15' && t2.con_ref === 'y1' && c.task_hook === '2026-12-15' && !!r.ks && r.ks.draft === 1 && r.ks.biz === '상ㆍ하수도설비공사업' && r.ks.contract_date === '2026-11-02' && r.ks.amount === 4800 && A.none(c) === false;
+    // ③ 안 고름(ks_stage 칸 없음 — 지나간 상신·옛 계약)·이상한 값: 종전대로 할 일·초안
+    ENV9 = envC9(); A = mkC9(H); c = conC9('o1'); const c2 = conC9('o2', { v: '', cid: 'q3' }), c3 = conC9('o3', 'none'); ENV9.cons.push(c, c2, c3); ENV9.asb.push(rowC9('o1'), rowC9('o2'), rowC9('o3'));
+    A.done(c); A.done(c2); A.done(c3);
+    o.old = ['o1', 'o2', 'o3'].every((id) => zC9(ENV9, id) === 1) && ENV9.asb.every((x) => x.ks && x.ks.draft === 1) && !A.none(c) && !A.none(c2) && !A.none(c3) && !A.none(null);
+    // ④ 다시 상신해 '있음'이 된 뒤 다시 종결 = 그때 만듦(없음 때 task_hook을 안 찍었으므로)
+    ENV9 = envC9(); A = mkC9(H); c = conC9('r1', { v: 'none', cid: 'q4' }); ENV9.cons.push(c);
+    A.done(c); const before = ENV9.tasks.length; c.ks_stage = { v: 'yes', cid: 'q5' }; A.done(c);
+    o.redo = before === 0 && zC9(ENV9, 'r1') === 1;
+    // ⑤ 대장을 늦게 받은 기기(불러올 때 보정 csSiteHooksRetry): 없음 = 대장 종결만·초안 없음 · 있음 = 초안
+    ENV9 = envC9(); A = mkC9(H); const cn = conC9('h1', { v: 'none', cid: 'q6' }), cy = conC9('h2', { v: 'yes', cid: 'q7' }); ENV9.cons.push(cn, cy); ENV9.asb.push(rowC9('h1'), rowC9('h2'));
+    A.retry(); const rn = ENV9.asb[0], ry = ENV9.asb[1];
+    o.retry = rn.status === 'done' && rn.ks === undefined && cn.site_hook === '2026-12-15' && ry.status === 'done' && !!ry.ks && ry.ks.draft === 1 && ENV9.tasks.length === 0;
+    o.ok = ['none', 'yes', 'old', 'redo', 'retry'].every((k) => o[k] === true);
+    return o;
+  };
+  const R9 = chkC9(html);
+  T('31-C389 실적 단계 없음 계약(실제 csOnDone·csSiteDone·csSiteHooksRetry·csKsNone 실행): ① 없음 = 종결·다시 종결 모두 2/15 실적신고 할 일 0·실적 초안 0(대장 종결·끝·site_hook은 그대로 · task_hook 안 찍음) ② 있음 = 할 일 1(기한 2027-02-15·con_ref)·초안 · 다시 종결 = 1 그대로 ③ ks_stage 없음·빈 값·글자 = 종전대로 만듦 ④ 다시 상신해 있음 → 다음 종결에 만듦 ⑤ 대장을 늦게 받은 기기 보정 = 없음은 초안 없음',
+    R9.ok, JSON.stringify(R9));
+  const MC9 = [
+    ['    if (!c.task_hook && csSiteKindOf(c) && !(typeof csKsNone === "function" && csKsNone(c))){', '    if (!c.task_hook && csSiteKindOf(c)){'],   // 할 일 막음 걷음
+    ['    if (!(typeof csKsNone === "function" && csKsNone(c))){   // 31-C389', '    if (true){   // 31-C389'],   // 초안 막음 걷음
+    ['return !!(k && typeof k === "object" && k.v === "none"); }', 'return !!(k && typeof k === "object" && k.v !== "yes"); }'],   // 안 고름·옛 계약까지 없음으로
+    ['return !!(k && typeof k === "object" && k.v === "none"); }', 'return !!(k && typeof k === "object" && !!k.v); }'],   // 있음까지 없음으로
+    ['      c.task_hook = todayStr(); c.updated = todayStr(); scheduleContractSave();\n    }\n  }', '      c.task_hook = todayStr(); c.updated = todayStr(); scheduleContractSave();\n    }\n    else if (c.ks_stage) c.task_hook = todayStr();\n  }']   // 없음에도 task_hook을 찍어 다시 상신 '있음'을 막음
+  ];
+  const K9 = MC9.map(([a, b]) => { try { return chkC9(mutC9(a, b)).ok; } catch (e) { return 'err ' + e.message; } });
+  T('31-C389 결함 사본 ' + K9.length + '개(할 일 막음 걷음 · 초안 막음 걷음 · 안 고름도 없음 · 있음도 없음 · 없음에 task_hook) = 모두 ✗', K9.every((v) => v === false), JSON.stringify(K9));
+} catch (e) { T('31-C389 검사 실행', false, String(e && e.stack || e).slice(0, 400)); }
+
 // ── v608(31-C384 판 B — 계약 단계 흐름): 실행 검사는 위 '31-C384 판 B' 블록 · 여기는 문서·판 번호 정확 검사
 try {
   const rd608 = (p) => readFileSync(join(ROOT, p), 'utf8');
@@ -28390,10 +28451,10 @@ try {
     const FT = ["`csTaskOne`", "`csKsAfterBill`", "`csFromBill`", "`csWhoSet`", "`ks_stage`", "원장 31-C384"];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const MAN = "(2026-12 v608부터) 계약 단계 지시는 담당에게도 <span c", MAN2 = "(2026-12 v608부터) <span class=\"btn\">청구 검수", MAN3 = "(2026-12 v608부터) 작업이 이미 끝난 계약을 늦게 넣을 때는 ", MAN4 = "— 계약 권한이 있으면 담당 옆 <span class=\"btn\">담당 바";
-    const ok = /기준: v608 \(2026-12-11\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 5 && gate.length === 2 && scr.length === 3 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 608 && ftv.length > 0 && mF.length === 0 && cb.length === 5 && gate.length === 2 && scr.length === 3 && !cb.some((l) => /\(PM/.test(l))
       && d.man.indexOf(MAN) > 0 && d.man.indexOf(MAN2) > 0 && d.man.indexOf(MAN3) > 0 && d.man.indexOf(MAN4) > 0
       && d.cl.indexOf('**31-C384 판 B(v608') > 0
-      && /SHELL_CACHE = 'jw-shell-v608'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 608;
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
   };
   const r608 = chk608(D608);
@@ -28405,6 +28466,34 @@ try {
   T('v608 문서·판 번호(정확 검사): FEATURES 기준 v608 (2026-12-11)·v608 절(31-C384 판 B) · TESTLIST v608 칸 5(화면·운영 확인 3 · 게이트 [x] 2) · MANUAL 단계 지시 완료 한 번·실적 단계 묻기·청구부터·담당 바꾸기 문장(내부 이름 0) · CLAUDE.md 한 줄 · sw jw-shell-v608 · 결함 사본(기준 줄·sw·FEATURES 낱말·MANUAL 넷·CLAUDE.md·게이트 칸) 모두 ✗',
     r608.ok && M608.every((v) => v === false), JSON.stringify({ r: r608.info, mut: M608 }));
 } catch (e) { console.log('  (v608 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v609(31-C389 — 실적 단계 없음 계약 종결): 실행 검사는 위 '31-C389' 블록 · 여기는 문서·판 번호 정확 검사
+try {
+  const rd609 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D609 = { ft: rd609('FEATURES.md'), tl: rd609('TESTLIST.md'), sw: rd609('sw.js'), man: rd609('MANUAL.html'), cl: rd609('CLAUDE.md') };
+  const MANA609 = "(2026-12 v609부터) '없음'으로 종결된 계약에는 2/15 실적";
+  const chk609 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v609 (12/15)', '\n### '), tlv = cut(d.tl, '\n## v609 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ["`csKsNone`", "`ksConNone`", "`csOnDone`", "`csSiteDone`", "원장 31-C389"];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const MAN = "(2026-12 v609부터) '없음'으로 종결된 계약에는 2/15 실적";
+    const ok = /기준: v609 \(2026-12-15\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
+      && d.man.indexOf(MAN) > 0
+      && d.cl.indexOf('**31-C389(v609') > 0
+      && /SHELL_CACHE = 'jw-shell-v609'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
+  };
+  const r609 = chk609(D609);
+  const mu609 = (k, f) => chk609(Object.assign({}, D609, { [k]: f(D609[k]) })).ok;
+  const M609 = [mu609('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v608 (')), mu609('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v608'")),
+    mu609('ft', (s) => s.split('`csKsNone`').join('csKsNone')),
+    mu609('man', (s) => s.replace(MANA609, '')), mu609('cl', (s) => s.replace('**31-C389(v609', '31-C389(')),
+    mu609('tl', (s) => s.replace('\n- [x] (AI) `uismoke` \'31-C389\'', '\n- (AI) `uismoke` \'31-C389\''))];
+  T('v609 문서·판 번호(정확 검사): FEATURES 기준 v609 (2026-12-15)·v609 절(31-C389) · TESTLIST v609 칸 4(화면·운영 확인 2 · 게이트 [x] 2) · MANUAL 실적 단계 없음 계약 종결 문장(내부 이름 0) · CLAUDE.md 한 줄 · sw jw-shell-v609 · 결함 사본(기준 줄·sw·FEATURES 낱말·MANUAL·CLAUDE.md·게이트 칸) 모두 ✗',
+    r609.ok && M609.every((v) => v === false), JSON.stringify({ r: r609.info, mut: M609 }));
+} catch (e) { console.log('  (v609 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);

@@ -20578,4 +20578,54 @@ function J91a(x) { return JSON.stringify(x); }
   finally { blobsMock.hooks.failGet = failGetKeepD; const kp = JSON.parse(keepD); mem.gw_users = kp.u; mem.gw_data = kp.d; }
 }
 
+{ // ---- 31-C389 실적 단계 없음 계약 — 서버 묶음 지시(현장 실적 신고 ks:<연도>)가 '없음' 계약의 대장 줄을 대상으로 세지 않음(앱이 그 계약의 2/15 할 일을 만들지 않으므로 다른 길로 다시 생기지 않게) ----
+  //   실제 _lib/autorules ksTargets · _lib/evrules planKsReport · _lib/doneif ksSignal(같은 함수) · 결함 사본은 ✗여야 함
+  const fs9 = require('fs'), Mod9 = require('module');
+  const AR9P = join(FN, '_lib', 'autorules.js'), EV9P = join(FN, '_lib', 'evrules.js'), DI9P = join(FN, '_lib', 'doneif.js');
+  const SRC9 = { ar: fs9.readFileSync(AR9P, 'utf8') };
+  const rpAR9 = require.resolve(AR9P);
+  const comp9 = (file, src) => { const m = new Mod9(file); m.filename = file; m.paths = Mod9._nodeModulePaths(dirname(file)); m._compile(src, file); return m.exports; };
+  const with9 = (rp, ex, file) => { const keep = require.cache[rp]; require.cache[rp] = { id: rp, filename: rp, loaded: true, exports: ex }; try { return comp9(file, fs9.readFileSync(file, 'utf8')); } finally { require.cache[rp] = keep; } };
+  const mut9 = (src, from, to) => { if (src.split(from).length !== 2) throw new Error('결함 자리가 한 곳이 아님: ' + from.slice(0, 60)); return src.replace(from, () => to); };
+  const SITES9 = () => [
+    { id: 'n1', seq: 31, status: 'done', end: '2026-12-15', con_id: 'cN' },    // 없음 계약(할 일 없음) → 대상 아님
+    { id: 'y1', seq: 32, status: 'done', end: '2026-12-15', con_id: 'cY' },    // 있음 계약 · 할 일 있음 → 대상 아님(종전)
+    { id: 'y2', seq: 33, status: 'done', end: '2026-12-15', con_id: 'cY2' },   // 있음 계약인데 할 일을 지움 → 대상(종전)
+    { id: 'o1', seq: 34, status: 'done', end: '2026-12-15', con_id: 'cO' },    // ks_stage 없는 옛 계약 · 할 일 없음 → 대상(종전)
+    { id: 'u1', seq: 35, status: 'done', end: '2026-12-15' },                   // 계약 연결 없는 대장 → 대상(종전)
+    { id: 'n2', seq: 36, status: 'done', end: '2026-12-15', con_id: 'cN2', ks: { no: 'K-9' } },   // 없음 계약이어도 번호가 있으면 번호 있음으로 셈(종전 순서)
+    { id: 'x1', seq: 37, status: 'done', end: '2026-12-15', con_id: 'cX' }];   // 계약이 지워짐(목록에 없음) → 대상(종전)
+  const CONS9 = () => [{ id: 'cN', ks_stage: { v: 'none', cid: 'q1', by_id: 'uW', at: '2026-12-15' }, pipes: [] }, { id: 'cY', ks_stage: { v: 'yes', cid: 'q2' }, pipes: [] }, { id: 'cY2', ks_stage: { v: 'yes', cid: 'q3' }, pipes: [] },
+    { id: 'cO', pipes: [] }, { id: 'cN2', ks_stage: { v: 'none', cid: 'q4' }, pipes: [] }, { id: 'cX', del: 1, ks_stage: { v: 'none', cid: 'q5' }, pipes: [] }];
+  const TASKS9 = () => [{ id: 'k1', title: '실적신고(2/15) — 가짜', con_ref: 'cY', status: 'open' }, { id: 'k2', title: '실적신고(2/15) — 가짜2', con_ref: 'cY2', status: 'open', del: 1 }];
+  const chk9 = (srcAr) => {
+    const o = {}, AR = comp9(AR9P, srcAr || SRC9.ar), E = with9(rpAR9, AR, EV9P), D = with9(rpAR9, AR, DI9P);
+    const t = AR.ksTargets(SITES9(), CONS9(), TASKS9(), 2026);
+    o.targets = t.count === 4 && t.ids.join() === 'y2,o1,u1,x1' && t.done === 7 && t.numbered === 1 && t.has_task === 1 && t.ks_none === 1 && t.no_end === 0;
+    const ctx = E.ctxFor('ks_report', 'live', 0, Date.parse('2027-01-20T03:00:00Z'), '2027-01-20').ctx;
+    const opt = { rules: { 'ks:': { who_id: 'uKS' } }, active: { uKS: '실적' }, names: ['가짜사람'], mkId: (() => { let n = 0; return () => 'q' + (++n); })() };
+    const r = E.run('ks_report', { sites: SITES9(), contracts: CONS9(), tasks: TASKS9() }, ctx, TASKS9(), opt, true), m = r.made[0] || {};
+    o.plan = r.made.length === 1 && m.title === '지난해 끝난 현장 실적 신고 — 대상 4건' && m.detail.indexOf('대장 연번 33, 34, 35, 37') > 0 && m.detail.indexOf('31') < 0
+      && JSON.stringify(r.sum.ref) === '{"ks_win":1,"ks_done":7,"ks_numbered":1,"ks_task":1,"ks_target":4,"ks_no_end":0,"ks_preview":0}';
+    // 신호: 남은 대상(y2·o1·u1·x1)에 번호를 넣으면 0 → 올림 — '없음' 대장(n1)은 번호 없이도 막지 않음
+    const all = SITES9().map((x) => (['y2', 'o1', 'u1', 'x1'].indexOf(x.id) >= 0 ? Object.assign({}, x, { ks: { no: 'N' + x.id } }) : x));
+    const tk = { auto_key: 'ks:2027', status: 'open' };
+    o.signal = D.signalFor(tk, { __rows: { ks: { sites: all, contracts: CONS9(), tasks: TASKS9() } } }).ok === true && D.signalFor(tk, { __rows: { ks: { sites: SITES9(), contracts: CONS9(), tasks: TASKS9() } } }).ok === false;
+    // 없음 계약만 있는 해 = 묶음 지시 0
+    const onlyN = SITES9().filter((x) => x.id === 'n1');
+    const r0 = E.run('ks_report', { sites: onlyN, contracts: CONS9(), tasks: [] }, ctx, [], opt, true);
+    o.only = r0.made.length === 0 && AR.ksTargets(onlyN, CONS9(), [], 2026).count === 0 && AR.ksConNone({ ks_stage: { v: 'none' } }) === true && AR.ksConNone({ ks_stage: 'none' }) === false && AR.ksConNone({}) === false && AR.ksConNone(null) === false;
+    o.ok = ['targets', 'plan', 'signal', 'only'].every((k) => o[k] === true); return o;
+  };
+  try {
+    const P9 = chk9();
+    T('31-C389 서버 묶음 지시(실제 ksTargets·planKsReport·doneif): 청구 상신 때 실적 단계 없음을 고른 계약의 대장 = 대상 아님(수만 ks_none) · 있음+할 일·번호 있음·지운 할 일·옛 계약(ks_stage 없음)·연결 없음·지운 계약 = 종전 · 묶음 지시 글에 없음 대장 연번 0 · 참고 수 칸 그대로 · 신호 = 없음 대장은 남은 수에 안 셈 · 없음 계약뿐 = 0건',
+      P9.ok, JSON.stringify(P9));
+    const M9 = [["    if (r.con_id && ksConNone(con[r.con_id])) { out.ks_none++; return; }   // 31-C389", ''],
+      ["function ksConNone(c) { const k = c ? c.ks_stage : null; return !!(k && typeof k === 'object' && k.v === 'none'); }", "function ksConNone(c) { const k = c ? c.ks_stage : null; return !k || k.v !== 'yes'; }"]];   // 칸 없는 옛 계약·연결 계약 없음도 없음으로
+    const K9 = M9.map(([a, b]) => { try { return chk9(mut9(SRC9.ar, a, b)).ok; } catch (e) { return 'err ' + e.message; } });
+    T('31-C389 서버 결함 사본 ' + K9.length + '개(없음 대장 제외 걷음 · 옛 계약도 없음으로) = 모두 ✗', K9.every((v) => v === false), JSON.stringify(K9));
+  } catch (e) { T('31-C389 서버 검사 실행', false, String(e && e.stack || e).slice(0, 500)); }
+}
+
 console.log(fail ? '\n실패 ' + fail + ' / 통과 ' + pass : '\n서버 테스트 전 항목 통과 (' + pass + ')');process.exit(fail ? 1 : 0);
