@@ -888,10 +888,10 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
   const realGen = lib.generateDraft;
   const captured = [];
   let mockWarn = null;   // null이면 실제 draftWarnings(제목 경고 포함)를 돌린다(9/6 ②·⑥ 검증용)
-  lib.generateDraft = async function (key, photos, input) {   // 워커 loadLib은 같은 exports 객체를 본다 — 네트워크 없이 계획만 돌린다
+  lib.generateDraft = async function (key, photos, input, opts) {   // 워커 loadLib은 같은 exports 객체를 본다 — 네트워크 없이 계획만 돌린다
     const pr = lib.buildPrompt(Object.assign({}, input, { photoCount: photos.length }));
     const plan = pr.title_plan;
-    captured.push({ input: input, plan: plan, user: pr.user });
+    captured.push({ input: input, plan: plan, user: pr.user, opts: opts, at: Date.now() });
     const code = plan.primary.code;
     const exs = plan.primary.ex.filter((e, k) => (plan.ex_skip || []).indexOf(code + k) < 0);   // 계약 금지 문자열과 겹쳐 뺀 예시는 제목으로도 안 쓴다
     const draft = { title: exs[captured.length % exs.length], body: '[사진 1 : 시험]\n본문.', tags: ['시험'], title_type: code };
@@ -1000,6 +1000,51 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
   const hf3 = mem.gw_data['promoai:hist:pb5'];
   T('9/6 ④ 실패 뒤 성공: 이력 blob items 1·n 1·fail_n 2 유지, 로그 "회차 2(실패 2 포함)"', jf3.status === 'done' && hf3.items.length === 1 && hf3.n === 1 && hf3.fail_n === 2 && jf3.log.some((l) => /회차 2\(실패 2 포함\)/.test(l)), JSON.stringify([jf3.status, jf3.code, hf3, jf3.log]).slice(0, 300));
   applyDraft('pb5', jf3, T10 + 3000);
+
+  // v610(10-C392) 보안 검사에 걸린 칸 — 값은 잡·기록 상태·로그 어디에도 없고 칸 열쇠·종류만. 검사 자체(막음)는 그대로(모델 호출 0).
+  {
+    const PJ = require(join(FN, '_lib/promoai_job.js'));
+    const nCap = captured.length;
+    const pf1 = promo('pb5').ai_st;
+    T('v610 칸 짝짓기(시설·대상 + 관련 계약 둘 다 걸린 기록): 잡 leak = 발주처·[facility, contract] · 기록 ai_st.leak 같음 · 상세 글에 칸 이름 · 로그 "자리:" · 값(발주처 이름) 없음',
+      jf1.leak && jf1.leak.kind === '발주처' && JSON.stringify(jf1.leak.fields) === '["facility","contract"]' && /시설·대상·관련 계약에서 가져온 공종·지역에 있어/.test(jf1.detail)
+      && jf1.log.some((l) => /\[차단\] 전송 페이로드에 발주처 흔적\(자리: 시설·대상·관련 계약에서 가져온 공종·지역\)/.test(l))
+      && !/우수받이/.test(JSON.stringify([jf1.code, jf1.detail, jf1.leak, jf1.log, jf2.detail, jf2.leak])), JSON.stringify([jf1.leak, jf1.detail, pf1]));
+    mem.gw_data['col:contracts'].items.push({ id: 'c610', title: '하수관로 준설', site: '경주 황성동', type: '준설', label: '준설', client: '가나다환경공사', contract_info: { amount: 37000000, client: '가나다환경공사' } });
+    const pr610 = fresh('pk1', '경주 황성동'); pr610.facility = '가나다환경공사 우수받이'; pr610.contract_id = 'c610';
+    const pr611 = fresh('pk2', '경주 황성동'); pr611.problem = '역류'; pr611.metric = '37,000,000';
+    mem.gw_data['col:promo'].items.push(pr610, pr611);
+    const jk1 = await runJob('pa_k1', 'pk1', 'c610');
+    const jk2 = await runJob('pa_k2', 'pk2', 'c610');
+    const st1 = promo('pk1').ai_st, st2 = promo('pk2').ai_st;
+    const dump = JSON.stringify([jk1, jk2, st1, st2, mem.gw_data['promoai:hist:pk1'], mem.gw_data['promoai:hist:pk2']]);
+    T('v610 시설·대상 칸에 발주처 이름: 막힘 그대로(LEAK_BLOCKED · 모델 호출 0) · leak {발주처, [facility]} · 기록 ai_st 같음(시도 1·실패) · 잡·기록·이력 어디에도 이름 없음',
+      jk1.status === 'fail' && jk1.code === 'LEAK_BLOCKED' && JSON.stringify(jk1.leak) === '{"kind":"발주처","fields":["facility"]}' && JSON.stringify(st1.leak) === JSON.stringify(jk1.leak) && st1.st === 'fail' && st1.code === 'LEAK_BLOCKED'
+      && captured.length === nCap && !/가나다환경공사/.test(dump), JSON.stringify([jk1.code, jk1.leak, st1, captured.length - nCap]));
+    T('v610 수치 칸에 계약 금액: leak {금액, [metric]}(다른 칸은 안 걸림) — 금액 표기 "37,000,000"·"3700" 값 없음',
+      jk2.code === 'LEAK_BLOCKED' && jk2.leak && jk2.leak.kind === '금액' && JSON.stringify(jk2.leak.fields) === '["metric"]' && JSON.stringify(st2.leak) === JSON.stringify(jk2.leak)
+      && !/37,?000,?000/.test(dump) && !/"3700"/.test(dump), JSON.stringify([jk2.leak, jk2.detail]));
+    const sc = lib.scrubPayload;
+    T('v610 칸 짝짓기 순수 함수: input 필드에 없으면 "prompt"(조립 문구에서만 걸림 — 지어내지 않음) · 사진 이름(auto_facts)·최근 글은 사람이 고칠 칸 아님으로 · 열쇠·종류 목록 밖 값은 걸러짐',
+      JSON.stringify(PJ.leakFields(sc, { region: '포항', facility: '우수받이' }, [{ s: '가나다환경공사', label: '발주처' }])) === '{"fields":["prompt"],"kinds":[]}'
+      && JSON.stringify(PJ.leakFields(sc, { auto_facts: { stages: ['가나다환경공사 준설'] }, recent_titles: [{ title: '가나다환경공사 글' }] }, [{ s: '가나다환경공사', label: '발주처' }])) === '{"fields":["photo_names","history"],"kinds":["발주처"]}'
+      && JSON.stringify(PJ.leakInfo('가나다환경공사', ['facility', '가나다환경공사', 'facility'])) === '{"kind":"계약 세부정보","fields":["facility"]}'
+      && Object.keys(PJ.LEAK_LABEL).length === 10, '');
+    // 검토 5(12/16): 종류는 칸에서 실제로 걸린 금지어의 분류 — 칸과 다른 금지어에서 온 엉뚱한 짝 없음 · 여러 종류면 '계약 세부정보'(화면 '계약 정보')
+    const F5 = [{ s: '37000000', label: '금액' }, { s: '가나다환경공사', label: '발주처' }];
+    const lfA = PJ.leakFields(sc, { facility: '가나다환경공사 우수받이', metric: '' }, F5);
+    const lfB = PJ.leakFields(sc, { facility: '가나다환경공사', metric: '37000000' }, F5);
+    T('검토 5 칸별 종류: 시설 칸에 발주처만 → 발주처(금액 아님) · 두 칸에 금액·발주처 → 계약 세부정보 · 칸에서 못 찾으면 전체 검사 분류',
+      JSON.stringify(lfA) === '{"fields":["facility"],"kinds":["발주처"]}' && PJ.leakKind(lfA.kinds, '금액') === '발주처'
+      && JSON.stringify(lfB.fields) === '["facility","metric"]' && PJ.leakKind(lfB.kinds, '금액') === '계약 세부정보' && PJ.leakKind([], '금액') === '금액', JSON.stringify([lfA, lfB]));
+    const tr0 = { ai_st: { st: 'running', ts: 1, tries: 1 } };
+    PJ.setAiState(tr0, 'fail', { code: 'LEAK_BLOCKED', detail: 'x', leak: { kind: '발주처', fields: ['facility'] } }, 2);
+    const tr1 = { ai_st: { st: 'running', ts: 1, tries: 1 } };
+    PJ.setAiState(tr1, 'fail', { code: 'TRUNCATED', detail: 'y' }, 2);
+    T('v610 setAiState: 실패에 leak만 덧붙음(다른 실패·running·done은 종전 꼴)', JSON.stringify(tr0.ai_st.leak) === '{"kind":"발주처","fields":["facility"]}' && !('leak' in tr1.ai_st) && tr1.ai_st.code === 'TRUNCATED', JSON.stringify([tr0.ai_st, tr1.ai_st]));
+    const lastOk = captured[captured.length - 1];
+    T('v610 워커가 생성 함수에 마감을 넘김: deadlineAt − 호출 시각 = 870초 이내·860초 넘음(워커 기동 기준)', lastOk && lastOk.opts && Number(lastOk.opts.deadlineAt) - lastOk.at <= lib.WORKER_BUDGET_MS && Number(lastOk.opts.deadlineAt) - lastOk.at > lib.WORKER_BUDGET_MS - 10000, JSON.stringify(lastOk && [lastOk.opts, lastOk.at]));
+  }
 
   // ② 검수 경고 상한 갈래별: 제목 경고가 많아도 사진·본문 경고는 잡 blob에 전부 남는다
   mockWarn = ['본문 100자 — 목표 2000자 미만(사진 1장 기준)', '마커에 빠진 사진: 2,3', '중복 사용된 사진 번호: 1', '마커 한 개에 사진 3장(4,5,6) — 한두 장씩 나눠야 합니다', '안전조치·준비 사진(7)이 본작업 사진 뒤에 있습니다 — 작업 순서 역행'].concat(Array.from({ length: 15 }, (_, k) => '제목 경고 ' + (k + 1)));

@@ -2326,3 +2326,9 @@
 - [ ] (AI 운영 확인 — 31-C389) 운영에서 청구 상신 '없음'으로 종결된 첫 계약: 2/15 실적신고 할 일이 생기지 않았고 현장 대장 실적 칸이 빈칸
 - [x] (AI) `uismoke` '31-C389'(실행 6 · 결함 사본 6) · `servertest` '31-C389 서버'(결함 사본 3) — ✓ AI 12/15
 - [x] (AI) `uismoke` · `servertest` · `consheet_check` · `proctpl_check` · `paycalc_check` · `autorules` · gates 14종 · node --check · brieftest · CR 0 — ✓ AI 12/15
+
+## v610 — 10-C392: 사진AI 초안 막힘 수리(길이 상한 64,000 · 보안 검사에 걸린 칸 한글 안내)
+- [ ] (AI 운영 확인 — 10-C392) 배포 뒤 사진 20장 넘는 첫 자동 생성: 잘림(TRUNCATED) 없이 done · 시작→끝 13분 안 · 잡 used_tokens 출력이 40,000을 넘었으면 상한 덕분
+- [ ] (AI 운영 확인 — 10-C392) 배포 뒤 첫 보안 검사 실패(LEAK_BLOCKED): 기록 ai_st.leak에 칸 열쇠·종류만(값 없음) · 카드 "보안 검사에 걸림 — '칸'에 …" · 검수 창 한 문장 안내
+- [x] (AI) `promostream_check` ⑨ 4 · `servertest` v610 7 · `promogen_check` v610 11 · `uismoke` v610 문서·판 번호(결함 사본 7) — ✓ AI 12/16
+- [x] (AI) `uismoke` · `servertest` · gates(*_check) · `autorulestest` · `brieftest` · node --check · 인라인 파싱 오류 0 · CR 0(워커는 저장소 CRLF 그대로) — ✓ AI 12/16

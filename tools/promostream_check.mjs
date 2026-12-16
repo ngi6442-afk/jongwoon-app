@@ -137,6 +137,35 @@ try {
       && e3 && e3.code === 'PARSE' && e3.retryable === true && e4 && e4.code === 'PARSE' && e4.retryable === true,
       JSON.stringify([e1 && [e1.code, e1.retryable], g1.code, n1, g2.code, n2, e3 && [e3.code, e3.retryable], e4 && [e4.code, e4.retryable]]));
   }
+  // ⑨ v610(10-C392) 길이 상한·시간 관계 — 12/11 잘림 5회(40,000토큰, 시작→실패 393~430초 = 초당 95~100토큰). 넷리파이 백그라운드 15분 안에서 상한·시도 시간·재시도·잠금이 같이 맞아야 한다.
+  {
+    const photos = [{ media_type: 'image/jpeg', data: 'A'.repeat(200) }, { media_type: 'image/jpeg', data: 'B'.repeat(200) }];
+    const input = { region: '포항 장량동', facility: '우수받이', problem: '침전물', photoCount: 2, shot_at: '2026-10-20 10:00', post_date: '2026-11-13' };
+    const wire = PA.wireBody(PA.buildRequest(photos, input));
+    const needMs = PA.MAX_TOKENS / PA.MIN_TOK_PER_SEC * 1000 + PA.FIRST_TOKEN_MS;
+    T('⑨ 상한 64,000(전송 max_tokens 같은 값 · 모델 상한 128K 이하 · 종전 40,000보다 큼) · 가장 느린 속도로 상한을 다 쓰는 시간 ' + Math.round(needMs / 1000) + '초 ≤ 한 번 시도 ' + PA.TIMEOUT_MS / 1000 + '초',
+      PA.MAX_TOKENS === 64000 && wire.max_tokens === PA.MAX_TOKENS && PA.MAX_TOKENS <= 128000 && PA.MAX_TOKENS > 40000 && needMs <= PA.TIMEOUT_MS && PA.MIN_TOK_PER_SEC <= 95, JSON.stringify([PA.MAX_TOKENS, wire.max_tokens, needMs, PA.TIMEOUT_MS]));
+    T('⑨ 시간 순서: 한 번 시도(780초) < 워커 마감(870초) ≤ 15분 − 30초 뒤처리 · 잠금·running 판정(16분) > 15분 — 도는 작업 옆에 하나 더 돌지 않음',
+      PA.TIMEOUT_MS < PA.WORKER_BUDGET_MS && PA.WORKER_BUDGET_MS <= PA.BG_LIMIT_MS - 30000 && PA.BG_LIMIT_MS === 900000 && PJ.LOCK_TTL_MS > PA.BG_LIMIT_MS && PJ.RUNNING_STALE_MS > PA.BG_LIMIT_MS,
+      JSON.stringify([PA.TIMEOUT_MS, PA.WORKER_BUDGET_MS, PA.BG_LIMIT_MS, PJ.LOCK_TTL_MS, PJ.RUNNING_STALE_MS]));
+    const t0 = 1000000;
+    T('⑨ 시도 시간 = min(780초, 마감까지 남은 시간) · 재시도는 남은 시간이 780초 이상일 때만 · 마감 없으면 종전(780초·재시도 허용)',
+      PA.attemptTimeout(t0, t0 + 870000) === 780000 && PA.attemptTimeout(t0 + 400000, t0 + 870000) === 470000 && PA.attemptTimeout(t0 + 900000, t0 + 870000) === 0 && PA.attemptTimeout(t0, 0) === 780000
+      && PA.retryFits(t0 + 60000, t0 + 870000) === true && PA.retryFits(t0 + 400000, t0 + 870000) === false && PA.retryFits(t0, 0) === true, '');
+    // 실제 생성 함수: 빨리 실패(머리 전 NETWORK)는 남은 시간이 넉넉하면 재시도(호출 2) · 남은 시간이 모자라면 재시도 안 함(호출 1 · 사유 한글)
+    const netFail = (url, opts, n) => { if (n === 1) { const e = new TypeError('fetch failed'); e.cause = { code: 'ECONNRESET' }; throw e; } return sseResponse(sse(okEvents('{"scenes":[],"title":"가","body":"나"}')), 31); };
+    useFetch(netFail);
+    const gA = await PA.generateDraft(KEY, photos, input, { deadlineAt: Date.now() + PA.WORKER_BUDGET_MS }); const nA = calls.length;
+    useFetch(netFail);
+    const gB = await PA.generateDraft(KEY, photos, input, { deadlineAt: Date.now() + PA.TIMEOUT_MS - 1000 }); const nB = calls.length;
+    // 남은 시간만 기다림: 마감 0.3초 뒤 — 응답이 오지 않는 흉내는 0.3초 근처에서 TIMEOUT으로 끝난다(780초를 기다리지 않음)
+    useFetch((url, opts) => new Promise((res, rej) => { opts.signal.addEventListener('abort', () => { const e = new Error('aborted'); e.name = 'AbortError'; rej(e); }); }));
+    const s0 = Date.now();
+    const gC = await PA.generateDraft(KEY, photos, input, { deadlineAt: Date.now() + 300 }); const msC = Date.now() - s0; const nC = calls.length;
+    T('⑨ 실제 생성 함수: 넉넉하면 빠른 실패 뒤 재시도(호출 2·성공) · 모자라면 재시도 안 함(호출 1·"남은 시간이 모자라 재시도하지 않음") · 시도는 마감까지만 기다림(0.3초 마감 → TIMEOUT ' + msC + 'ms)',
+      gA.ok === true && nA === 2 && gB.ok === false && gB.code === 'NETWORK' && nB === 1 && /남은 시간이 모자라 재시도하지 않음/.test(gB.detail) && gC.ok === false && gC.code === 'TIMEOUT' && nC === 1 && msC < 3000,
+      JSON.stringify([gA.ok, nA, gB.code, nB, gB.detail, gC.code, nC, msC]));
+  }
   // ⑦ 배선(정적) — 생성만 스트리밍, 학습 워커들은 짧아 종전 callApi · promoai 재수출
   {
     const pai = fs.readFileSync(join(FN, '_lib/promoai.js'), 'utf8');

@@ -28491,10 +28491,10 @@ try {
     const FT = ["`csKsNone`", "`ksConNone`", "`csOnDone`", "`csSiteDone`", "원장 31-C389"];
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const MAN = "(2026-12 v609부터) '없음'으로 종결된 계약에는 2/15 실적";
-    const ok = /기준: v609 \(2026-12-15\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 609 && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
       && d.man.indexOf(MAN) > 0
       && d.cl.indexOf('**31-C389(v609') > 0
-      && /SHELL_CACHE = 'jw-shell-v609'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 609;
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
   };
   const r609 = chk609(D609);
@@ -28506,6 +28506,35 @@ try {
   T('v609 문서·판 번호(정확 검사): FEATURES 기준 v609 (2026-12-15)·v609 절(31-C389) · TESTLIST v609 칸 4(화면·운영 확인 2 · 게이트 [x] 2) · MANUAL 실적 단계 없음 계약 종결 문장(내부 이름 0) · CLAUDE.md 한 줄 · sw jw-shell-v609 · 결함 사본(기준 줄·sw·FEATURES 낱말·MANUAL·CLAUDE.md·게이트 칸) 모두 ✗',
     r609.ok && M609.every((v) => v === false), JSON.stringify({ r: r609.info, mut: M609 }));
 } catch (e) { console.log('  (v609 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v610(10-C392 — 사진AI 초안 막힘 수리): 실행 검사는 promostream_check ⑨·servertest 'v610'·promogen_check 'v610' · 여기는 앱 칸 열쇠 = 서버 열쇠 + 문서·판 번호 정확 검사
+try {
+  const rd610 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D610 = { ft: rd610('FEATURES.md'), tl: rd610('TESTLIST.md'), sw: rd610('sw.js'), man: rd610('MANUAL.html'), cl: rd610('CLAUDE.md'), idx: rd610('index.html') };
+  const MAN610 = "카드나 검수 창에 '보안 검사에 걸림'이 뜨면";
+  const PJ610 = createRequire(import.meta.url)(join(ROOT, 'netlify', 'functions', '_lib', 'promoai_job.js'));
+  const chk610 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v610 (12/16)', '\n### '), tlv = cut(d.tl, '\n## v610 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ['`MAX_TOKENS` 64000', '`TIMEOUT_MS` 780000', '`LOCK_TTL_MS`', '`leakFields`', '`paLeakGuide`', '원장 10-C392'];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const lab = (d.idx.match(/var PA_LEAK_LABEL=(\{[^\n]*\});/) || ['', ''])[1];
+    let labOk = false; try { labOk = JSON.stringify(new Function('return ' + lab)()) === JSON.stringify(PJ610.LEAK_LABEL); } catch (e) { labOk = false; }
+    const ok = /기준: v610 \(2026-12-16\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
+      && d.man.indexOf(MAN610) > 0 && d.cl.indexOf('**10-C392(v610') > 0 && labOk
+      && /SHELL_CACHE = 'jw-shell-v610'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, labOk } };
+  };
+  const r610 = chk610(D610);
+  const mu610 = (k, f) => chk610(Object.assign({}, D610, { [k]: f(D610[k]) })).ok;
+  const M610 = [mu610('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v609 (')), mu610('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v609'")),
+    mu610('ft', (s) => s.split('`leakFields`').join('leakFields')), mu610('man', (s) => s.replace(MAN610, '')), mu610('cl', (s) => s.replace('**10-C392(v610', '10-C392(')),
+    mu610('idx', (s) => s.replace('facility:"시설·대상"', 'facility:"시설"')),
+    mu610('tl', (s) => s.replace('\n- [x] (AI) `promostream_check` ⑨', '\n- (AI) `promostream_check` ⑨'))];
+  T('v610 문서·판 번호(정확 검사): FEATURES 기준 v610 (2026-12-16)·v610 절(10-C392) · TESTLIST v610 칸 4(화면·운영 확인 2 · 게이트 [x] 2) · MANUAL 보안 검사 문장 · CLAUDE.md 한 줄 · sw jw-shell-v610 · 앱 PA_LEAK_LABEL = 서버 LEAK_LABEL · 결함 사본 7(기준 줄·sw·FEATURES 낱말·MANUAL·CLAUDE·칸 이름·TESTLIST 칸) = 모두 ✗',
+    r610.ok && M610.every((v) => v === false), JSON.stringify({ r: r610.info, mut: M610 }));
+} catch (e) { console.log('  (v610 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);

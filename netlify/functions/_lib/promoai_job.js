@@ -13,19 +13,66 @@ const { issueSession } = require('./session');
 
 const USAGE_KEY = 'promoai:usage';
 const MAX_PHOTOS = 30;                     // 비용 상한(계약서 A절) — 초과분은 앞 30장만
-const LOCK_TTL_MS = 5 * 60 * 1000;         // 같은 기록 동시 생성 잠금(워커가 죽어도 5분 뒤 만료)
+// v610(10-C392): 잠금·'running' 판정은 워커가 살아 있을 수 있는 가장 긴 시간(넷리파이 백그라운드 15분)보다 길어야 한다.
+//   종전 5분 잠금은 12/11 실측 생성 시간(393~430초)보다 짧아, 도는 작업 옆에 [사진으로 다시 쓰기]가 하나 더 돌 수 있었다.
+const LOCK_TTL_MS = 16 * 60 * 1000;        // 같은 기록 동시 생성 잠금(워커가 죽어도 16분 뒤 만료)
 const MONTH_CALL_CAP = 500;                // 월 호출 상한 — 넘으면 조용히 줄이지 않고 거부(사람이 볼 일)
 const RE_REC_ID = /^[A-Za-z0-9_-]{2,48}$/;
 const RE_ATT = /^att_[a-f0-9]{16}$/i;
 const RETRY_MIN = [0, 10, 30, 120];        // n번째 실패 뒤 다시 시도까지의 간격(분): 즉시 → 10분 → 30분 → 2시간
 const MAX_TRIES = 4;                       // 그 뒤로는 사람이 카드에서 버튼으로(카드에 이유가 적혀 있다)
-const RUNNING_STALE_MS = 15 * 60 * 1000;   // 'running'이 15분 넘게 그대로면 워커가 죽은 것으로 보고 다시 시도(워커 생성 상한 10분 + 여유)
+const RUNNING_STALE_MS = 16 * 60 * 1000;   // 'running'이 16분 넘게 그대로면 워커가 죽은 것으로 보고 다시 시도(백그라운드 상한 15분 + 여유 — v610)
 const AUTO_STATUSES = { review: 1, rejected: 1, approved: 1 };   // 게시 완료(posted)는 손대지 않는다
 // 체크 10 2단계 E(C061, PM 11/10 '2단계 ㄱ'): API 잔액 부족은 일시 오류 — 시도 횟수를 쓰지 않고, 충전될 때까지 한 시간에 한 건씩만 다시 본다.
 //   10/23 잔액 부족이 HTTP 400(BAD_REQUEST)로 와서 재시도 4회를 다 쓰고 멈췄고, 그사이 템플릿 예비 글이 10/30·11/2에 그대로 게시됐다.
 //   판정은 이 파일 setAiState 한 곳(워커 finish·크론 공용) — 옛 기록(이미 게시된 BAD_REQUEST 2건)의 상태값은 다시 해석하지 않는다(PM 11/10 '기존글은 그대로').
 const CREDIT_RE = /credit balance is too low|purchase credits/i;
 const CREDIT_WAIT_MIN = 60;                // 잔액 부족 뒤 다시 보는 간격(분) — 전체에서 한 건씩(사진 수십 장 요청을 헛되이 되풀이하지 않게)
+// v610(10-C392): 보안 검사(LEAK_BLOCKED)에 걸린 자리 — 값은 어디에도 적지 않고 '칸 열쇠'와 '종류'만 남긴다(화면이 한글로 안내).
+//   열쇠 = 워커 input 조립(gw-promo-ai-run-background)의 필드를 사람 화면 칸으로 묶은 것. 사람이 고칠 칸이 아닌 자리는 그렇다고 적는다.
+//   index.html PA_LEAK_LABEL과 열쇠가 같아야 한다(uismoke·servertest 대조).
+const LEAK_LABEL = {
+  region: '지역', facility: '시설·대상', problem: '문제·상황', metric: '수치',          // [+ 현장 기록] 입력 칸(저장 뒤 고치는 화면은 없음)
+  note: '현장 메모(반려 사유)', shot_at: '사진 촬영 시각', contract: '관련 계약에서 가져온 공종·지역',
+  photo_names: '사진 파일 이름·촬영 시각', history: '최근 글·학습 자료', prompt: '자동으로 붙는 안내문',
+};
+const LEAK_FIELDS = Object.keys(LEAK_LABEL);
+const LEAK_KINDS = ['금액', '발주처', '입찰번호', '담당자', '면허', '계약ID', '계약 세부정보', '검사 불능'];   // 워커 forbiddenFrom 분류명(+labelOf·guard 기본값)
+const LEAK_INPUT_MAP = [['region', 'region'], ['facility', 'facility'], ['problem', 'problem'], ['metric', 'metric'], ['note', 'note'], ['shot_at', 'shot_at'],
+  ['contract', 'contract'], ['auto_facts', 'photo_names'], ['recent_titles', 'history'], ['own_titles', 'history'], ['recent_heads', 'history'],
+  ['exemplar', 'history'], ['lessons', 'history'], ['qrules', 'history'], ['qfocus', 'history']];
+// 걸린 칸 찾기(순수 함수) — 워커의 전송 직전 검사와 같은 검사 함수(scrub = scrubPayload)·같은 금지 문자열 사전 F([{s,label}])로
+//   input 필드를 금지 문자열 하나씩 본다 → 칸 열쇠와 '그 칸에서 실제로 걸린 금지어의 종류'(검토 5: 칸과 종류가 다른 금지어에서 온 엉뚱한 짝 방지).
+//   input 필드에 없으면(조립된 system/user 문구에서만 걸림·짝 없는 필드) fields ['prompt']·kinds []. 반환은 열쇠·분류명뿐(값 없음).
+function leakFields(scrub, input, F) {
+  const fields = [], kinds = [];
+  const list = Array.isArray(F) ? F : [];
+  const hit = function (v, s) { let r = null; try { r = scrub({ v: v }, [s]); } catch (e) { r = null; } return !(r && r.ok === true); };
+  for (const pair of LEAK_INPUT_MAP) {
+    const v = input ? input[pair[0]] : undefined;
+    if (v === undefined || v === null || v === '') continue;
+    for (const f of list) {
+      if (!f || !hit(v, f.s)) continue;
+      if (fields.indexOf(pair[1]) < 0) fields.push(pair[1]);
+      if (kinds.indexOf(f.label) < 0) kinds.push(f.label);
+    }
+  }
+  if (!fields.length) fields.push('prompt');
+  return { fields: fields, kinds: kinds };
+}
+// 기록할 종류 — 칸에서 걸린 종류가 하나면 그것, 여럿이면 '계약 세부정보'(화면 '계약 정보'), 칸에서 못 찾았으면 전체 검사의 분류명
+function leakKind(kinds, fallback) {
+  const k = Array.isArray(kinds) ? kinds : [];
+  if (k.length === 1) return k[0];
+  if (k.length > 1) return '계약 세부정보';
+  return fallback;
+}
+// 기록·잡에 남길 꼴로 거르기 — 열쇠·종류 모두 정해진 목록 안의 것만(값이 끼어들 길 없음)
+function leakInfo(kind, fields) {
+  const k = LEAK_KINDS.indexOf(String(kind || '')) >= 0 ? String(kind) : '계약 세부정보';
+  const f = (Array.isArray(fields) ? fields : []).map(String).filter(function (x, i, a) { return LEAK_FIELDS.indexOf(x) >= 0 && a.indexOf(x) === i; }).slice(0, LEAK_FIELDS.length);
+  return { kind: k, fields: f };
+}
 function failCode(code, detail) { return (String(code || '') === 'BAD_REQUEST' && CREDIT_RE.test(String(detail || ''))) ? 'CREDIT_LOW' : String(code || ''); }
 
 function jobKey(id) { return `promoai:job:${id}`; }
@@ -63,6 +110,7 @@ function setAiState(rec, st, extra, now) {
   if (extra && extra.job) o.job = String(extra.job);
   if (extra && extra.code) o.code = failCode(extra.code, extra.detail).slice(0, 40);
   if (extra && extra.detail) o.detail = String(extra.detail).slice(0, 120);
+  if (st === 'fail' && extra && extra.leak && typeof extra.leak === 'object') o.leak = leakInfo(extra.leak.kind, extra.leak.fields);   // v610 걸린 칸 열쇠·종류(값 없음)
   // 잔액 부족은 시도 횟수를 쓰지 않는다 — running 때 올린 1을 되돌린다(충전되면 크론이 이어서 만든다)
   if (st === 'fail' && o.code === 'CREDIT_LOW') o.tries = Math.max(0, tries - 1);
   rec.ai_st = o;
@@ -257,5 +305,6 @@ async function saveDraft(st, promoId, job, title, body, now, extra) {
 
 module.exports = {
   USAGE_KEY, MAX_PHOTOS, LOCK_TTL_MS, MONTH_CALL_CAP, RE_REC_ID, RE_ATT, RETRY_MIN, MAX_TRIES, RUNNING_STALE_MS, DRAFT_KEEP, CREDIT_RE, CREDIT_WAIT_MIN,
+  LEAK_LABEL, LEAK_FIELDS, LEAK_KINDS, leakFields, leakKind, leakInfo,
   jobKey, lockKey, draftKey, kstDate, kstMonth, newJobId, monthUsage, pickPhotoIds, failCode, setAiState, applyResult, pickCandidates, updatePromo, kickBackground, startJob, saveDraft,
 };

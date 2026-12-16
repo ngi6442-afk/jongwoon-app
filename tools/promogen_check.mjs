@@ -51,8 +51,58 @@ const CREDIT_MSG = 'Your credit balance is too low to access the Anthropic API. 
 // ---- E(C061) 앱: 예비 글 승인·완성본 막기(정적 + 함수 실행) ----
 {
   const grab = (re) => (idx.match(re) || [''])[0];
-  const src = grab(/function paFailShort\(code\)\{[^\n]*\n/) + grab(/function promoNoAiDraft\(p\)\{[^\n]*\n/) + grab(/function promoNoAiText\(p\)\{[\s\S]*?\n  \}\n/);
-  const F = new Function(src + '\nreturn { paFailShort: paFailShort, promoNoAiDraft: promoNoAiDraft, promoNoAiText: promoNoAiText };')();
+  // v610: paFailShort가 여러 줄이 됨 — 괄호 짝으로 떼어 낸다(보안 검사 안내 함수·표도 같이)
+  const fnSrc = (name) => { const i = idx.indexOf('function ' + name + '('); if (i < 0) return ''; let d = 0, st = false; for (let j = i; j < idx.length; j++) { const ch = idx[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return idx.slice(i, j + 1) + '\n'; } } return ''; };
+  const src = grab(/var PA_LEAK_LABEL=\{[^\n]*\n/) + grab(/var PA_LEAK_EDITABLE=\{[^\n]*\n/) + grab(/var PA_LEAK_KIND_TEXT=\{[^\n]*\n/)
+    + ['paFailShort', 'paLeakKindText', 'paLeakJ', 'paLeakOf', 'paLeakGuide', 'promoNoAiDraft', 'promoNoAiText', 'paFailText'].map(fnSrc).join('');
+  const F = new Function(src + '\nreturn { paFailShort: paFailShort, promoNoAiDraft: promoNoAiDraft, promoNoAiText: promoNoAiText, paLeakGuide: paLeakGuide, paFailText: paFailText, PA_LEAK_LABEL: PA_LEAK_LABEL };')();
+  // ---- v610(10-C392) 화면 한글: 잘림·보안 검사 — 영문 코드가 화면에 나오지 않고, 칸 이름·단추 이름이 실제 화면 것 ----
+  {
+    const hasEng = (t) => /\b(LEAK_BLOCKED|TRUNCATED)\b/.test(t);
+    const pg = { photos: [{ id: 'x' }] };
+    const sNew = { st: 'fail', code: 'LEAK_BLOCKED', tries: 1, detail: '발주처 문자열이 시설·대상에 있어 생성을 중단했습니다', leak: { kind: '발주처', fields: ['facility'] } };
+    const sOld = { st: 'fail', code: 'LEAK_BLOCKED', tries: 4, detail: '발주처 문자열이 전송 대상에 있어 생성을 중단했습니다' };
+    const sTr = { st: 'fail', code: 'TRUNCATED', tries: 1, detail: '응답이 길이 제한에서 잘렸습니다.' };
+    const gNew = F.promoNoAiText(Object.assign({ ai_st: sNew }, pg)), gOld = F.promoNoAiText(Object.assign({ ai_st: sOld }, pg)), gTr = F.promoNoAiText(Object.assign({ ai_st: sTr }, pg));
+    const short = [F.paFailShort('LEAK_BLOCKED', sNew), F.paFailShort('LEAK_BLOCKED', sOld), F.paFailShort('TRUNCATED', sTr), F.paFailShort('LEAK_BLOCKED')];
+    const mix = F.paLeakGuide({ leak: { kind: '금액', fields: ['facility', 'note', 'contract'] } });
+    const con = F.paLeakGuide({ leak: { kind: '발주처', fields: ['contract'] } });
+    const pr = F.paLeakGuide({ leak: { kind: '발주처', fields: ['prompt'] } });
+    const ft = F.paFailText('LEAK_BLOCKED', '발주처 문자열이 시설·대상에 있어 생성을 중단했습니다', { kind: '발주처', fields: ['facility'] });
+    const all = [gNew, gOld, gTr, mix, con, pr, ft].concat(short);
+    T('v610 화면 한글: 잘림·보안 검사 문구에 영문 코드 없음(새 기록·옛 기록·카드 짧은 말·검수 창·사진으로 다시 쓰기 결과)', all.every((t) => !hasEng(t) && /[가-힣]/.test(t)), JSON.stringify(all).slice(0, 400));
+    T('v610 새 기록 안내 한 문장: \'시설·대상\' 칸 · 발주처 이름 · [+ 현장 기록] · [저장 → 초안 생성] · 저장 뒤 못 고침 · 승인·게시 안 함 · 재시도 기다리라는 말 없음',
+      /'시설·대상' 칸에 관련 계약의 발주처 이름이 들어 있어/.test(gNew) && /\[\+ 현장 기록\]으로 사진을 다시 올리고 '시설·대상' 칸에서 발주처 이름을 빼고 새로 등록한 뒤 \[저장 → 초안 생성\]/.test(gNew)
+      && /막힌 기록은 관리자가 기록 창의 \[기록 삭제\]로 지웁니다/.test(gNew) && /id="promoDelBtn"[^>]*>기록 삭제</.test(idx) && /promoDelBtn"\)\.style\.display=isAdmin\(\)\?"":"none"/.test(idx)
+      && /저장된 기록에서는 이 칸을 고칠 수 없으니/.test(gNew) && /승인·게시하지 않습니다/.test(gNew) && !/서버 재시도를 기다리/.test(gNew) && ft === F.paLeakGuide({ leak: { kind: '발주처', fields: ['facility'] } }), gNew + ' | ' + ft);
+    T('v610 옛 기록(leak 없음): 분류명만 꺼내 "발주처 이름" · [사진으로 다시 쓰기]로 칸 확인 안내 · 카드 짧은 말 한글',
+      /발주처 이름이 섞여 보안 검사가/.test(gOld) && /\[사진으로 다시 쓰기\]를 누르면 걸린 칸을/.test(gOld) && short[1] === '보안 검사에 걸림(계약 정보가 입력에 섞임)' && short[0] === "보안 검사에 걸림 — '시설·대상'에 발주처 이름", JSON.stringify([gOld, short]));
+    T('v610 잘림 한글: "글이 길어 길이 상한에서 잘림"', short[2] === '글이 길어 길이 상한에서 잘림' && /글이 길어 길이 상한에서 잘림/.test(gTr), short[2]);
+    T('v610 섞인 자리: 고칠 칸 + 관련 계약 \'선택 안 함\' + 고칠 수 없는 자리는 관리자 · 계약만 = 선택 안 함으로 새 등록 · 조립 문구만 = 관리자(지어낸 칸 없음) · 조사(을/를·이/가)',
+      /'시설·대상' 칸에 관련 계약의 계약 금액이 들어 있어/.test(mix) && /계약 금액을 빼고 \[관련 계약\]은 '선택 안 함'으로 두어/.test(mix) && /'현장 메모\(반려 사유\)'에도 걸려 관리자 확인이 필요합니다/.test(mix)
+      && /사진을 다시 올리고 \[관련 계약\]을 '선택 안 함'으로 두어 새로 등록/.test(con) && /\[기록 삭제\]/.test(con) && /'자동으로 붙는 안내문'에 발주처 이름이 들어 있어.*관리자에게 알려 주세요/.test(pr) && !/칸에서/.test(pr), [mix, con, pr].join(' | '));
+    T('v610 화면 칸 이름이 실제 입력 칸 라벨과 같음(지역 (동 단위)·시설·대상·문제·상황·수치 (선택)) · 단추 이름이 실제 단추(+ 현장 기록·저장 → 초안 생성·사진으로 다시 쓰기·관련 계약 선택 안 함)',
+      /<span class="fld-label">지역 \(동 단위\)<\/span>/.test(idx) && /<span class="fld-label">시설·대상<\/span>/.test(idx) && /<span class="fld-label">문제·상황<\/span>/.test(idx) && /<span class="fld-label">수치 \(선택\)<\/span>/.test(idx)
+      && F.PA_LEAK_LABEL.region === '지역' && F.PA_LEAK_LABEL.facility === '시설·대상' && F.PA_LEAK_LABEL.problem === '문제·상황' && F.PA_LEAK_LABEL.metric === '수치'
+      && /id="promoNewBtn">\+ 현장 기록</.test(idx) && /id="promoSave">저장 → 초안 생성</.test(idx) && /✍ 사진으로 다시 쓰기/.test(idx) && /<span class="fld-label">관련 계약 \(선택\)<\/span>\s*<select id="promoContract"><option value="">선택 안 함<\/option>/.test(idx), '');
+    T('v610 저장 뒤 지역·시설·문제·수치를 고치는 화면 없음(안내가 새 등록을 말하는 근거) — 상세 수정은 제목·본문만', !/\.(facility|problem|metric)\s*=[^=]|\bp\.region\s*=[^=]/.test(idx) && /function promoDetApplyEdits\(p\)\{[\s\S]*?p\.title=nt;\s*p\.body=document\.getElementById\("promoDetBody"\)\.value;/.test(idx), '');
+    // 검토 1·3·4(12/16)
+    const card = new Function(src + ['pad', 'esc', 'promoAiLine'].map(fnSrc).join('') + '\nreturn promoAiLine;')();
+    const cNew = card(Object.assign({ ai_st: Object.assign({}, sNew, { ts: Date.now() }) }, pg)), cOld4 = card(Object.assign({ ai_st: Object.assign({}, sOld, { ts: Date.now() }) }, pg));
+    const sNo = { st: 'fail', code: 'LEAK_BLOCKED', tries: 1, ts: Date.now(), detail: '검사 불능 문자열이 자동으로 붙는 안내문에 있어 생성을 중단했습니다', leak: { kind: '검사 불능', fields: ['prompt'] } };
+    const cNo = card(Object.assign({ ai_st: sNo }, pg)), gNo = F.paLeakGuide(sNo), shNo = F.paFailShort('LEAK_BLOCKED', sNo), gNoOld = F.paLeakGuide({ detail: '검사 불능 문자열이 전송 대상에 있어 생성을 중단했습니다' });
+    const cNet = card(Object.assign({ ai_st: { st: 'fail', code: 'NETWORK', tries: 1, ts: Date.now() } }, pg));
+    T('검토 1 카드: 보안 검사 실패에는 "서버가 잠시 뒤 다시 시도"·"[사진으로 다시 쓰기]" 없음 → "카드를 열면 고칠 칸이 나옵니다"(4회째도) · 횟수 표시 그대로 · 다른 실패는 종전 문구',
+      /자동 생성 실패 1회\(보안 검사에 걸림 — &#39;시설·대상&#39;에 발주처 이름/.test(cNew) && /카드를 열면 고칠 칸이 나옵니다/.test(cNew) && !/잠시 뒤 다시 시도|사진으로 다시 쓰기|재시도 끝/.test(cNew + cOld4)
+      && /자동 생성 실패 4회/.test(cOld4) && /카드를 열면 고칠 칸이 나옵니다/.test(cOld4) && /서버가 잠시 뒤 다시 시도/.test(cNet), [cNew, cOld4].join(' | '));
+    T('검토 4 검사 불능: "보안 검사가 돌지 못해 생성을 멈췄습니다. 관리자에게 알려 주세요." · 카드 짧은 글 "보안 검사가 돌지 못함(관리자 확인 필요)" · 계약 정보가 들어 있다는 말 없음(옛 기록 detail도)',
+      gNo === '보안 검사가 돌지 못해 생성을 멈췄습니다. 관리자에게 알려 주세요.' && gNoOld === gNo && shNo === '보안 검사가 돌지 못함(관리자 확인 필요)' && /관리자에게 알려 주세요/.test(cNo) && !/들어 있어|섞여|고칠 칸/.test(gNo + shNo + cNo), [gNo, shNo, cNo].join(' | '));
+    const combos = [['facility', 'shot_at'], ['facility', 'contract', 'photo_names'], ['contract', 'history'], ['region', 'problem', 'prompt'], ['note', 'contract']];
+    const lost = combos.filter((fs) => { const t = F.paLeakGuide({ leak: { kind: '발주처', fields: fs } }); return !fs.every((k) => t.indexOf("'" + F.PA_LEAK_LABEL[k] + "'") >= 0 || (k === 'contract' && /\[관련 계약\]/.test(t))); });
+    T('검토 3 섞인 자리: 고칠 칸 + 다른 자리 조합 5가지에서 걸린 자리를 하나도 빠뜨리지 않음', lost.length === 0, JSON.stringify(lost));
+    const PJl = require(join(FN, '_lib/promoai_job.js'));
+    T('v610 칸 열쇠·이름: 앱 PA_LEAK_LABEL = 서버 LEAK_LABEL(열쇠·이름 모두)', JSON.stringify(F.PA_LEAK_LABEL) === JSON.stringify(PJl.LEAK_LABEL), JSON.stringify([F.PA_LEAK_LABEL, PJl.LEAK_LABEL]));
+  }
   const rec = { photos: [{ id: 'x' }], ai_st: { st: 'fail', code: 'CREDIT_LOW' } };
   T('E 앱 판정: 사진 있고 ai 없음 = 예비 글(막음) · ai 있음·사진 없음은 아님 · 문구에 잔액 부족·승인·게시 안 함', F.promoNoAiDraft(rec) && !F.promoNoAiDraft({ photos: [{ id: 'x' }], ai: { ts: 1 } }) && !F.promoNoAiDraft({ photos: [] }) && /API 잔액 부족/.test(F.promoNoAiText(rec)) && /승인·게시하지 않습니다/.test(F.promoNoAiText(rec)) && F.paFailShort('CREDIT_LOW') === 'API 잔액 부족', F.promoNoAiText(rec));
   T('E 앱 배선: 승인 버튼 표시 조건에 !promoNoAiDraft · 승인 누름 첫 줄 가드(alert) · 완성본 만들기 가드(게시 완료는 열림) · 검수 창 상태 줄 · 카드 잔액 부족 문구 · 탭 경고 줄',

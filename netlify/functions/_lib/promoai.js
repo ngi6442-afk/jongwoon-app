@@ -37,14 +37,34 @@ const MODEL = 'claude-sonnet-5';
 //   p2-20261110: 체크 10 2단계(PM 11/10 '2단계 ㄱ') — 현장 사례형 틀·현장 근거·장비 이름·문장 길이 섞기·게시 시점 계절·사진 판독표(scenes)·자동 현장 사실·최근 소제목 회피·회사 절차 블록
 const PROMPT_VER = 'p2-20261110';
 const MAX_PHOTOS = 30;          // 첨부분은 전부 모델이 보고 제자리에 배치해야 한다(2026-08-15 PM)
-const MAX_TOKENS = 40000;       // 본문이 사진 장수에 비례(30장≈9천 자≈1만 토큰)에 high effort 사고(thinking)까지
+const MAX_TOKENS = 64000;       // 본문이 사진 장수에 비례(30장≈9천 자≈1만 토큰)에 high effort 사고(thinking)까지
                                 // 이 상한을 같이 쓴다. 24000으로는 사고+본문이 잘렸다(2026-08-18 실사고
                                 // TRUNCATED). 초과분은 청구 안 되는 상한일 뿐이니 넉넉히 잡는다.
+                                // v610(10-C392): 40000에서 사진 많은 글이 12/11 하루 5번 잘렸다(시작→실패 393~430초 = 초당 약 95~100토큰).
+                                // 64000 = 아래 시간 관계식(MIN_TOK_PER_SEC·FIRST_TOKEN_MS ≤ TIMEOUT_MS)이 허락하는 한도. 모델 상한은 128K(스트리밍).
 const EFFORT = 'medium';        // claude-sonnet-5 기본은 high. 사진 판독+2,600자 글은 medium으로 충분(비용 절감).
-const TIMEOUT_MS = 600000;      // 10분. 사진 30장 + high effort + 9천 자 생성은 수 분 걸린다(2026-08-16 실사고:
+const TIMEOUT_MS = 780000;      // 13분(한 번 시도의 상한). 사진 30장 + high effort + 9천 자 생성은 수 분 걸린다(2026-08-16 실사고:
                                 // 2분 컷에 잘려 "aborted" — 끊어도 서버 생성은 계속돼 요금만 나간다).
-                                // 워커(백그라운드 15분 상한)에서 도는 것 전제라 10분까지 안전.
-const RETRIES = 1;              // 계약서: 실패 시 재시도 1회
+                                // v610: 64000토큰을 가장 느린 속도로 다 쓰는 시간(64000/90초 + 첫 글자 60초 = 771초)보다 길게.
+const RETRIES = 1;              // 계약서: 실패 시 재시도 1회 — v610부터 남은 시간에 한 번 시도 전체(TIMEOUT_MS)가 들어갈 때만
+// v610 시간 관계(10-C392) — 넷리파이 백그라운드 함수는 15분(900초)에 끊긴다. 끊기면 finish가 안 돌아 기록이 'running'으로 남는다.
+//   워커는 시작 시각 + WORKER_BUDGET_MS를 마감으로 넘기고, generateDraft는 시도마다 min(TIMEOUT_MS, 마감까지 남은 시간)만 기다린다.
+//   재시도는 남은 시간이 TIMEOUT_MS 이상일 때만(첫 시도가 빨리 실패한 경우) — 오래 걸린 첫 시도 뒤 재시도가 900초를 넘기지 않게. 못 한 재시도는 크론(10분)이 한다.
+//   잠금·'running' 판정(promoai_job LOCK_TTL_MS·RUNNING_STALE_MS)은 BG_LIMIT_MS보다 길어야 한다 — 짧으면 도는 작업 옆에 하나가 더 돈다.
+const BG_LIMIT_MS = 900000;       // 넷리파이 백그라운드 함수 상한(15분)
+const WORKER_BUDGET_MS = 870000;  // 워커 시작부터 생성 호출이 끝나야 하는 때(뒤처리·기록 쓰기에 30초 남김)
+const MIN_TOK_PER_SEC = 90;       // 12/11 실측 초당 95~100토큰 — 느린 쪽으로 잡는다
+const FIRST_TOKEN_MS = 60000;     // 사진 30장 입력 처리·첫 글자까지 여유
+// 이번 시도에 기다릴 시간(ms). 마감이 없으면 TIMEOUT_MS. 0 이하면 시도하지 않는다.
+function attemptTimeout(now, deadlineAt) {
+  if (!deadlineAt) return TIMEOUT_MS;
+  return Math.max(0, Math.min(TIMEOUT_MS, deadlineAt - now));
+}
+// 재시도해도 되는가 — 남은 시간에 한 번 시도 전체가 들어갈 때만
+function retryFits(now, deadlineAt) {
+  if (!deadlineAt) return true;
+  return (deadlineAt - now) >= TIMEOUT_MS;
+}
 
 const ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 
@@ -1475,10 +1495,17 @@ async function generateDraft(apiKey, photos, input, opts) {
   if (!apiKey) return { ok: false, code: 'ENV_MISSING', detail: 'GW_ANTHROPIC_KEY가 없습니다.' };
 
   const body = wireBody(req);
-  const timeoutMs = o.timeoutMs || TIMEOUT_MS;
+  const deadlineAt = Number(o.deadlineAt) || 0;   // v610: 워커 마감(시작 + WORKER_BUDGET_MS). 없으면 종전대로 시도마다 TIMEOUT_MS
   let last = null;
 
   for (let attempt = 0; attempt <= RETRIES; attempt++) {
+    const now = Date.now();
+    if (attempt > 0 && !retryFits(now, deadlineAt)) {
+      // 오래 걸린 첫 시도 뒤 재시도는 15분 상한을 넘긴다 — 여기서 멈추고 실패로 남긴다(크론이 다음 회차에 다시)
+      return Object.assign({}, last, { detail: String((last && last.detail) || '') + ' (남은 시간이 모자라 재시도하지 않음)' });
+    }
+    const timeoutMs = o.timeoutMs || attemptTimeout(now, deadlineAt);
+    if (timeoutMs <= 0) return last || { ok: false, code: 'TIMEOUT', detail: '생성을 시작할 시간이 남지 않았습니다.' };
     let json;
     try {
       json = await callApiStream(apiKey, body, timeoutMs);   // 스트리밍(머리가 곧바로 와 300초 제한에 안 걸림) — 모양은 callApi 응답과 같다
@@ -1545,6 +1572,8 @@ async function generateDraft(apiKey, photos, input, opts) {
 module.exports = {
   // 상수
   MODEL, MAX_PHOTOS, MAX_TOKENS, BODY_MIN, BODY_MAX, bodyBounds, koNum, koCount, ALLOWED_MIME, SYSTEM_PROMPT, PROMPT_VER,
+  // v610 시간 관계(순수 — 시험 대상)
+  TIMEOUT_MS, RETRIES, BG_LIMIT_MS, WORKER_BUDGET_MS, MIN_TOK_PER_SEC, FIRST_TOKEN_MS, attemptTimeout, retryFits,
   // 2단계(체크 10): 게시 시점 계절·사진 판독표·현장 사실 자동 채움·최근 소제목
   seasonPlan, monthGap, SCENE_CONF, normScene, autoFacts, recentHeads,
   // 계약 차단(순수 함수 — 테스트 대상)

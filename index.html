@@ -26013,24 +26013,56 @@
   // 카드에 표시할 생성 조합 라벨 — 신규(gen)·구버전(fi/bi) 겸용
   // v360(PM 9/16 "미생성은 또 뭔말인데"): 카드에 자동 생성 상태를 말로. 상태(ai_st)는 서버 워커·크론이 기록에 쓴다 —
   //   브라우저가 닫혀도 서버(gw-promo-ai-cron, 10분)가 끝까지 책임지고, 실패는 이유·횟수와 함께 보인다.
-  function paFailShort(code){ var m={NETWORK:"네트워크 끊김",TIMEOUT:"시간 초과",BUDGET_CAP:"월 상한 도달",NO_PHOTOS:"사진 없음",REFUSAL:"모델 거부",KICKOFF_FAILED:"기동 실패",ENV_MISSING:"설정 누락",WORKER_THREW:"서버 오류",GENERATE_THREW:"생성 오류",CREDIT_LOW:"API 잔액 부족",AUTH:"API 키 문제(관리자 확인 필요)",BAD_REQUEST:"요청 거부"}; return m[code]||(code||"원인 미상"); }
+  function paFailShort(code, s){ var m={NETWORK:"네트워크 끊김",TIMEOUT:"시간 초과",BUDGET_CAP:"월 상한 도달",NO_PHOTOS:"사진 없음",REFUSAL:"모델 거부",KICKOFF_FAILED:"기동 실패",ENV_MISSING:"설정 누락",WORKER_THREW:"서버 오류",GENERATE_THREW:"생성 오류",CREDIT_LOW:"API 잔액 부족",AUTH:"API 키 문제(관리자 확인 필요)",BAD_REQUEST:"요청 거부",TRUNCATED:"글이 길어 길이 상한에서 잘림",LEAK_BLOCKED:"보안 검사에 걸림(계약 정보가 입력에 섞임)"};
+    if(code==="LEAK_BLOCKED"){ var lk=paLeakOf(s); if(lk.kind==="검사 불능") return "보안 검사가 돌지 못함(관리자 확인 필요)"; if(lk.fields.length) return "보안 검사에 걸림 — "+lk.fields.map(function(k){ return "'"+PA_LEAK_LABEL[k]+"'"; }).join("·")+"에 "+paLeakKindText(lk.kind); }
+    return m[code]||(code||"원인 미상"); }
+  // v610(10-C392): 보안 검사(LEAK_BLOCKED)에 걸린 자리 안내. 서버가 ai_st.leak / 잡 leak에 칸 열쇠·종류만 남긴다(값은 어디에도 없음).
+  //   열쇠·이름은 서버 _lib/promoai_job.js LEAK_LABEL과 같아야 한다(uismoke 대조). 지역~수치는 [+ 현장 기록] 입력 칸 — 저장 뒤 이 칸을 고치는 화면은 없다(상세 화면은 제목·본문만).
+  var PA_LEAK_LABEL={ region:"지역", facility:"시설·대상", problem:"문제·상황", metric:"수치", note:"현장 메모(반려 사유)", shot_at:"사진 촬영 시각", contract:"관련 계약에서 가져온 공종·지역", photo_names:"사진 파일 이름·촬영 시각", history:"최근 글·학습 자료", prompt:"자동으로 붙는 안내문" };
+  var PA_LEAK_EDITABLE={ region:1, facility:1, problem:1, metric:1 };
+  var PA_LEAK_KIND_TEXT={ "금액":"계약 금액", "발주처":"발주처 이름", "입찰번호":"입찰 번호", "담당자":"담당자 이름", "면허":"면허 번호", "계약ID":"계약 번호" };
+  function paLeakKindText(k){ return PA_LEAK_KIND_TEXT[k]||"계약 정보"; }
+  function paLeakJ(w,a,b){ var s=String(w||""), c=s.charCodeAt(s.length-1); return (c>=0xAC00&&c<=0xD7A3&&((c-0xAC00)%28))? a : b; }   // 받침 있으면 a(이·을)
+  // s = ai_st 또는 잡 blob {code, detail, leak}. 옛 기록(leak 없음)은 detail 앞머리의 분류명만 꺼낸다(분류명은 정해진 낱말 — 값 아님).
+  function paLeakOf(s){
+    s=s||{}; var lk=(s.leak&&typeof s.leak==="object")? s.leak : {};
+    var f=(Array.isArray(lk.fields)? lk.fields : []).filter(function(k){ return Object.prototype.hasOwnProperty.call(PA_LEAK_LABEL,k); });
+    var kind=String(lk.kind||""); if(!kind){ var mm=/^(금액|발주처|입찰번호|담당자|면허|계약ID|검사 불능) 문자열/.exec(String(s.detail||"")); kind=mm? mm[1] : ""; }
+    return { kind:kind, fields:f };
+  }
+  // 직원이 읽고 바로 할 일 한 문장 — 칸 이름·단추 이름은 화면에 실제로 있는 것만 쓴다.
+  function paLeakGuide(s){
+    var lk=paLeakOf(s), what=paLeakKindText(lk.kind), wi=what+paLeakJ(what,"이","가"), wo=what+paLeakJ(what,"을","를");
+    var q=function(k){ return "'"+PA_LEAK_LABEL[k]+"'"; };
+    if(lk.kind==="검사 불능") return "보안 검사가 돌지 못해 생성을 멈췄습니다. 관리자에게 알려 주세요.";   // 검토 4: 계약 정보가 들어 있다는 말을 하지 않는다
+    var del=" 막힌 기록은 관리자가 기록 창의 [기록 삭제]로 지웁니다.";   // 검토 2: 관리자만 보이는 단추(promoDelBtn · isAdmin)
+    if(!lk.fields.length) return "입력에 "+wi+" 섞여 보안 검사가 생성을 막았습니다. 어느 칸인지 남지 않은 옛 실패라, [사진으로 다시 쓰기]를 누르면 걸린 칸을 알려 드립니다.";
+    var ed=lk.fields.filter(function(k){ return PA_LEAK_EDITABLE[k]; });
+    var con=lk.fields.indexOf("contract")>=0;
+    var other=lk.fields.filter(function(k){ return !PA_LEAK_EDITABLE[k] && k!=="contract"; });
+    if(ed.length) return ed.map(q).join("·")+" 칸에 관련 계약의 "+wi+" 들어 있어 보안 검사가 생성을 막았습니다. 저장된 기록에서는 이 칸을 고칠 수 없으니, [+ 현장 기록]으로 사진을 다시 올리고 "+ed.map(q).join("·")+" 칸에서 "+wo+" 빼고"+(con? " [관련 계약]은 '선택 안 함'으로 두어" : "")+" 새로 등록한 뒤 [저장 → 초안 생성]을 눌러 주세요."+(other.length? " ("+other.map(q).join("·")+"에도 걸려 관리자 확인이 필요합니다.)" : "")+del;
+    if(con && !other.length) return q("contract")+"에 "+wi+" 들어 있어 보안 검사가 생성을 막았습니다. [+ 현장 기록]으로 사진을 다시 올리고 [관련 계약]을 '선택 안 함'으로 두어 새로 등록한 뒤 [저장 → 초안 생성]을 눌러 주세요."+del;
+    return lk.fields.map(q).join("·")+"에 "+wi+" 들어 있어 보안 검사가 생성을 막았습니다. 화면에서 고칠 수 있는 칸이 아니니 관리자에게 알려 주세요.";
+  }
   // 체크 10 2단계 E(C061, PM 11/10 '2단계 ㄱ'): 사진이 있는데 사진AI 초안이 한 번도 안 생긴 기록의 본문은 자동 예비 글(템플릿)이다 — 승인·완성본을 막는다.
   //   10/23 API 잔액 부족으로 사진AI가 멈춘 사이 예비 글이 승인돼 10/30·11/2에 그대로 게시됐다(마크다운 ** 노출·11월 글 '봄비'). 게시 완료 기록은 손대지 않는다.
   function promoNoAiDraft(p){ return !!p && !p.ai && (p.photos||[]).length>0; }
   function promoNoAiText(p){
     var s=(p&&p.ai_st)||{};
-    return "사진AI 초안이 아직 없습니다"+(s.st==="fail"? " — "+paFailShort(s.code)+(s.code==="CREDIT_LOW"? "(충전되면 서버가 자동으로 다시 만듭니다)" : "") : "")
+    if(s.st==="fail" && s.code==="LEAK_BLOCKED") return "사진AI 초안이 아직 없습니다 — "+paLeakGuide(s)+" 지금 본문은 자동 예비 글(템플릿)이라 승인·게시하지 않습니다.";   // v610: 재시도로는 풀리지 않는다 — 고칠 칸을 말로
+    return "사진AI 초안이 아직 없습니다"+(s.st==="fail"? " — "+paFailShort(s.code, s)+(s.code==="CREDIT_LOW"? "(충전되면 서버가 자동으로 다시 만듭니다)" : "") : "")
       +". 지금 본문은 자동 예비 글(템플릿)이라 승인·게시하지 않습니다. 서버 재시도를 기다리거나 [사진으로 다시 쓰기]를 눌러 주세요.";
   }
   function promoAiLine(p){
     if(p.ai) return ' · 태그 '+((p.tags||[]).length)+'개'+(p.ai.tags_only?' <span style="color:#888;">(게시 뒤 태그만 생성 — 네이버 글 편집으로 추가)</span>':'');
     if(!(p.photos||[]).length) return '';
-    if(p.status==="posted"){ var ps=p.ai_st||{}; return ' · <span style="color:#a5382c;">태그 없이 게시됨 — 서버가 태그만 생성 중'+(ps.st==="fail"?'(실패 '+(ps.tries||1)+'회 '+esc(paFailShort(ps.code))+')':'')+'</span>'; }
+    if(p.status==="posted"){ var ps=p.ai_st||{}; return ' · <span style="color:#a5382c;">태그 없이 게시됨 — 서버가 태그만 생성 중'+(ps.st==="fail"?'(실패 '+(ps.tries||1)+'회 '+esc(paFailShort(ps.code, ps))+')':'')+'</span>'; }
     var s=p.ai_st||{};
     var hm=function(ts){ var d=ts?new Date(ts):null; return (d&&!isNaN(d))?(pad(d.getHours())+':'+pad(d.getMinutes())):''; };
-    if(s.st==="running") return ' · <span style="color:#1B4F8A;">블로그 초안·태그 자동 생성 중('+hm(s.ts)+'~, 5~10분)</span>';
+    if(s.st==="running") return ' · <span style="color:#1B4F8A;">블로그 초안·태그 자동 생성 중('+hm(s.ts)+'~, 5~15분)</span>';
     if(s.st==="fail" && s.code==="CREDIT_LOW") return ' · <span style="color:#a5382c;">자동 생성 대기 — API 잔액 부족('+hm(s.ts)+') · 충전되면 서버가 자동으로 다시 만듭니다(한 시간에 한 건씩 확인) · 그때까지 승인·게시 안 함</span>';
-    if(s.st==="fail"){ var n=s.tries||1; return ' · <span style="color:#a5382c;">자동 생성 실패 '+n+'회('+esc(paFailShort(s.code))+' '+hm(s.ts)+')'+(n>=4?' — 자동 재시도 끝, 카드 열어 [사진으로 다시 쓰기]':' — 서버가 잠시 뒤 다시 시도')+' · 초안이 생길 때까지 승인·게시 안 함</span>'; }
+    if(s.st==="fail" && s.code==="LEAK_BLOCKED"){ var nl=s.tries||1; return ' · <span style="color:#a5382c;">자동 생성 실패 '+nl+'회('+esc(paFailShort(s.code, s))+' '+hm(s.ts)+') — '+(paLeakOf(s).kind==="검사 불능"? '관리자에게 알려 주세요' : '카드를 열면 고칠 칸이 나옵니다')+' · 초안이 생길 때까지 승인·게시 안 함</span>'; }   // 검토 1: 재시도로 풀리지 않으니 재시도 문구를 붙이지 않음(횟수 로직은 그대로)
+    if(s.st==="fail"){ var n=s.tries||1; return ' · <span style="color:#a5382c;">자동 생성 실패 '+n+'회('+esc(paFailShort(s.code, s))+' '+hm(s.ts)+')'+(n>=4?' — 자동 재시도 끝, 카드 열어 [사진으로 다시 쓰기]':' — 서버가 잠시 뒤 다시 시도')+' · 초안이 생길 때까지 승인·게시 안 함</span>'; }
     return ' · <span style="color:#B7791F;">블로그 초안·태그 자동 생성 대기(서버가 10분 안에 시작)</span>';
   }
   function promoGenLabel(p){
@@ -27287,7 +27319,8 @@
     el.textContent = msg||"";
   }
   // 실패 코드 → 사람 말. 키가 없거나 함수가 아직 없어도 앱은 그대로 돌아간다(예비 생성기 초안 사용).
-  function paFailText(code, detail){
+  function paFailText(code, detail, leak){
+    if(code==="LEAK_BLOCKED") return paLeakGuide({ code:code, detail:detail, leak:leak });   // v610: 영문 코드·원문 사유 대신 고칠 칸을 말로
     if(code==="ENV_MISSING") return "관리자 설정 필요 — Netlify 환경변수(GW_ANTHROPIC_KEY)가 아직 없습니다. 설정 전까지는 지금 초안(변형 생성기)을 그대로 쓰시면 됩니다.";
     if(code==="NO_PHOTO") return "이 기록에 사진이 없어 사진으로 다시 쓸 수 없습니다.";
     if(code==="BLOCKED"||code==="SCRUB") return "계약 세부정보(금액·발주처 등)가 섞여 들어와 생성을 중단했습니다. 관리자에게 알려주세요.";
@@ -27369,9 +27402,9 @@
     function step(){
       if(!paJob.polling || paJob.id!==jobId) return;   // 새 작업이 시작되면 이전 폴링은 조용히 종료
       paJob.tries++;
-      if(paJob.tries>360){   // 2초 × 360회 = 12분 (서버 생성 타임아웃 10분 + 여유)
+      if(paJob.tries>450){   // 2초 × 450회 = 15분 (v610: 서버 워커 상한 15분 — 생성 시도 13분 + 앞뒤 처리)
         paJob.polling=false; paRenderBtns(); paDrainAuto();
-        if(promoDetId===promoId) paStat("12분 안에 끝나지 않았습니다. 잠시 뒤 다시 시도하거나, 지금 초안을 그대로 쓰세요.", true);
+        if(promoDetId===promoId) paStat("15분 안에 끝나지 않았습니다. 잠시 뒤 다시 시도하거나, 지금 초안을 그대로 쓰세요.", true);
         return;
       }
       gwCall("gw-promo-ai", {action:"pa_job", job:jobId}).then(function(res){
@@ -27383,7 +27416,7 @@
         }
         if(promoDetId===promoId){
           var sec=paJob.tries*2;
-          paStat("사진으로 다시 쓰는 중… "+(sec>=60? Math.floor(sec/60)+"분 "+(sec%60)+"초" : sec+"초")+" 경과 (사진 많으면 5~10분)");
+          paStat("사진으로 다시 쓰는 중… "+(sec>=60? Math.floor(sec/60)+"분 "+(sec%60)+"초" : sec+"초")+" 경과 (사진 많으면 5~15분)");
         }
         paRenderBtns();
         setTimeout(step, 2000);
@@ -27413,7 +27446,7 @@
     var code=(r && r.code) || (blob && blob.code) || "";
     var detail=(r && r.detail) || (blob && (blob.error || blob.detail)) || "";
     paRenderBtns();
-    if(promoDetId===promoId) paStat(paFailText(code, detail), true);
+    if(promoDetId===promoId) paStat(paFailText(code, detail, (blob && blob.leak) || (r && r.leak) || null), true);
   }
   // C132(11/13 장량동): 브라우저가 먼저 실으면 서버 applyResult는 ALREADY로 빠진다 — 서버와 같은 꼴로 ai(판 표식 pv·넣은 쪽 by)와 ai_st done을 여기서 쓴다.
   function paAiRec(r, extra){
