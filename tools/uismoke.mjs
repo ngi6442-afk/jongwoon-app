@@ -1532,7 +1532,7 @@ try {
 // ---- v360: 사진AI 자동 생성 상태 문구(서버 ai_st) — "사진AI 미생성" 문구 제거 ----
 try {
   const fn = (name) => { const i = html.indexOf('function ' + name + '('); if (i < 0) throw new Error('함수 없음: ' + name); let d = 0, st = false; for (let j = i; j < html.length; j++) { const ch = html[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return html.slice(i, j + 1); } } throw new Error(name); };
-  const api = new Function([fn('pad'), fn('esc'), fn('paFailShort'), fn('promoAiLine'), 'return promoAiLine;'].join('\n'))();
+  const api = new Function([fn('pad'), fn('esc'), fn('paFailShort'), fn('paLeakFix'), fn('promoAiLine'), 'return promoAiLine;'].join('\n'))();   // v611: promoAiLine이 paLeakFix를 부름
   const ph = [{ id: 'att_0000000000000001' }];
   T('v360 카드 문구: ai 있음 → 태그 N개 · 사진 없음 → 빈 문자열 · 상태 없음 → 대기(서버 10분) · running → 생성 중 · fail 1회 → 이유+재시도 · fail 4회 → 재시도 끝',
     /태그 3개/.test(api({ ai: {}, tags: [1, 2, 3], photos: ph })) && api({ photos: [] }) === '' && /자동 생성 대기\(서버가 10분 안에 시작\)/.test(api({ photos: ph }))
@@ -28521,9 +28521,9 @@ try {
     const mF = FT.filter((x) => ftv.indexOf(x) < 0);
     const lab = (d.idx.match(/var PA_LEAK_LABEL=(\{[^\n]*\});/) || ['', ''])[1];
     let labOk = false; try { labOk = JSON.stringify(new Function('return ' + lab)()) === JSON.stringify(PJ610.LEAK_LABEL); } catch (e) { labOk = false; }
-    const ok = /기준: v610 \(2026-12-16\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
+    const ok = Number((d.ft.match(/기준: v(\d+) \(/) || [0, 0])[1]) >= 610 && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
       && d.man.indexOf(MAN610) > 0 && d.cl.indexOf('**10-C392(v610') > 0 && labOk
-      && /SHELL_CACHE = 'jw-shell-v610'/.test(d.sw);
+      && Number((d.sw.match(/SHELL_CACHE = 'jw-shell-v(\d+)'/) || [0, 0])[1]) >= 610;   // v611: 정확 판 번호 → 610 이상(v609 꼴)
     return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length, labOk } };
   };
   const r610 = chk610(D610);
@@ -28535,6 +28535,33 @@ try {
   T('v610 문서·판 번호(정확 검사): FEATURES 기준 v610 (2026-12-16)·v610 절(10-C392) · TESTLIST v610 칸 4(화면·운영 확인 2 · 게이트 [x] 2) · MANUAL 보안 검사 문장 · CLAUDE.md 한 줄 · sw jw-shell-v610 · 앱 PA_LEAK_LABEL = 서버 LEAK_LABEL · 결함 사본 7(기준 줄·sw·FEATURES 낱말·MANUAL·CLAUDE·칸 이름·TESTLIST 칸) = 모두 ✗',
     r610.ok && M610.every((v) => v === false), JSON.stringify({ r: r610.info, mut: M610 }));
 } catch (e) { console.log('  (v610 검사 생략 — ' + e.message + ')'); fails++; }
+
+// ── v611(10-C396 — 현장 메모 저장 · 기록 칸 고치기 · 발주처로 생성 막지 않음): 실행 검사는 promogen_check 'v611'·servertest 'v611'·promostream_check 'v611' · 여기는 문서·판 번호 정확 검사
+try {
+  const rd611 = (p) => readFileSync(join(ROOT, p), 'utf8');
+  const D611 = { ft: rd611('FEATURES.md'), tl: rd611('TESTLIST.md'), sw: rd611('sw.js'), man: rd611('MANUAL.html'), cl: rd611('CLAUDE.md') };
+  const MAN611A = '(2026-12 v611부터) 검수 대기·반려 기록은 카드를 열어 <b>기록 칸 고치기</b>에서';
+  const MAN611B = '발주처 이름 때문에 막혔던 기록은 이제 막지 않으니';
+  const chk611 = (d) => {
+    const cut = (s, a, b) => { const i = s.indexOf(a); if (i < 0) return ''; const j = s.indexOf(b, i + a.length); return s.slice(i, j < 0 ? s.length : j); };
+    const ftv = cut(d.ft, '\n### v611 (12/16)', '\n### '), tlv = cut(d.tl, '\n## v611 ', '\n## ');
+    const cb = tlv.split(/\r?\n/).filter((l) => /^\s*[-*+] \[[ xX]\]/.test(l)), gate = cb.filter((l) => /^- \[x\] \(AI\) `/.test(l)), scr = cb.filter((l) => /^- \[[ x]\] \(AI (?:시험 화면 대상|운영 확인)/.test(l));
+    const FT = ['`PROMO_DET_FIELDS`', '`promoFieldsApply`', '`promoFieldWait`', '`contractForbidden(contract, opts)`', '`F.allow`', '`regionSrc`', '원장 10-C396'];
+    const mF = FT.filter((x) => ftv.indexOf(x) < 0);
+    const ok = /기준: v611 \(2026-12-16\)\./.test(d.ft) && ftv.length > 0 && mF.length === 0 && cb.length === 4 && gate.length === 2 && scr.length === 2 && !cb.some((l) => /\(PM/.test(l))
+      && d.man.indexOf(MAN611A) > 0 && d.man.indexOf(MAN611B) > 0 && d.man.indexOf('금액·발주처는 전송되지 않습니다') < 0
+      && d.cl.indexOf('**10-C396(v611') > 0 && /SHELL_CACHE = 'jw-shell-v611'/.test(d.sw);
+    return { ok, info: { mF, cb: cb.length, gate: gate.length, scr: scr.length } };
+  };
+  const r611 = chk611(D611);
+  const mu611 = (k, f) => chk611(Object.assign({}, D611, { [k]: f(D611[k]) })).ok;
+  const M611 = [mu611('ft', (s) => s.replace(/기준: v\d+ \(/, '기준: v610 (')), mu611('sw', (s) => s.replace(/'jw-shell-v\d+'/, "'jw-shell-v610'")),
+    mu611('ft', (s) => s.split('`promoFieldWait`').join('promoFieldWait')), mu611('man', (s) => s.replace(MAN611A, '')), mu611('man', (s) => s.replace(MAN611B, '')),
+    mu611('man', (s) => s.replace('계약 금액은 전송되지 않습니다.', '금액·발주처는 전송되지 않습니다.')), mu611('cl', (s) => s.replace('**10-C396(v611', '10-C396(')),
+    mu611('tl', (s) => s.replace('\n- [x] (AI) `promogen_check` v611', '\n- (AI) `promogen_check` v611'))];
+  T('v611 문서·판 번호(정확 검사): FEATURES 기준 v611 (2026-12-16)·v611 절(10-C396) · TESTLIST v611 칸 4(운영 확인 2 · 게이트 [x] 2) · MANUAL 칸 고치기·발주처 문장 · 옛 "금액·발주처는 전송되지 않습니다" 0 · CLAUDE.md 한 줄 · sw jw-shell-v611 · 결함 사본 8(기준 줄·sw·FEATURES 낱말·MANUAL 셋·CLAUDE·TESTLIST 칸) = 모두 ✗',
+    r611.ok && M611.every((v) => v === false), JSON.stringify({ r: r611.info, mut: M611 }));
+} catch (e) { console.log('  (v611 검사 생략 — ' + e.message + ')'); fails++; }
 
 console.log(fails ?'\nUI 스모크 실패 ' + fails + '건' : '\nUI 스모크 전 항목 통과');
 process.exit(fails ? 1 : 0);

@@ -35,7 +35,8 @@ const callApiStream = CL.callApiStream;   // 사진AI 초안 생성만 스트리
 const MODEL = 'claude-sonnet-5';
 // 프롬프트 판 — 잡·초안·기록(ai.pv)에 남겨 품질 점수(promoai:quality)를 판별로 비교한다. 되돌리기 = 이 판을 만든 커밋을 되돌린다.
 //   p2-20261110: 체크 10 2단계(PM 11/10 '2단계 ㄱ') — 현장 사례형 틀·현장 근거·장비 이름·문장 길이 섞기·게시 시점 계절·사진 판독표(scenes)·자동 현장 사실·최근 소제목 회피·회사 절차 블록
-const PROMPT_VER = 'p2-20261110';
+//   p2-20261216: v611(10-C396) — 발주처 이름 문장 고침(입력에 이름이 섞여 있어도 시설 종류로) · 입력 '반려 사유' 줄 · 현장 메모가 실제로 실림
+const PROMPT_VER = 'p2-20261216';
 const MAX_PHOTOS = 30;          // 첨부분은 전부 모델이 보고 제자리에 배치해야 한다(2026-08-15 PM)
 const MAX_TOKENS = 64000;       // 본문이 사진 장수에 비례(30장≈9천 자≈1만 토큰)에 high effort 사고(thinking)까지
                                 // 이 상한을 같이 쓴다. 24000으로는 사고+본문이 잘렸다(2026-08-18 실사고
@@ -204,8 +205,11 @@ function contractPublicView(contract) {
 
 // 전송 페이로드에 절대 나오면 안 되는 문자열 목록(런타임 재검사용).
 // 날짜(d1/d2/d3)는 일부러 넣지 않는다 — 촬영일(shot_at)과 겹치면 정상 요청을 오탐으로 막는다.
-function contractForbidden(contract) {
+// v611(10-C396): opts.client === false면 발주처 이름은 넣지 않는다 — 블로그 초안 생성(generateDraft) 전용.
+//   기본값(opts 없음)은 종전대로 발주처도 넣는다 — 학습(gw-promo-learn-background)은 다른 글로 퍼지는 자료라 종전대로 거른다.
+function contractForbidden(contract, opts) {
   if (!contract || typeof contract !== 'object') return [];
+  const withClient = !(opts && opts.client === false);
   const ci = contract.contract_info || {};
   const out = [];
   function add(v, minLen) {
@@ -220,9 +224,11 @@ function contractForbidden(contract) {
   }
   const gua = Number(ci.guarantee || 0);
   if (gua >= 1000) add(String(Math.round(gua)), 4);
-  // 발주처명 · 입찰번호 · 내부 식별자
-  add(contract.client, 2);
-  add(ci.client, 2);
+  // 발주처명(생성 전용 호출은 뺌 — v611) · 입찰번호 · 내부 식별자
+  if (withClient) {
+    add(contract.client, 2);
+    add(ci.client, 2);
+  }
   add(contract.bid_id, 3);
   add(contract.id, 4);
   add(contract.lic_id, 4);
@@ -335,7 +341,7 @@ function recentHeads(bodies) {
 // ex(예시)는 시스템 프롬프트가 아니라 user 메시지의 [이번 글의 제목 원형] 블록에만 실린다.
 // 예시·규칙 문장에 네 자리 이상 숫자를 쓰지 않는다(계약금액 차단 scrubPayload와 충돌 — 2026-08-14 실사고).
 // 예시는 촬영일 없는 기록에도 실리므로 계절·시기어(겨울·낙엽·n월…)를 쓰지 않는다(S만 needs shot_at로 막힌다). 구두점은 쉼표·대시 합쳐 하나까지(제목 규칙과 동일).
-// 실제 기관명으로 읽힐 문구(포항 초등학교 등)도 쓰지 않는다 — 계약 금지 문자열(발주처명)과 겹치면 g1 검사에서 생성이 막힌다.
+// 실제 기관명으로 읽힐 문구(포항 초등학교 등)도 쓰지 않는다 — 글에 기관 이름을 쓰지 않는 규칙과 어긋난다(v611부터 발주처명은 g1 차단 사유가 아님).
 // 소요 시간(하루에·반나절)은 현장 사실(A)이라 예시·규칙에 두지 않는다 — 담당자 수치·메모에 있을 때만(9/6 검증 반영 ④·⑦·⑧·⑨).
 var TITLE_TYPES = [
   { code: 'Q', name: '질문형', slot: '뒤',
@@ -938,7 +944,7 @@ const SYSTEM_PROMPT = [
   "- 계절을 말하지 않을 때 지식 종류 6)을 쓰려면 월·계절어 없이 주기와 상태 기준으로만 씁니다(\"한 번 비워도 다시 찹니다\", \"이 상태가 보이면 점검할 때입니다\"). 그렇게 쓸 수 없으면 다른 종류로 바꿉니다.",
   "",
   "## 쓰지 않는 것",
-  "- 금액·계약금액·견적가·발주처 이름·계약 조건·공사기간·입찰과 낙찰 관련 내용은 어떤 형태로도 쓰지 않습니다. 애초에 입력으로 주어지지 않으므로 짐작해서 채워 넣지 마십시오.",
+  "- 금액·계약금액·견적가·발주처 이름·계약 조건·공사기간·입찰과 낙찰 관련 내용은 어떤 형태로도 쓰지 않습니다. 금액·계약 조건은 입력으로 주어지지 않으므로 짐작해서 채워 넣지 마십시오. 담당자가 적은 지역·시설·메모에 발주처나 기관 이름이 섞여 있어도 글에는 그 이름 대신 시설 종류로 씁니다.",
   "- 사진에서 확인되지 않은 현장 사실(장비·색·대수·인원·지형·퇴적물 상태·날씨).",
   "- 사람 이름, 차량 번호판, 전화번호, 간판에 적힌 상호 글자는 사진에 보여도 옮겨 적지 않습니다.",
   "- 전화번호·링크·이메일·상세 주소.",
@@ -1038,7 +1044,7 @@ const SYSTEM_PROMPT = [
   "- 본문에 (A)·(B) 같은 분류 표시, 지식 종류 번호, 틀 이름을 남기지 않습니다.",
 ].join('\n');
 
-// input = {region, facility, problem, metric, note?, shot_at, contract, photoCount,
+// input = {region, facility, problem, metric, note?(현장 메모), reject_note?(반려 사유 — v611), shot_at, contract, photoCount,
 //          recent_titles?:[{title,tt,region?}|string], own_titles?:[{title,tt}], seed?, attempt?, ex_skip?:['R1',…]}   (제목 원형 재료 — v320)
 // 반환 {system, user, title_plan, title_ctx}. user는 사진 블록 뒤에 붙일 지시 텍스트다(사진 블록 조립은 buildRequest 담당).
 // title_plan·title_ctx는 순수 객체로만 흐른다(워커 guard가 보는 system/user 문자열에는 안 들어간다).
@@ -1061,6 +1067,8 @@ function buildPrompt(input) {
   if (safeText(inp.note, 600)) {
     lines.push('- 담당자 현장 메모: ' + safeText(inp.note, 600));
   }
+  // v611(10-C396): 반려 사유는 현장 메모가 아니다 — 검수자가 반려하며 적은 말(기록 note)을 제 이름으로. 반려 상태일 때만 값이 있다(승인·재검수 요청 때 비움).
+  if (safeText(inp.reject_note, 200)) lines.push('- 반려 사유: ' + safeText(inp.reject_note, 200));
   if (pub) {
     lines.push('- 공종 코드: ' + (pub.work_type || '(없음)'));
     lines.push('- 공종: ' + (pub.work_label || '(없음)'));
@@ -1474,7 +1482,7 @@ function draftWarnings(draft, photoCount, tctx) {
 async function generateDraft(apiKey, photos, input, opts) {
   const o = opts || {};
   const req = buildRequest(photos, input);
-  const forbidden = contractForbidden(input && input.contract);
+  const forbidden = contractForbidden(input && input.contract, { client: false });   // v611: 발주처 이름은 전송 재검사(PAYLOAD_LEAK)·결과 재검사(OUTPUT_LEAK)의 차단 사유 아님
 
   if (!req._photo_count) {
     return { ok: false, code: 'NO_PHOTO', detail: '보낼 수 있는 사진이 없습니다(형식·용량 확인).' };
@@ -1535,7 +1543,7 @@ async function generateDraft(apiKey, photos, input, opts) {
       return last;
     }
 
-    // 모델이 환각으로 금액·발주처를 지어낼 가능성 차단 — 결과 본문도 검사한다.
+    // 모델이 환각으로 금액·입찰번호 등을 지어낼 가능성 차단 — 결과 본문도 검사한다(v611: 발주처 이름은 버리는 사유 아님 — 사람이 검수).
     const outChk = scrubPayload(draft.title + '\n' + draft.body, forbidden);
     if (!outChk.ok) {
       return {

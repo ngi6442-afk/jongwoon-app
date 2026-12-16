@@ -31,14 +31,15 @@ const CREDIT_WAIT_MIN = 60;                // 잔액 부족 뒤 다시 보는 �
 // v610(10-C392): 보안 검사(LEAK_BLOCKED)에 걸린 자리 — 값은 어디에도 적지 않고 '칸 열쇠'와 '종류'만 남긴다(화면이 한글로 안내).
 //   열쇠 = 워커 input 조립(gw-promo-ai-run-background)의 필드를 사람 화면 칸으로 묶은 것. 사람이 고칠 칸이 아닌 자리는 그렇다고 적는다.
 //   index.html PA_LEAK_LABEL과 열쇠가 같아야 한다(uismoke·servertest 대조).
+//   v611(10-C396): note = 현장 메모(기록 memo) · reject_note = 반려 사유(기록 note) — 두 칸을 따로 검사·따로 이름.
 const LEAK_LABEL = {
-  region: '지역', facility: '시설·대상', problem: '문제·상황', metric: '수치',          // [+ 현장 기록] 입력 칸(저장 뒤 고치는 화면은 없음)
-  note: '현장 메모(반려 사유)', shot_at: '사진 촬영 시각', contract: '관련 계약에서 가져온 공종·지역',
+  region: '지역', facility: '시설·대상', problem: '문제·상황', metric: '수치',          // [+ 현장 기록] 입력 칸 — v611부터 기록 창 '기록 칸 고치기'에서도 고침
+  note: '현장 메모', reject_note: '반려 사유', shot_at: '사진 촬영 시각', contract: '관련 계약에서 가져온 공종·지역',
   photo_names: '사진 파일 이름·촬영 시각', history: '최근 글·학습 자료', prompt: '자동으로 붙는 안내문',
 };
 const LEAK_FIELDS = Object.keys(LEAK_LABEL);
 const LEAK_KINDS = ['금액', '발주처', '입찰번호', '담당자', '면허', '계약ID', '계약 세부정보', '검사 불능'];   // 워커 forbiddenFrom 분류명(+labelOf·guard 기본값)
-const LEAK_INPUT_MAP = [['region', 'region'], ['facility', 'facility'], ['problem', 'problem'], ['metric', 'metric'], ['note', 'note'], ['shot_at', 'shot_at'],
+const LEAK_INPUT_MAP = [['region', 'region'], ['facility', 'facility'], ['problem', 'problem'], ['metric', 'metric'], ['note', 'note'], ['reject_note', 'reject_note'], ['shot_at', 'shot_at'],
   ['contract', 'contract'], ['auto_facts', 'photo_names'], ['recent_titles', 'history'], ['own_titles', 'history'], ['recent_heads', 'history'],
   ['exemplar', 'history'], ['lessons', 'history'], ['qrules', 'history'], ['qfocus', 'history']];
 // 걸린 칸 찾기(순수 함수) — 워커의 전송 직전 검사와 같은 검사 함수(scrub = scrubPayload)·같은 금지 문자열 사전 F([{s,label}])로

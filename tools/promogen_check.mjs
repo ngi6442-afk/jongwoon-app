@@ -54,38 +54,48 @@ const CREDIT_MSG = 'Your credit balance is too low to access the Anthropic API. 
   // v610: paFailShort가 여러 줄이 됨 — 괄호 짝으로 떼어 낸다(보안 검사 안내 함수·표도 같이)
   const fnSrc = (name) => { const i = idx.indexOf('function ' + name + '('); if (i < 0) return ''; let d = 0, st = false; for (let j = i; j < idx.length; j++) { const ch = idx[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return idx.slice(i, j + 1) + '\n'; } } return ''; };
   const src = grab(/var PA_LEAK_LABEL=\{[^\n]*\n/) + grab(/var PA_LEAK_EDITABLE=\{[^\n]*\n/) + grab(/var PA_LEAK_KIND_TEXT=\{[^\n]*\n/)
-    + ['paFailShort', 'paLeakKindText', 'paLeakJ', 'paLeakOf', 'paLeakGuide', 'promoNoAiDraft', 'promoNoAiText', 'paFailText'].map(fnSrc).join('');
+    + ['paFailShort', 'paLeakKindText', 'paLeakJ', 'paLeakOf', 'paLeakFix', 'paLeakGuide', 'promoNoAiDraft', 'promoNoAiText', 'paFailText'].map(fnSrc).join('');
   const F = new Function(src + '\nreturn { paFailShort: paFailShort, promoNoAiDraft: promoNoAiDraft, promoNoAiText: promoNoAiText, paLeakGuide: paLeakGuide, paFailText: paFailText, PA_LEAK_LABEL: PA_LEAK_LABEL };')();
   // ---- v610(10-C392) 화면 한글: 잘림·보안 검사 — 영문 코드가 화면에 나오지 않고, 칸 이름·단추 이름이 실제 화면 것 ----
   {
     const hasEng = (t) => /\b(LEAK_BLOCKED|TRUNCATED)\b/.test(t);
     const pg = { photos: [{ id: 'x' }] };
-    const sNew = { st: 'fail', code: 'LEAK_BLOCKED', tries: 1, detail: '발주처 문자열이 시설·대상에 있어 생성을 중단했습니다', leak: { kind: '발주처', fields: ['facility'] } };
-    const sOld = { st: 'fail', code: 'LEAK_BLOCKED', tries: 4, detail: '발주처 문자열이 전송 대상에 있어 생성을 중단했습니다' };
+    const sNew = { st: 'fail', code: 'LEAK_BLOCKED', tries: 1, detail: '금액 문자열이 시설·대상에 있어 생성을 중단했습니다', leak: { kind: '금액', fields: ['facility'] } };
+    const sOld = { st: 'fail', code: 'LEAK_BLOCKED', tries: 4, detail: '금액 문자열이 전송 대상에 있어 생성을 중단했습니다' };
     const sTr = { st: 'fail', code: 'TRUNCATED', tries: 1, detail: '응답이 길이 제한에서 잘렸습니다.' };
     const gNew = F.promoNoAiText(Object.assign({ ai_st: sNew }, pg)), gOld = F.promoNoAiText(Object.assign({ ai_st: sOld }, pg)), gTr = F.promoNoAiText(Object.assign({ ai_st: sTr }, pg));
     const short = [F.paFailShort('LEAK_BLOCKED', sNew), F.paFailShort('LEAK_BLOCKED', sOld), F.paFailShort('TRUNCATED', sTr), F.paFailShort('LEAK_BLOCKED')];
     const mix = F.paLeakGuide({ leak: { kind: '금액', fields: ['facility', 'note', 'contract'] } });
-    const con = F.paLeakGuide({ leak: { kind: '발주처', fields: ['contract'] } });
-    const pr = F.paLeakGuide({ leak: { kind: '발주처', fields: ['prompt'] } });
-    const ft = F.paFailText('LEAK_BLOCKED', '발주처 문자열이 시설·대상에 있어 생성을 중단했습니다', { kind: '발주처', fields: ['facility'] });
+    const con = F.paLeakGuide({ leak: { kind: '금액', fields: ['contract'] } });
+    const pr = F.paLeakGuide({ leak: { kind: '금액', fields: ['prompt'] } });
+    const ft = F.paFailText('LEAK_BLOCKED', '금액 문자열이 시설·대상에 있어 생성을 중단했습니다', { kind: '금액', fields: ['facility'] });
     const all = [gNew, gOld, gTr, mix, con, pr, ft].concat(short);
     T('v610 화면 한글: 잘림·보안 검사 문구에 영문 코드 없음(새 기록·옛 기록·카드 짧은 말·검수 창·사진으로 다시 쓰기 결과)', all.every((t) => !hasEng(t) && /[가-힣]/.test(t)), JSON.stringify(all).slice(0, 400));
-    T('v610 새 기록 안내 한 문장: \'시설·대상\' 칸 · 발주처 이름 · [+ 현장 기록] · [저장 → 초안 생성] · 저장 뒤 못 고침 · 승인·게시 안 함 · 재시도 기다리라는 말 없음',
-      /'시설·대상' 칸에 관련 계약의 발주처 이름이 들어 있어/.test(gNew) && /\[\+ 현장 기록\]으로 사진을 다시 올리고 '시설·대상' 칸에서 발주처 이름을 빼고 새로 등록한 뒤 \[저장 → 초안 생성\]/.test(gNew)
-      && /막힌 기록은 관리자가 기록 창의 \[기록 삭제\]로 지웁니다/.test(gNew) && /id="promoDelBtn"[^>]*>기록 삭제</.test(idx) && /promoDelBtn"\)\.style\.display=isAdmin\(\)\?"":"none"/.test(idx)
-      && /저장된 기록에서는 이 칸을 고칠 수 없으니/.test(gNew) && /승인·게시하지 않습니다/.test(gNew) && !/서버 재시도를 기다리/.test(gNew) && ft === F.paLeakGuide({ leak: { kind: '발주처', fields: ['facility'] } }), gNew + ' | ' + ft);
-    T('v610 옛 기록(leak 없음): 분류명만 꺼내 "발주처 이름" · [사진으로 다시 쓰기]로 칸 확인 안내 · 카드 짧은 말 한글',
-      /발주처 이름이 섞여 보안 검사가/.test(gOld) && /\[사진으로 다시 쓰기\]를 누르면 걸린 칸을/.test(gOld) && short[1] === '보안 검사에 걸림(계약 정보가 입력에 섞임)' && short[0] === "보안 검사에 걸림 — '시설·대상'에 발주처 이름", JSON.stringify([gOld, short]));
+    // v611(10-C396): 고칠 칸만 걸렸으면 새 등록 대신 이 창에서 고쳐 저장 → [사진으로 다시 쓰기](칸 이름·단추 이름은 실제 화면 것)
+    T('v611 고칠 칸만 걸린 기록 안내 한 문장: \'시설·대상\' 칸 · 계약 금액 · 이 창의 \'기록 칸 고치기\' · [칸 저장] 뒤 [사진으로 다시 쓰기] · 새 등록·[기록 삭제] 말 없음 · 승인·게시 안 함 · 재시도 기다리라는 말 없음 · 화면에 그 이름·단추가 있음',
+      /'시설·대상' 칸에 관련 계약의 계약 금액이 들어 있어/.test(gNew) && /이 창의 '기록 칸 고치기'에서 '시설·대상' 칸의 계약 금액을 빼고 \[칸 저장\]을 누른 뒤 \[사진으로 다시 쓰기\]를 눌러 주세요/.test(gNew)
+      && !/\[\+ 현장 기록\]|\[기록 삭제\]|고칠 수 없/.test(gNew) && /승인·게시하지 않습니다/.test(gNew) && !/서버 재시도를 기다리/.test(gNew) && ft === F.paLeakGuide({ leak: { kind: '금액', fields: ['facility'] } })
+      && /id="promoDetEditSave"[^>]*>칸 저장</.test(idx) && /\(ed\? "기록 칸 고치기" : "기록 칸"\)/.test(idx), gNew + ' | ' + ft);
+    const gMemo = F.paLeakGuide({ leak: { kind: '금액', fields: ['note'] } }), gRej = F.paLeakGuide({ leak: { kind: '금액', fields: ['facility', 'reject_note'] } }), gRej1 = F.paLeakGuide({ leak: { kind: '금액', fields: ['reject_note'] } });
+    T('v611 현장 메모·반려 사유 따로: 현장 메모만 = 이 창에서 고침 · 시설 + 반려 사유 = 시설은 이 창 + "\'반려 사유\'에도 걸려 관리자 확인" · 반려 사유만 = 관리자(고칠 칸 아님)',
+      /'현장 메모' 칸에 관련 계약의 계약 금액이.*이 창의 '기록 칸 고치기'에서 '현장 메모' 칸의/.test(gMemo) && /이 창의 '기록 칸 고치기'에서 '시설·대상' 칸의.*\('반려 사유'에도 걸려 관리자 확인이 필요합니다\.\)/.test(gRej)
+      && /'반려 사유'에 계약 금액이 들어 있어.*관리자에게 알려 주세요/.test(gRej1) && !/기록 칸 고치기/.test(gRej1), [gMemo, gRej, gRej1].join(' | '));
+    T('v610 옛 기록(leak 없음): 분류명만 꺼내 "계약 금액" · [사진으로 다시 쓰기]로 칸 확인 안내 · 카드 짧은 말 한글',
+      /계약 금액이 섞여 보안 검사가/.test(gOld) && /\[사진으로 다시 쓰기\]를 누르면 걸린 칸을/.test(gOld) && short[1] === '보안 검사에 걸림(계약 정보가 입력에 섞임)' && short[0] === "보안 검사에 걸림 — '시설·대상'에 계약 금액", JSON.stringify([gOld, short]));
     T('v610 잘림 한글: "글이 길어 길이 상한에서 잘림"', short[2] === '글이 길어 길이 상한에서 잘림' && /글이 길어 길이 상한에서 잘림/.test(gTr), short[2]);
     T('v610 섞인 자리: 고칠 칸 + 관련 계약 \'선택 안 함\' + 고칠 수 없는 자리는 관리자 · 계약만 = 선택 안 함으로 새 등록 · 조립 문구만 = 관리자(지어낸 칸 없음) · 조사(을/를·이/가)',
-      /'시설·대상' 칸에 관련 계약의 계약 금액이 들어 있어/.test(mix) && /계약 금액을 빼고 \[관련 계약\]은 '선택 안 함'으로 두어/.test(mix) && /'현장 메모\(반려 사유\)'에도 걸려 관리자 확인이 필요합니다/.test(mix)
-      && /사진을 다시 올리고 \[관련 계약\]을 '선택 안 함'으로 두어 새로 등록/.test(con) && /\[기록 삭제\]/.test(con) && /'자동으로 붙는 안내문'에 발주처 이름이 들어 있어.*관리자에게 알려 주세요/.test(pr) && !/칸에서/.test(pr), [mix, con, pr].join(' | '));
+      /'시설·대상'·'현장 메모' 칸에 관련 계약의 계약 금액이 들어 있어/.test(mix) && /\[관련 계약\]은 저장된 기록에서 고칠 수 없으니, \[\+ 현장 기록\]으로/.test(mix) && /계약 금액을 빼고 \[관련 계약\]은 '선택 안 함'으로 두어/.test(mix) && /\[기록 삭제\]/.test(mix)   // v611: [관련 계약]이 걸리면 종전 안내(새 등록) 그대로 · 현장 메모는 고칠 칸
+      && /사진을 다시 올리고 \[관련 계약\]을 '선택 안 함'으로 두어 새로 등록/.test(con) && /\[기록 삭제\]/.test(con) && /'자동으로 붙는 안내문'에 계약 금액이 들어 있어.*관리자에게 알려 주세요/.test(pr) && !/칸에서/.test(pr), [mix, con, pr].join(' | '));
     T('v610 화면 칸 이름이 실제 입력 칸 라벨과 같음(지역 (동 단위)·시설·대상·문제·상황·수치 (선택)) · 단추 이름이 실제 단추(+ 현장 기록·저장 → 초안 생성·사진으로 다시 쓰기·관련 계약 선택 안 함)',
       /<span class="fld-label">지역 \(동 단위\)<\/span>/.test(idx) && /<span class="fld-label">시설·대상<\/span>/.test(idx) && /<span class="fld-label">문제·상황<\/span>/.test(idx) && /<span class="fld-label">수치 \(선택\)<\/span>/.test(idx)
       && F.PA_LEAK_LABEL.region === '지역' && F.PA_LEAK_LABEL.facility === '시설·대상' && F.PA_LEAK_LABEL.problem === '문제·상황' && F.PA_LEAK_LABEL.metric === '수치'
       && /id="promoNewBtn">\+ 현장 기록</.test(idx) && /id="promoSave">저장 → 초안 생성</.test(idx) && /✍ 사진으로 다시 쓰기/.test(idx) && /<span class="fld-label">관련 계약 \(선택\)<\/span>\s*<select id="promoContract"><option value="">선택 안 함<\/option>/.test(idx), '');
-    T('v610 저장 뒤 지역·시설·문제·수치를 고치는 화면 없음(안내가 새 등록을 말하는 근거) — 상세 수정은 제목·본문만', !/\.(facility|problem|metric)\s*=[^=]|\bp\.region\s*=[^=]/.test(idx) && /function promoDetApplyEdits\(p\)\{[\s\S]*?p\.title=nt;\s*p\.body=document\.getElementById\("promoDetBody"\)\.value;/.test(idx), '');
+    // v611(10-C396): 종전 "고치는 화면 없음" → 새 사실: 기록 창에 지역·시설·문제·수치·현장 메모 칸(등록 창과 같은 칸 이름) · 승인·반려·재검수 요청의 화면 반영(promoDetApplyEdits)은 여전히 제목·본문만(칸은 [칸 저장]으로만)
+    T('v611 저장 뒤 고치는 화면 있음: 기록 창 칸 5개(지역 (동 단위)·시설·대상·문제·상황·수치 (선택)·현장 메모 — 등록 창과 같은 이름) · 칸 표 PROMO_DET_FIELDS · promoDetApplyEdits는 제목·본문만 · 칸을 쓰는 곳은 promoFieldsApply 한 곳',
+      /<details id="promoDetEdit"[\s\S]*?<span class="fld-label">지역 \(동 단위\)<\/span>\s*<input type="text" id="promoDetRegion"[\s\S]*?<span class="fld-label">시설·대상<\/span>\s*<input type="text" id="promoDetFacility"[\s\S]*?<span class="fld-label">문제·상황<\/span>\s*<input type="text" id="promoDetProblem"[\s\S]*?<span class="fld-label">수치 \(선택\)<\/span>\s*<input type="text" id="promoDetMetric"[\s\S]*?<span class="fld-label">현장 메모<\/span>\s*<textarea id="promoDetMemo"[\s\S]*?<\/details>/.test(idx)
+      && /var PROMO_DET_FIELDS=\[\["region","promoDetRegion"\],\["facility","promoDetFacility"\],\["problem","promoDetProblem"\],\["metric","promoDetMetric"\],\["memo","promoDetMemo"\]\];/.test(idx)
+      && /function promoDetApplyEdits\(p\)\{[\s\S]*?p\.title=nt;\s*p\.body=document\.getElementById\("promoDetBody"\)\.value;\s*paClear\(p\.id\);[^\n]*\n  \}/.test(idx)
+      && !/\.(facility|problem|metric)\s*=[^=]|\bp\.(region|memo)\s*=[^=]/.test(idx), '');
     // 검토 1·3·4(12/16)
     const card = new Function(src + ['pad', 'esc', 'promoAiLine'].map(fnSrc).join('') + '\nreturn promoAiLine;')();
     const cNew = card(Object.assign({ ai_st: Object.assign({}, sNew, { ts: Date.now() }) }, pg)), cOld4 = card(Object.assign({ ai_st: Object.assign({}, sOld, { ts: Date.now() }) }, pg));
@@ -93,15 +103,130 @@ const CREDIT_MSG = 'Your credit balance is too low to access the Anthropic API. 
     const cNo = card(Object.assign({ ai_st: sNo }, pg)), gNo = F.paLeakGuide(sNo), shNo = F.paFailShort('LEAK_BLOCKED', sNo), gNoOld = F.paLeakGuide({ detail: '검사 불능 문자열이 전송 대상에 있어 생성을 중단했습니다' });
     const cNet = card(Object.assign({ ai_st: { st: 'fail', code: 'NETWORK', tries: 1, ts: Date.now() } }, pg));
     T('검토 1 카드: 보안 검사 실패에는 "서버가 잠시 뒤 다시 시도"·"[사진으로 다시 쓰기]" 없음 → "카드를 열면 고칠 칸이 나옵니다"(4회째도) · 횟수 표시 그대로 · 다른 실패는 종전 문구',
-      /자동 생성 실패 1회\(보안 검사에 걸림 — &#39;시설·대상&#39;에 발주처 이름/.test(cNew) && /카드를 열면 고칠 칸이 나옵니다/.test(cNew) && !/잠시 뒤 다시 시도|사진으로 다시 쓰기|재시도 끝/.test(cNew + cOld4)
+      /자동 생성 실패 1회\(보안 검사에 걸림 — &#39;시설·대상&#39;에 계약 금액/.test(cNew) && /카드를 열면 고칠 칸이 나옵니다/.test(cNew) && !/잠시 뒤 다시 시도|사진으로 다시 쓰기|재시도 끝/.test(cNew + cOld4)
       && /자동 생성 실패 4회/.test(cOld4) && /카드를 열면 고칠 칸이 나옵니다/.test(cOld4) && /서버가 잠시 뒤 다시 시도/.test(cNet), [cNew, cOld4].join(' | '));
     T('검토 4 검사 불능: "보안 검사가 돌지 못해 생성을 멈췄습니다. 관리자에게 알려 주세요." · 카드 짧은 글 "보안 검사가 돌지 못함(관리자 확인 필요)" · 계약 정보가 들어 있다는 말 없음(옛 기록 detail도)',
       gNo === '보안 검사가 돌지 못해 생성을 멈췄습니다. 관리자에게 알려 주세요.' && gNoOld === gNo && shNo === '보안 검사가 돌지 못함(관리자 확인 필요)' && /관리자에게 알려 주세요/.test(cNo) && !/들어 있어|섞여|고칠 칸/.test(gNo + shNo + cNo), [gNo, shNo, cNo].join(' | '));
     const combos = [['facility', 'shot_at'], ['facility', 'contract', 'photo_names'], ['contract', 'history'], ['region', 'problem', 'prompt'], ['note', 'contract']];
-    const lost = combos.filter((fs) => { const t = F.paLeakGuide({ leak: { kind: '발주처', fields: fs } }); return !fs.every((k) => t.indexOf("'" + F.PA_LEAK_LABEL[k] + "'") >= 0 || (k === 'contract' && /\[관련 계약\]/.test(t))); });
+    const lost = combos.filter((fs) => { const t = F.paLeakGuide({ leak: { kind: '금액', fields: fs } }); return !fs.every((k) => t.indexOf("'" + F.PA_LEAK_LABEL[k] + "'") >= 0 || (k === 'contract' && /\[관련 계약\]/.test(t))); });
     T('검토 3 섞인 자리: 고칠 칸 + 다른 자리 조합 5가지에서 걸린 자리를 하나도 빠뜨리지 않음', lost.length === 0, JSON.stringify(lost));
     const PJl = require(join(FN, '_lib/promoai_job.js'));
     T('v610 칸 열쇠·이름: 앱 PA_LEAK_LABEL = 서버 LEAK_LABEL(열쇠·이름 모두)', JSON.stringify(F.PA_LEAK_LABEL) === JSON.stringify(PJl.LEAK_LABEL), JSON.stringify([F.PA_LEAK_LABEL, PJl.LEAK_LABEL]));
+    // v611(운영책임자 12/16 "발주처 이름 들어가도 블로그글은 생성되게"): 종류 '발주처'로 막혔던 기록(leak 있는 것·옛 것) = 칸 고치라는 말 없이 [사진으로 다시 쓰기] · 카드 짧은 글·카드 줄 같은 뜻 · 다른 종류(금액)는 종전 안내
+    const run611c = (H) => {
+      const fs2 = (name) => { const i = H.indexOf('function ' + name + '('); if (i < 0) return ''; let d = 0, st = false; for (let j = i; j < H.length; j++) { const ch = H[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return H.slice(i, j + 1) + '\n'; } } return ''; };
+      const s2 = (H.match(/var PA_LEAK_LABEL=\{[^\n]*\n/) || [''])[0] + (H.match(/var PA_LEAK_EDITABLE=\{[^\n]*\n/) || [''])[0] + (H.match(/var PA_LEAK_KIND_TEXT=\{[^\n]*\n/) || [''])[0]
+        + ['paFailShort', 'paLeakKindText', 'paLeakJ', 'paLeakOf', 'paLeakFix', 'paLeakGuide', 'promoNoAiDraft', 'promoNoAiText', 'pad', 'esc', 'promoAiLine'].map(fs2).join('');
+      let G; try { G = new Function(s2 + '\nreturn { g: paLeakGuide, sh: paFailShort, nt: promoNoAiText, card: promoAiLine };')(); } catch (e) { return 'ERR ' + e.message; }
+      const sN = { st: 'fail', code: 'LEAK_BLOCKED', tries: 4, ts: Date.now(), detail: '발주처 문자열이 시설·대상에 있어 생성을 중단했습니다', leak: { kind: '발주처', fields: ['facility', 'contract'] } };
+      const sO = { st: 'fail', code: 'LEAK_BLOCKED', tries: 4, ts: Date.now(), detail: '발주처 문자열이 전송 대상에 있어 생성을 중단했습니다' };
+      const sA = { st: 'fail', code: 'LEAK_BLOCKED', tries: 1, ts: Date.now(), leak: { kind: '금액', fields: ['facility'] } };
+      const want = '이제 발주처 이름으로는 생성을 막지 않습니다. [사진으로 다시 쓰기]를 눌러 주세요.';
+      const cN = G.card({ photos: [{ id: 'x' }], ai_st: sN }), cA = G.card({ photos: [{ id: 'x' }], ai_st: sA });
+      return [G.g(sN) === want, G.g(sO) === want, G.sh('LEAK_BLOCKED', sN) === '발주처 이름으로 막혔던 기록 — 이제 막지 않음', G.sh('LEAK_BLOCKED', sO) === G.sh('LEAK_BLOCKED', sN),
+        /이제 발주처 이름으로는 생성을 막지 않습니다/.test(G.nt({ photos: [{ id: 'x' }], ai_st: sO })), /카드를 열어 \[사진으로 다시 쓰기\]/.test(cN) && !/고칠 칸/.test(cN),
+        /기록 칸 고치기/.test(G.g(sA)) && /카드를 열면 고칠 칸이 나옵니다/.test(cA), !/칸|새로 등록|\[\+ 현장 기록\]/.test(G.g(sN)),
+        // 검토 5: memo 칸 없는 기록(v611 전)의 'note' = 반려 사유 · memo 칸 있는 기록의 'note' = 현장 메모
+        (function () { const sv = { st: 'fail', code: 'LEAK_BLOCKED', tries: 4, ts: 1, leak: { kind: '금액', fields: ['note'] } }; const t0 = G.nt({ photos: [{ id: 'x' }], note: '사유', ai_st: sv }), t1 = G.nt({ photos: [{ id: 'x' }], memo: 'm', ai_st: sv }), c0 = G.card({ photos: [{ id: 'x' }], note: '사유', ai_st: sv });
+          return /'반려 사유'에 계약 금액이/.test(t0) && !/현장 메모/.test(t0) && /'현장 메모' 칸에/.test(t1) && /반려 사유/.test(c0) && !/현장 메모/.test(c0); })()].join();
+    };
+    const r611c = run611c(idx), ok611c = 'true,true,true,true,true,true,true,true,true';
+    const mutc = [['if(lk.kind==="발주처") return "이제 발주처', 'if(false) return "이제 발주처'], ['if(lk.kind==="발주처") return "발주처 이름으로 막혔던', 'if(false) return "발주처 이름으로 막혔던'], [': paLeakOf(s).kind==="발주처"? \'카드를 열어', ': false? \'카드를 열어'], ['var s=paLeakFix((p&&p.ai_st)||{}, p);', 'var s=(p&&p.ai_st)||{};']]
+      .map((m) => { const i = idx.indexOf(m[0]); return i < 0 ? 'NOPLACE' : run611c(idx.slice(0, i) + m[1] + idx.slice(i + m[0].length)); });
+    T('v611 발주처로 막혔던 기록 안내 · 검토 5 v610 "note"(반려 사유) 바로 읽기: 새 기록(leak)·옛 기록(detail) 모두 "이제 발주처 이름으로는 생성을 막지 않습니다. [사진으로 다시 쓰기]…" · 칸 고치라는 말·새 등록 없음 · 카드 짧은 글·카드 줄 같은 뜻 · 금액은 종전(이 창에서 고침) · memo 없는 기록의 note = 반려 사유 · 결함 사본 4 = ✗',
+      r611c === ok611c && mutc.every((x) => x !== ok611c && x !== 'NOPLACE'), JSON.stringify([r611c, mutc]));
+    T('v611 화면 문구 사실대로: "금액·발주처는 전송되지 않습니다" 0곳 · 관련 계약 안내 두 곳 "계약 금액은 전송되지 않습니다(직접 적은 칸의 발주처 이름은 막지 않습니다)"',
+      idx.indexOf('금액·발주처는 전송되지 않습니다') < 0 && idx.split('계약 금액은 전송되지 않습니다(직접 적은 칸의 발주처 이름은 막지 않습니다)').length === 3, '');
+  }
+  // ---- v611(10-C396) 기록 칸 고치기 — 실제 함수(권한·상태 잠금 · 칸 싣기 · regionSrc · 저장 전 [사진으로 다시 쓰기] 막기 · 화면 잠금) + 등록 메모 저장 · 결함 사본 ----
+  {
+    const run611 = (H) => {
+      const fs1 = (name) => { const i = H.indexOf('function ' + name + '('); if (i < 0) return ''; let d = 0, st = false; for (let j = i; j < H.length; j++) { const ch = H[j]; if (ch === '{') { d++; st = true; } else if (ch === '}') { d--; if (st && d === 0) return H.slice(i, j + 1) + '\n'; } } return ''; };
+      const g1 = (re) => (H.match(re) || [''])[0];
+      const R = {};
+      const els = {}; const el = (id) => (els[id] = els[id] || { id: id, value: '', readOnly: false, open: false, textContent: '', style: { display: '' } });
+      const S = { can: true, det: null, items: [], stat: [], kicks: [], stamps: 0, wait: {} };
+      let lib = null;
+      try {
+        lib = new Function('S', 'document', g1(/var PROMO_DET_FIELDS=[^\n]*\n/) + g1(/var PA_LEAK_EDITABLE=\{[^\n]*\n/)
+          + 'var PA_MAX_PHOTOS=30, paJob={ polling:false };\n'
+          + 'function canDo(){ return S.can; } function promoStamp(p){ S.stamps++; p.updated_ts=S.stamps; } function promoFind(id){ return S.items.filter(function(x){ return x.id===id; })[0]||null; }\n'
+          + 'function renderPromo(){ S.renders = (S.renders || 0) + 1; } function promoDetMetaSet(){} function paStat(m, e){ S.stat.push([m, !!e]); } function paKick(id){ S.kicks.push(id); } function confirm(){ return true; } function paLeakOf(s){ return { kind: "", fields: ((s||{}).leak||{}).fields||[] }; } function paLeakFix(s){ return s; }\n'
+          + ['promoDetEditable', 'promoDetFieldsFill', 'promoDetFieldsRead', 'promoFieldsOf', 'promoFieldsBaseOf', 'promoFieldsDirty', 'promoFieldsApply', 'promoFieldsHold', 'promoFieldsDenied', 'paGenerate'].map(fs1).join('')
+          + '\nreturn { setDet: function(id){ promoDetId=id; }, wait: function(){ return promoFieldWait; }, old: function(){ return promoFieldOld; }, ed: promoDetEditable, fill: promoDetFieldsFill, dirty: promoFieldsDirty, apply: promoFieldsApply, hold: promoFieldsHold, denied: promoFieldsDenied, gen: paGenerate };'
+          .replace(/^/, 'var promoDetId=null, promoFieldWait=S.wait, promoFieldBase={ id:null, v:{} }, promoFieldOld={};\n'))(S, { getElementById: el });
+      } catch (e) { R.err = e.message; return R; }
+      // 권한·상태: 수행 ∧ 검수 대기·반려만
+      const mk = (st) => ({ id: 'r_' + st, status: st, region: '포항 가동', regionSrc: 'gps', gps: { lat: 1, lon: 1 }, facility: '상가 하수구', problem: '역류', metric: '', photos: [{ id: 'a' }] });
+      R.lock = ['review', 'rejected', 'approved', 'posted'].map((st) => lib.ed(mk(st))).join() + '|' + (S.can = false, lib.ed(mk('review'))) + '|' + (S.can = true, lib.ed(null));
+      // 화면 잠금: 승인 글 = 읽기만·단추 숨김 · 검수 대기 = 열림·단추
+      const ap = mk('approved'); ap.memo = 'M'; lib.fill(ap);
+      R.fillRo = [els.promoDetRegion.readOnly, els.promoDetMemo.readOnly, els.promoDetMemo.value, els.promoDetEditSave.style.display, /읽기만/.test(els.promoDetEditNote.textContent)].join();
+      const rv = mk('review'); lib.fill(rv);
+      R.fillEd = [els.promoDetRegion.readOnly, els.promoDetEditSave.style.display, els.promoDetMemo.value, /\[사진으로 다시 쓰기\]를 눌러야 글에 반영/.test(els.promoDetEditNote.textContent), els.promoDetEditSum.textContent.indexOf('기록 칸 고치기') === 0].join();
+      // 칸 싣기: 필수 빈 값 = null·안 바뀜 · 지역 바꾸면 regionSrc manual · 같은 지역이면 그대로 · 옛 기록 메모 빈 값은 칸을 만들지 않음 · 메모 쓰면 memo
+      const a1 = mk('review'), n0 = S.stamps; const rNull = lib.apply(a1, { region: '', facility: 'F', problem: 'P', metric: '', memo: '' });
+      R.req = [rNull === null, a1.facility, S.stamps === n0].join();
+      const a2 = mk('review'); const r2 = lib.apply(a2, { region: '포항 가동', facility: '공장 배수로', problem: '역류', metric: '3톤', memo: '' });
+      R.same = [r2.join('+'), a2.regionSrc, 'memo' in a2, a2.metric].join();
+      const a3 = mk('rejected'); a3.note = '사유'; const r3 = lib.apply(a3, { region: '포항 나동', facility: '상가 하수구', problem: '역류', metric: '', memo: '메모' });
+      R.reg = [r3.join('+'), a3.regionSrc, a3.memo, a3.note, a3.status].join();
+      // 저장 전 [사진으로 다시 쓰기]: 화면 칸이 기록과 다르면 멈춤(생성 0) · 저장이 서버에 안 실렸으면 멈춤 · 둘 다 아니면 생성
+      const g = mk('review'); g.id = 'g1'; S.items = [g]; lib.setDet('g1'); lib.fill(g);
+      els.promoDetFacility.value = '공장 배수로'; S.stat = []; lib.gen();
+      R.genDirty = [S.kicks.length, /\[칸 저장\]을 먼저/.test((S.stat[0] || [''])[0]), els.promoDetEdit.open, lib.dirty(g)].join();
+      lib.apply(g, lib.dirty(g) ? { region: g.region, facility: '공장 배수로', problem: g.problem, metric: g.metric, memo: '' } : {}); lib.wait().g1 = 0; S.stat = []; lib.gen();
+      R.genWait = [S.kicks.length, /저장하는 중/.test((S.stat[0] || [''])[0]), lib.dirty(g)].join();
+      delete lib.wait().g1; S.stat = []; lib.gen();
+      R.genGo = S.kicks.join();
+      // 검토 2: 창을 연 뒤 다른 사람이 고친 칸(시설)은 화면 옛 값으로 되돌리지 않음 · 내가 고친 칸(문제)만 실림 · 화면을 안 고쳤으면 '저장 안 한 고침' 아님
+      const o2 = mk('review'); o2.id = 'o2'; S.items = [o2]; lib.setDet('o2'); lib.fill(o2);
+      o2.facility = '남이 고친 시설'; const dirty0 = lib.dirty(o2);
+      els.promoDetProblem.value = '내가 고친 문제'; const ch2 = lib.apply(o2, { region: els.promoDetRegion.value, facility: els.promoDetFacility.value, problem: els.promoDetProblem.value, metric: els.promoDetMetric.value, memo: els.promoDetMemo.value });
+      R.base = [dirty0, (ch2 || []).join('+'), o2.facility, o2.problem, lib.dirty(o2)].join();
+      // 검토 1: 저장 안 한 칸 → hold = 멈춤·안내·칸 펼침 · 고침 없으면 통과
+      const h1 = mk('review'); h1.id = 'h1'; S.items = [h1]; lib.setDet('h1'); lib.fill(h1); els.promoDetEdit.open = false;
+      const hold0 = lib.hold(h1); els.promoDetMetric.value = '5톤'; S.stat = []; const hold1 = lib.hold(h1);
+      R.hold = [hold0, hold1, /\[칸 저장\]을 먼저/.test((S.stat[0] || [''])[0]), els.promoDetEdit.open].join();
+      // 검토 3: 쓰기 거절 = 기다림 풀림 · 기록은 바꾸기 전 값(지역 출처 포함) · 화면 칸은 그대로라 '저장 안 한 고침' · 안내 · 그 뒤에 나간 저장의 거절은 앞 고침에 안 닿음
+      const d3 = mk('review'); d3.id = 'd3'; S.items = [d3]; lib.setDet('d3'); lib.fill(d3);
+      els.promoDetRegion.value = '포항 다동'; els.promoDetMemo.value = '새 메모';
+      lib.apply(d3, { region: '포항 다동', facility: d3.facility, problem: d3.problem, metric: '', memo: '새 메모' }); lib.wait().d3 = 3; S.stat = [];
+      lib.denied(3); const kept = lib.wait().d3 === 3; lib.denied(4);
+      R.deny = [kept, lib.wait().d3 === undefined, d3.region, d3.regionSrc, 'memo' in d3, lib.dirty(d3), /거절되어 서버에 저장되지 않았습니다/.test((S.stat[0] || [''])[0]), !('d3' in lib.old())].join();
+      // 등록: 메모 = memo(반려 사유 note는 빈 값) · 카드 '반려'는 note만 · 새 기록 열 때 메모 칸도 비움 · 승인·반려·재검수 요청은 note만 만짐
+      R.reg0 = /memo:note, contract_id:conId,/.test(H) && !/metric:metric, note:note/.test(H) && /status:"review", note:"" \};/.test(H)
+        && /\(p\.note\?' · 반려: '\+esc\(p\.note\):''\)/.test(H) && /\["promoRegion","promoFacility","promoProblem","promoMetric","promoNote"\]\.forEach/.test(H)
+        && (H.match(/p\.status="(approved|rejected|review)"; p\.note=[^;]*;/g) || []).length === 3 && !/\bp\.memo\s*=[^=]/.test(H);
+      // 저장 길: 칸 단위 병합 이름표에 현장 메모 · 저장 200 뒤 기다림 풀기(그 뒤에 나간 저장만)
+      R.path = /memo: "현장 메모"/.test(H) && /if\(promoFieldWait\[k\]<svN\)\{ delete promoFieldWait\[k\]; if\(typeof promoFieldOld!=="undefined"\) delete promoFieldOld\[k\]; \}/.test(H)
+        && /saveDeniedToast\("홍보 기록", json\.deny\); if\(typeof promoFieldsDenied==="function"\) promoFieldsDenied\(svN\); return; \}/.test(H)
+        && ['promoApproveBtn', 'promoRejectBtn', 'promoResubmitBtn'].every((b) => new RegExp('getElementById\\("' + b + '"\\)\\.addEventListener\\("click",function\\(\\)\\{\\n[^\\n]*\\n(?:[^\\n]*\\n)?    if\\(promoFieldsHold\\(p\\)\\) return;').test(H)) && /var svN=\(typeof promoSaveN!=="undefined"\)\? \+\+promoSaveN : 0;/.test(H)
+        && /if\(ch\.length\) promoFieldWait\[p\.id\]=promoSaveN;\s*[^\n]*\n\s*schedulePromoSave\(\); renderPromo\(\); promoDetMetaSet\(p\);/.test(H);
+      return R;
+    };
+    const want = { lock: 'true,true,false,false|false|false', fillRo: 'true,true,M,none,true', fillEd: 'false,,,true,true', req: 'true,상가 하수구,true', same: 'facility+metric,gps,false,3톤', reg: 'region+memo,manual,메모,사유,rejected', genDirty: '0,true,true,true', genWait: '0,true,false', genGo: 'g1', base: 'false,problem,남이 고친 시설,내가 고친 문제,false', hold: 'false,true,true,true', deny: 'true,true,포항 가동,gps,false,true,true,true', reg0: true, path: true };
+    const ok611 = (R) => Object.keys(want).every((k) => R[k] === want[k]);
+    const R611 = run611(idx);
+    T('v611 기록 칸 고치기(실제 함수): 잠금 = 수행 ∧ 검수 대기·반려만(승인·게시·권한 없음 = 읽기만·단추 숨김) · 필수 빈 값 거절 · 지역 바꾸면 regionSrc manual(같으면 그대로) · 옛 기록 빈 메모는 칸 안 만듦 · 반려 사유·상태 그대로 · 저장 안 한 칸·서버에 안 실린 저장이면 [사진으로 다시 쓰기] 멈춤(생성 0) · 실린 뒤 생성 · 등록 메모 = memo·카드 반려는 note만·승인·반려·재검수는 note만 · 병합 이름표·저장 200 뒤 기다림 풀기 · 검토 2 창 연 때 값 기준(남의 고침 안 되돌림) · 검토 1 승인·반려·재검수 요청 전 저장 안 한 칸이면 멈춤 · 검토 3 쓰기 거절 = 풀고 되돌리고 안내',
+      ok611(R611), JSON.stringify(R611));
+    const once = (s, a, b) => { const i = s.indexOf(a); if (i < 0) throw new Error('결함 자리 없음: ' + a.slice(0, 40)); return s.slice(0, i) + b + s.slice(i + a.length); };
+    const MUT = [
+      ['memo:note, contract_id:conId,', 'note:note, contract_id:conId,'],                                       // 종전 결함(메모 버림)
+      ['(st==="review"||st==="rejected")); }\n  function promoDetMetaSet', '(st==="review"||st==="rejected"||st==="approved")); }\n  function promoDetMetaSet'],   // 승인 글도 고침
+      ['old.regionSrc=p.regionSrc; p.regionSrc="manual"; }', 'old.regionSrc=p.regionSrc; }'],                                             // 지역 출처 안 고침
+      ['if(!v.region || !v.facility || !v.problem) return null;', ''],                                          // 필수 빈 값 허용
+      ['if(promoFieldsDirty(p)){', 'if(false){'],                                                               // 저장 안 한 칸으로 생성
+      ['if(promoFieldWait[p.id]!==undefined){ paStat(', 'if(false){ paStat('],                                   // 안 실린 저장으로 생성
+      ['if(typeof promoFieldWait!=="undefined") Object.keys(promoFieldWait).forEach(function(k){ if(promoFieldWait[k]<svN)', 'if(typeof promoFieldWait!=="undefined") Object.keys(promoFieldWait).forEach(function(k){ if(promoFieldWait[k]<=svN)'],
+      ['function promoFieldsBaseOf(p){ return (promoFieldBase && promoFieldBase.id===p.id)? promoFieldBase.v : promoFieldsOf(p); }', 'function promoFieldsBaseOf(p){ return promoFieldsOf(p); }'],   // 검토 2: 지금 기록과 비교(남의 고침 되돌림)
+      ['    if(promoFieldsHold(p)) return;   // v611 검토 1: 저장 안 한 기록 칸\n    promoDetApplyEdits(p); p.status="approved";', '    promoDetApplyEdits(p); p.status="approved";'],   // 검토 1: 승인이 고친 칸을 버림
+      ['if(typeof promoFieldsDenied==="function") promoFieldsDenied(svN); return; }', 'return; }'],   // 검토 3: 거절이면 '저장하는 중'에 갇힘
+      ['Object.keys(old).forEach(function(k){ if(old[k]===undefined) delete p[k]; else p[k]=old[k]; });', ''],   // 검토 3: 거절된 고침이 기록에 남음   // 앞서 나간 저장으로 풀림
+      ['"promoMetric","promoNote"].forEach', '"promoMetric"].forEach'],                                         // 앞 기록 메모가 따라감
+    ];
+    const mres = MUT.map((m) => ok611(run611(once(idx, m[0], m[1]))));
+    T('v611 결함 사본 ' + MUT.length + '(메모 버림·승인 글 고침·지역 출처·필수 빈 값·저장 안 한 칸 생성·안 실린 저장 생성·앞 저장으로 풀림·메모 따라감 · 검토 2 남의 고침 되돌림 · 검토 1 승인이 칸 버림 · 검토 3 거절 갇힘·거절 고침 남음) = 모두 ✗', mres.every((v) => v === false), JSON.stringify(mres));
   }
   const rec = { photos: [{ id: 'x' }], ai_st: { st: 'fail', code: 'CREDIT_LOW' } };
   T('E 앱 판정: 사진 있고 ai 없음 = 예비 글(막음) · ai 있음·사진 없음은 아님 · 문구에 잔액 부족·승인·게시 안 함', F.promoNoAiDraft(rec) && !F.promoNoAiDraft({ photos: [{ id: 'x' }], ai: { ts: 1 } }) && !F.promoNoAiDraft({ photos: [] }) && /API 잔액 부족/.test(F.promoNoAiText(rec)) && /승인·게시하지 않습니다/.test(F.promoNoAiText(rec)) && F.paFailShort('CREDIT_LOW') === 'API 잔액 부족', F.promoNoAiText(rec));

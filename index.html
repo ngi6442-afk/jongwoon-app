@@ -2544,7 +2544,7 @@
     <textarea id="promoNote" rows="4" placeholder="예: 가로수 낙엽이 주원인. 작년에도 같은 구간 민원 있었음. 관 입구까지 막혀서 물이 안 빠지는 상태였음. 담당자가 겨울에도 해야 하냐고 물어봄." style="width:100%;resize:vertical;"></textarea>
     <span class="fld-label">관련 계약 (선택)</span>
     <select id="promoContract"><option value="">선택 안 함</option></select>
-    <div id="promoContractNote" style="display:none;font-size:12px;color:var(--sub);margin:-4px 2px 10px;">이 계약의 공종·시설 정보만 참고합니다. 금액·발주처는 전송되지 않습니다.</div>
+    <div id="promoContractNote" style="display:none;font-size:12px;color:var(--sub);margin:-4px 2px 10px;">이 계약의 공종·시설 정보만 참고합니다. 계약 금액은 전송되지 않습니다(직접 적은 칸의 발주처 이름은 막지 않습니다).</div>
     <div id="promoAddStat" style="font-size:12px;color:#1A9A6B;min-height:14px;"></div>
     <button class="primary" id="promoSave">저장 → 초안 생성</button>
     <button class="secondary" id="promoAddCancel">취소</button>
@@ -2556,6 +2556,22 @@
   <div class="modal" style="max-width:640px;">
     <h3 id="promoDetTitle">기록 상세</h3>
     <div id="promoDetMeta" style="font-size:12px;color:var(--sub);margin-bottom:8px;"></div>
+    <!-- v611(10-C396): 저장한 기록의 지역·시설·문제·수치·현장 메모 — 고치기는 [사진으로 다시 쓰기]와 같은 사람(홍보 수행) ∧ 검수 대기·반려만, 그 밖은 읽기만(promoDetFieldsFill) · 칸을 고쳐도 제목·본문은 그대로 -->
+    <details id="promoDetEdit" style="margin:0 0 8px;">
+      <summary class="fld-label" id="promoDetEditSum" style="cursor:pointer;">기록 칸 (지역·시설·문제·수치·현장 메모)</summary>
+      <span class="fld-label">지역 (동 단위)</span>
+      <input type="text" id="promoDetRegion" autocomplete="off">
+      <span class="fld-label">시설·대상</span>
+      <input type="text" id="promoDetFacility" autocomplete="off">
+      <span class="fld-label">문제·상황</span>
+      <input type="text" id="promoDetProblem" autocomplete="off">
+      <span class="fld-label">수치 (선택)</span>
+      <input type="text" id="promoDetMetric" autocomplete="off">
+      <span class="fld-label">현장 메모</span>
+      <textarea id="promoDetMemo" rows="3" style="width:100%;resize:vertical;"></textarea>
+      <div id="promoDetEditNote" style="font-size:12px;color:var(--sub);margin:4px 0 10px;"></div>
+      <button class="mini-btn" id="promoDetEditSave" style="display:none;">칸 저장</button>
+    </details>
     <span class="fld-label">블로그 제목 (검수 시 수정 가능)</span>
     <input type="text" id="promoDetBlogTitle" autocomplete="off">
     <span class="fld-label">블로그 본문 초안</span>
@@ -24123,6 +24139,7 @@
   // 회전은 결정적(난수 없음) — 같은 입력·같은 직전 상태면 같은 글. 레코드에 gen:{ty,sc,vi,ti} 저장.
   // 사진은 클라이언트에서 EXIF GPS 추출(원본 화질 전송본만 생존 — 실측 2026-08-05) 후 1600px 리사이즈해 서버 첨부(kind:promo).
   var promoItems=[], promoSha=null, promoSaveTimer=null, promoPending=false, promoDetId=null;
+  var promoFieldWait={}, promoSaveN=0;   // v611(10-C396): 기록 칸 저장이 서버에 실렸는지 — {기록 id: 그 칸을 고칠 때까지 나간 저장 수} · doSavePromo 200(그 뒤에 나간 저장)이면 지움
   var promoUpload={ photos:[], gps:null, busy:false };
   // 사진 기반 AI 재작성(계약서 C절, 2026-08-13) 상태 — 함수 본체는 아래 "홍보 AI" 절.
   // renderPromo가 paResults를 참조하므로 선언은 여기(promo 상태 옆)에 둔다.
@@ -26014,12 +26031,13 @@
   // v360(PM 9/16 "미생성은 또 뭔말인데"): 카드에 자동 생성 상태를 말로. 상태(ai_st)는 서버 워커·크론이 기록에 쓴다 —
   //   브라우저가 닫혀도 서버(gw-promo-ai-cron, 10분)가 끝까지 책임지고, 실패는 이유·횟수와 함께 보인다.
   function paFailShort(code, s){ var m={NETWORK:"네트워크 끊김",TIMEOUT:"시간 초과",BUDGET_CAP:"월 상한 도달",NO_PHOTOS:"사진 없음",REFUSAL:"모델 거부",KICKOFF_FAILED:"기동 실패",ENV_MISSING:"설정 누락",WORKER_THREW:"서버 오류",GENERATE_THREW:"생성 오류",CREDIT_LOW:"API 잔액 부족",AUTH:"API 키 문제(관리자 확인 필요)",BAD_REQUEST:"요청 거부",TRUNCATED:"글이 길어 길이 상한에서 잘림",LEAK_BLOCKED:"보안 검사에 걸림(계약 정보가 입력에 섞임)"};
-    if(code==="LEAK_BLOCKED"){ var lk=paLeakOf(s); if(lk.kind==="검사 불능") return "보안 검사가 돌지 못함(관리자 확인 필요)"; if(lk.fields.length) return "보안 검사에 걸림 — "+lk.fields.map(function(k){ return "'"+PA_LEAK_LABEL[k]+"'"; }).join("·")+"에 "+paLeakKindText(lk.kind); }
+    if(code==="LEAK_BLOCKED"){ var lk=paLeakOf(s); if(lk.kind==="검사 불능") return "보안 검사가 돌지 못함(관리자 확인 필요)"; if(lk.kind==="발주처") return "발주처 이름으로 막혔던 기록 — 이제 막지 않음"; /* v611(운영책임자 12/16) */if(lk.fields.length) return "보안 검사에 걸림 — "+lk.fields.map(function(k){ return "'"+PA_LEAK_LABEL[k]+"'"; }).join("·")+"에 "+paLeakKindText(lk.kind); }
     return m[code]||(code||"원인 미상"); }
   // v610(10-C392): 보안 검사(LEAK_BLOCKED)에 걸린 자리 안내. 서버가 ai_st.leak / 잡 leak에 칸 열쇠·종류만 남긴다(값은 어디에도 없음).
-  //   열쇠·이름은 서버 _lib/promoai_job.js LEAK_LABEL과 같아야 한다(uismoke 대조). 지역~수치는 [+ 현장 기록] 입력 칸 — 저장 뒤 이 칸을 고치는 화면은 없다(상세 화면은 제목·본문만).
-  var PA_LEAK_LABEL={ region:"지역", facility:"시설·대상", problem:"문제·상황", metric:"수치", note:"현장 메모(반려 사유)", shot_at:"사진 촬영 시각", contract:"관련 계약에서 가져온 공종·지역", photo_names:"사진 파일 이름·촬영 시각", history:"최근 글·학습 자료", prompt:"자동으로 붙는 안내문" };
-  var PA_LEAK_EDITABLE={ region:1, facility:1, problem:1, metric:1 };
+  //   열쇠·이름은 서버 _lib/promoai_job.js LEAK_LABEL과 같아야 한다(uismoke 대조). 지역~현장 메모는 v611(10-C396)부터 기록 창 '기록 칸 고치기'에서 고친다(promoFieldsApply · [칸 저장]).
+  //   note = 현장 메모(기록 memo) · reject_note = 반려 사유(기록 note — 관리자가 반려할 때 적음, 이 창에서 고치는 칸 아님) · [관련 계약]은 고치는 화면이 없어 종전대로 새 등록.
+  var PA_LEAK_LABEL={ region:"지역", facility:"시설·대상", problem:"문제·상황", metric:"수치", note:"현장 메모", reject_note:"반려 사유", shot_at:"사진 촬영 시각", contract:"관련 계약에서 가져온 공종·지역", photo_names:"사진 파일 이름·촬영 시각", history:"최근 글·학습 자료", prompt:"자동으로 붙는 안내문" };
+  var PA_LEAK_EDITABLE={ region:1, facility:1, problem:1, metric:1, note:1 };
   var PA_LEAK_KIND_TEXT={ "금액":"계약 금액", "발주처":"발주처 이름", "입찰번호":"입찰 번호", "담당자":"담당자 이름", "면허":"면허 번호", "계약ID":"계약 번호" };
   function paLeakKindText(k){ return PA_LEAK_KIND_TEXT[k]||"계약 정보"; }
   function paLeakJ(w,a,b){ var s=String(w||""), c=s.charCodeAt(s.length-1); return (c>=0xAC00&&c<=0xD7A3&&((c-0xAC00)%28))? a : b; }   // 받침 있으면 a(이·을)
@@ -26030,17 +26048,28 @@
     var kind=String(lk.kind||""); if(!kind){ var mm=/^(금액|발주처|입찰번호|담당자|면허|계약ID|검사 불능) 문자열/.exec(String(s.detail||"")); kind=mm? mm[1] : ""; }
     return { kind:kind, fields:f };
   }
+  // v611(10-C396 검토 5): v610 워커는 반려 사유(기록 note)를 'note'(그때 이름 '현장 메모(반려 사유)')로 검사했다 — memo 칸이 없는 기록(v611 전 기록)의 'note'는 반려 사유로 바꿔 읽는다.
+  //   v611 워커의 'note'는 기록 memo라, memo 칸이 없는 기록에서는 'note'에 걸릴 수 없다(빈 값).
+  function paLeakFix(s, p){
+    if(!s || !p || ("memo" in p) || !s.leak || !Array.isArray(s.leak.fields) || s.leak.fields.indexOf("note")<0) return s;
+    var f=[]; s.leak.fields.forEach(function(k){ var k2=(k==="note")? "reject_note" : k; if(f.indexOf(k2)<0) f.push(k2); });
+    return Object.assign({}, s, { leak: Object.assign({}, s.leak, { fields: f }) });
+  }
   // 직원이 읽고 바로 할 일 한 문장 — 칸 이름·단추 이름은 화면에 실제로 있는 것만 쓴다.
   function paLeakGuide(s){
     var lk=paLeakOf(s), what=paLeakKindText(lk.kind), wi=what+paLeakJ(what,"이","가"), wo=what+paLeakJ(what,"을","를");
     var q=function(k){ return "'"+PA_LEAK_LABEL[k]+"'"; };
     if(lk.kind==="검사 불능") return "보안 검사가 돌지 못해 생성을 멈췄습니다. 관리자에게 알려 주세요.";   // 검토 4: 계약 정보가 들어 있다는 말을 하지 않는다
+    // v611(10-C396, 운영책임자 12/16 "발주처 이름 들어가도 블로그글은 생성되게"): 발주처 이름만으로 막혔던 기록(leak 있는 것·옛 것 모두) — 칸을 고치라고 하지 않음
+    if(lk.kind==="발주처") return "이제 발주처 이름으로는 생성을 막지 않습니다. [사진으로 다시 쓰기]를 눌러 주세요.";
     var del=" 막힌 기록은 관리자가 기록 창의 [기록 삭제]로 지웁니다.";   // 검토 2: 관리자만 보이는 단추(promoDelBtn · isAdmin)
     if(!lk.fields.length) return "입력에 "+wi+" 섞여 보안 검사가 생성을 막았습니다. 어느 칸인지 남지 않은 옛 실패라, [사진으로 다시 쓰기]를 누르면 걸린 칸을 알려 드립니다.";
     var ed=lk.fields.filter(function(k){ return PA_LEAK_EDITABLE[k]; });
     var con=lk.fields.indexOf("contract")>=0;
     var other=lk.fields.filter(function(k){ return !PA_LEAK_EDITABLE[k] && k!=="contract"; });
-    if(ed.length) return ed.map(q).join("·")+" 칸에 관련 계약의 "+wi+" 들어 있어 보안 검사가 생성을 막았습니다. 저장된 기록에서는 이 칸을 고칠 수 없으니, [+ 현장 기록]으로 사진을 다시 올리고 "+ed.map(q).join("·")+" 칸에서 "+wo+" 빼고"+(con? " [관련 계약]은 '선택 안 함'으로 두어" : "")+" 새로 등록한 뒤 [저장 → 초안 생성]을 눌러 주세요."+(other.length? " ("+other.map(q).join("·")+"에도 걸려 관리자 확인이 필요합니다.)" : "")+del;
+    // v611(10-C396): 고칠 칸만 걸렸으면 이 창에서 고쳐 저장 → [사진으로 다시 쓰기] · [관련 계약]도 걸렸으면 고치는 화면이 없으니 종전대로 새 등록
+    if(ed.length && !con) return ed.map(q).join("·")+" 칸에 관련 계약의 "+wi+" 들어 있어 보안 검사가 생성을 막았습니다. 이 창의 '기록 칸 고치기'에서 "+ed.map(q).join("·")+" 칸의 "+wo+" 빼고 [칸 저장]을 누른 뒤 [사진으로 다시 쓰기]를 눌러 주세요."+(other.length? " ("+other.map(q).join("·")+"에도 걸려 관리자 확인이 필요합니다.)" : "");
+    if(ed.length) return ed.map(q).join("·")+" 칸에 관련 계약의 "+wi+" 들어 있어 보안 검사가 생성을 막았습니다. [관련 계약]은 저장된 기록에서 고칠 수 없으니, [+ 현장 기록]으로 사진을 다시 올리고 "+ed.map(q).join("·")+" 칸에서 "+wo+" 빼고"+(con? " [관련 계약]은 '선택 안 함'으로 두어" : "")+" 새로 등록한 뒤 [저장 → 초안 생성]을 눌러 주세요."+(other.length? " ("+other.map(q).join("·")+"에도 걸려 관리자 확인이 필요합니다.)" : "")+del;
     if(con && !other.length) return q("contract")+"에 "+wi+" 들어 있어 보안 검사가 생성을 막았습니다. [+ 현장 기록]으로 사진을 다시 올리고 [관련 계약]을 '선택 안 함'으로 두어 새로 등록한 뒤 [저장 → 초안 생성]을 눌러 주세요."+del;
     return lk.fields.map(q).join("·")+"에 "+wi+" 들어 있어 보안 검사가 생성을 막았습니다. 화면에서 고칠 수 있는 칸이 아니니 관리자에게 알려 주세요.";
   }
@@ -26048,7 +26077,7 @@
   //   10/23 API 잔액 부족으로 사진AI가 멈춘 사이 예비 글이 승인돼 10/30·11/2에 그대로 게시됐다(마크다운 ** 노출·11월 글 '봄비'). 게시 완료 기록은 손대지 않는다.
   function promoNoAiDraft(p){ return !!p && !p.ai && (p.photos||[]).length>0; }
   function promoNoAiText(p){
-    var s=(p&&p.ai_st)||{};
+    var s=paLeakFix((p&&p.ai_st)||{}, p);
     if(s.st==="fail" && s.code==="LEAK_BLOCKED") return "사진AI 초안이 아직 없습니다 — "+paLeakGuide(s)+" 지금 본문은 자동 예비 글(템플릿)이라 승인·게시하지 않습니다.";   // v610: 재시도로는 풀리지 않는다 — 고칠 칸을 말로
     return "사진AI 초안이 아직 없습니다"+(s.st==="fail"? " — "+paFailShort(s.code, s)+(s.code==="CREDIT_LOW"? "(충전되면 서버가 자동으로 다시 만듭니다)" : "") : "")
       +". 지금 본문은 자동 예비 글(템플릿)이라 승인·게시하지 않습니다. 서버 재시도를 기다리거나 [사진으로 다시 쓰기]를 눌러 주세요.";
@@ -26057,11 +26086,11 @@
     if(p.ai) return ' · 태그 '+((p.tags||[]).length)+'개'+(p.ai.tags_only?' <span style="color:#888;">(게시 뒤 태그만 생성 — 네이버 글 편집으로 추가)</span>':'');
     if(!(p.photos||[]).length) return '';
     if(p.status==="posted"){ var ps=p.ai_st||{}; return ' · <span style="color:#a5382c;">태그 없이 게시됨 — 서버가 태그만 생성 중'+(ps.st==="fail"?'(실패 '+(ps.tries||1)+'회 '+esc(paFailShort(ps.code, ps))+')':'')+'</span>'; }
-    var s=p.ai_st||{};
+    var s=paLeakFix(p.ai_st||{}, p);   // v611: v610이 남긴 'note'(반려 사유) 바로잡기
     var hm=function(ts){ var d=ts?new Date(ts):null; return (d&&!isNaN(d))?(pad(d.getHours())+':'+pad(d.getMinutes())):''; };
     if(s.st==="running") return ' · <span style="color:#1B4F8A;">블로그 초안·태그 자동 생성 중('+hm(s.ts)+'~, 5~15분)</span>';
     if(s.st==="fail" && s.code==="CREDIT_LOW") return ' · <span style="color:#a5382c;">자동 생성 대기 — API 잔액 부족('+hm(s.ts)+') · 충전되면 서버가 자동으로 다시 만듭니다(한 시간에 한 건씩 확인) · 그때까지 승인·게시 안 함</span>';
-    if(s.st==="fail" && s.code==="LEAK_BLOCKED"){ var nl=s.tries||1; return ' · <span style="color:#a5382c;">자동 생성 실패 '+nl+'회('+esc(paFailShort(s.code, s))+' '+hm(s.ts)+') — '+(paLeakOf(s).kind==="검사 불능"? '관리자에게 알려 주세요' : '카드를 열면 고칠 칸이 나옵니다')+' · 초안이 생길 때까지 승인·게시 안 함</span>'; }   // 검토 1: 재시도로 풀리지 않으니 재시도 문구를 붙이지 않음(횟수 로직은 그대로)
+    if(s.st==="fail" && s.code==="LEAK_BLOCKED"){ var nl=s.tries||1; return ' · <span style="color:#a5382c;">자동 생성 실패 '+nl+'회('+esc(paFailShort(s.code, s))+' '+hm(s.ts)+') — '+(paLeakOf(s).kind==="검사 불능"? '관리자에게 알려 주세요' : paLeakOf(s).kind==="발주처"? '카드를 열어 [사진으로 다시 쓰기]' : '카드를 열면 고칠 칸이 나옵니다')+' · 초안이 생길 때까지 승인·게시 안 함</span>'; }   // 검토 1: 재시도로 풀리지 않으니 재시도 문구를 붙이지 않음(횟수 로직은 그대로)
     if(s.st==="fail"){ var n=s.tries||1; return ' · <span style="color:#a5382c;">자동 생성 실패 '+n+'회('+esc(paFailShort(s.code, s))+' '+hm(s.ts)+')'+(n>=4?' — 자동 재시도 끝, 카드 열어 [사진으로 다시 쓰기]':' — 서버가 잠시 뒤 다시 시도')+' · 초안이 생길 때까지 승인·게시 안 함</span>'; }
     return ' · <span style="color:#B7791F;">블로그 초안·태그 자동 생성 대기(서버가 10분 안에 시작)</span>';
   }
@@ -26230,7 +26259,7 @@
     // P1 판24j(C209): 칸 단위(공용 imMerge) — 검수 상태와 반려 사유(note)는 한 덩어리 · 받은 사본 없는 기록 = 종전 시각(promoStamp) 비교 통째 · 이름표 = 현장 기록·기록 상세 창 글
     if (typeof imMerge === "function") return imMerge("promo", local, remote, {
       name: function(p){ return p.title || p.region || "홍보 기록"; },
-      lbl: { title: "블로그 제목", body: "블로그 본문 초안", status: "검수", region: "지역", facility: "시설·대상", problem: "문제·상황", metric: "수치", contract_id: "관련 계약", photos: "사진" },
+      lbl: { title: "블로그 제목", body: "블로그 본문 초안", status: "검수", region: "지역", facility: "시설·대상", problem: "문제·상황", metric: "수치", memo: "현장 메모", contract_id: "관련 계약", photos: "사진" },   // v611: memo(현장 메모 — 반려 사유 note와 다른 칸)
       grp: [["status", "note"]],
       whole: function(cur, x){ var w = mTime(x) > mTime(cur) ? x : cur, m = Object.assign({}, (w === x ? cur : x), w); if (cur.del === 1 || x.del === 1) m.del = mergeDel(cur, x); return Object.assign(cur, m); }
     });
@@ -26242,6 +26271,7 @@
   function schedulePromoSave(){ promoPending=true; if(promoSaveTimer) clearTimeout(promoSaveTimer); promoSaveTimer=setTimeout(function(){ promoSaveTimer=null; doSavePromo(); },1200); }
   function doSavePromo(){
     var token=getToken(); if(!token) return;
+    var svN=(typeof promoSaveN!=="undefined")? ++promoSaveN : 0;   // v611: 이 저장의 차례(기록 칸 저장 기다림 — promoFieldWait)
     var payload={message:"promo: 업데이트",content:b64EncodeUnicode(JSON.stringify({schema:1,items:promoItems})),branch:"main"};
     if(promoSha) payload.sha=promoSha;
     fetch(PROMO_API,{method:"PUT",headers:Object.assign({"Content-Type":"application/json"},ghHeaders()),body:JSON.stringify(payload)}).then(function(resp){
@@ -26251,7 +26281,9 @@
           if(j&&typeof imRead==="function"){ var uq=null; try{ uq=JSON.parse(b64DecodeUnicode(j.content))||{}; }catch(e){} var nx=imRead("promo", imG0, promoItems, uq?(uq.items||[]):null, true, mergePromo); if(nx===0) return; if(nx!==1) promoItems=nx; promoSha=j.sha; j=null; }   // j=null: 아래 종전 병합 건너뜀(다시 저장은 한 곳)
           if(j){ var up={}; try{ up=JSON.parse(b64DecodeUnicode(j.content))||{}; }catch(e){} promoItems=mergePromo(promoItems,up.items||[]); promoSha=j.sha; } return doSavePromo(); }); }
       if(!resp.ok){ saveFailToast("홍보 기록", resp.status); return; }   // P1 판24h(C206 D5): 실패는 실패로 — 대기 남김 · 서버에 없는 기록으로 초안 생성·사진 가리기·갤러리 전송을 이어 가지 않음(기다리는 일은 다음 저장 200 뒤)
-      return resp.json().then(function(json){ if(json&&json.write_denied){ promoPending=false; saveDeniedToast("홍보 기록", json.deny); return; } promoSha=json.content&&json.content.sha; if(typeof promoSaveTimer==="undefined"||!promoSaveTimer) promoPending=false; renderPromo();
+      return resp.json().then(function(json){ if(json&&json.write_denied){ promoPending=false; saveDeniedToast("홍보 기록", json.deny); if(typeof promoFieldsDenied==="function") promoFieldsDenied(svN); return; } promoSha=json.content&&json.content.sha; if(typeof promoSaveTimer==="undefined"||!promoSaveTimer) promoPending=false;
+        if(typeof promoFieldWait!=="undefined") Object.keys(promoFieldWait).forEach(function(k){ if(promoFieldWait[k]<svN){ delete promoFieldWait[k]; if(typeof promoFieldOld!=="undefined") delete promoFieldOld[k]; } });   // v611: 칸을 고친 뒤 나간 저장이 실림 → [사진으로 다시 쓰기]가 새 값으로 돈다
+        renderPromo();
         if(paAutoWait){ var w=paAutoWait; paAutoWait=""; paKick(w, true); }   // 새 기록이 서버에 실린 뒤에만 자동 생성
         if(maskAutoWait){ var mw=maskAutoWait; maskAutoWait=""; maskKick(mw, false); }   // v354: 사진 가리기 자동 감지도 저장 뒤에
         if(galWait){ var g=galWait; galWait=""; galleryRelaySend(g); }        // 혁신⑥ — posted 저장이 서버에 실린 뒤에만 갤러리 전송
@@ -26463,8 +26495,8 @@
     var p=promoFind(id); if(!p) return;
     promoDetId=id;
     document.getElementById("promoDetTitle").textContent="기록 상세 — "+(PROMO_COLS.filter(function(c){return c[0]===(p.status||"review");})[0]||["","기록"])[1];
-    var conTxt=paContractLabel(p.contract_id);
-    document.getElementById("promoDetMeta").textContent=(p.region||"지역 미정")+" · "+(p.facility||"")+" · "+(p.problem||"")+(p.metric?" · "+p.metric:"")+" · 사진 "+((p.photos||[]).length)+"장 · "+(p.by||"")+" · "+(p.updated||"")+(p.gps? " · GPS 자동":" · 지역 수동")+(conTxt? " · 계약: "+conTxt : "");
+    promoDetMetaSet(p);
+    promoDetFieldsFill(p);   // v611(10-C396) 기록 칸(지역·시설·문제·수치·현장 메모)
     document.getElementById("promoDetBlogTitle").value=p.title||"";
     document.getElementById("promoDetBody").value=p.body||"";
     document.getElementById("promoDetStat").textContent="";
@@ -26670,6 +26702,83 @@
     p.body=document.getElementById("promoDetBody").value;
     paClear(p.id);   // 화면 내용이 기록에 반영되는 시점 — 보관 중인 AI 결과·되돌리기 자료는 역할이 끝난다
   }
+  // ---- v611(10-C396, 운영책임자 12/16 'ㄱ'): 저장한 기록의 지역·시설·문제·수치·현장 메모 고치기 ----
+  //   누가·언제 = [사진으로 다시 쓰기](paRenderBtns can)와 같다: 홍보 수행 ∧ 검수 대기·반려. 승인·게시된 글은 읽기만.
+  //   저장 = 홍보 저장 길(promoStamp·schedulePromoSave → 칸 단위 병합 mergePromo). 제목·본문은 자동으로 안 바뀜(직원이 고친 글 보호) — 글에 반영은 [사진으로 다시 쓰기].
+  var PROMO_DET_FIELDS=[["region","promoDetRegion"],["facility","promoDetFacility"],["problem","promoDetProblem"],["metric","promoDetMetric"],["memo","promoDetMemo"]];
+  var promoFieldBase={ id:null, v:{} }, promoFieldOld={};   // 창을 연 때 값(비교 기준) · 저장이 실리기 전 바꾸기 전 값 {기록 id: {칸: 옛 값}}
+  function promoDetEditable(p){ var st=p? (p.status||"review") : ""; return !!(p && canDo("promo") && (st==="review"||st==="rejected")); }
+  function promoDetMetaSet(p){
+    var conTxt=paContractLabel(p.contract_id);
+    // v611: 지역을 손으로 고친 기록(regionSrc manual)은 GPS가 있어도 '지역 수동'
+    document.getElementById("promoDetMeta").textContent=(p.region||"지역 미정")+" · "+(p.facility||"")+" · "+(p.problem||"")+(p.metric?" · "+p.metric:"")+" · 사진 "+((p.photos||[]).length)+"장 · "+(p.by||"")+" · "+(p.updated||"")+((p.gps && p.regionSrc!=="manual")? " · GPS 자동":" · 지역 수동")+(conTxt? " · 계약: "+conTxt : "");
+  }
+  function promoDetFieldsFill(p){
+    var ed=promoDetEditable(p), st=p.status||"review";
+    PROMO_DET_FIELDS.forEach(function(f){ var el=document.getElementById(f[1]); el.value=String(p[f[0]]||""); el.readOnly=!ed; });
+    document.getElementById("promoDetEditSum").textContent=(ed? "기록 칸 고치기" : "기록 칸")+" (지역·시설·문제·수치·현장 메모)";
+    document.getElementById("promoDetEditSave").style.display=ed? "" : "none";
+    document.getElementById("promoDetEditNote").textContent= ed ? "칸을 고쳐 저장해도 이미 있는 제목·본문은 바뀌지 않습니다 — 저장한 뒤 [사진으로 다시 쓰기]를 눌러야 글에 반영됩니다. 지역·시설·문제는 비울 수 없습니다."
+      : ((st==="approved"||st==="posted")? "승인·게시된 글이라 칸은 읽기만 됩니다." : "홍보 수행 권한이 있어야 칸을 고칠 수 있습니다(읽기만).");
+    promoFieldBase={ id:p.id, v:promoFieldsOf(p) };   // 검토 2: 창을 연 때 값 — 내가 고친 칸만 싣는 기준
+    var s=paLeakFix(p.ai_st||{}, p), lk=(s.st==="fail"&&s.code==="LEAK_BLOCKED")? paLeakOf(s) : null;   // 고칠 칸이 보안 검사에 걸린 기록은 펼쳐 둔다(안내 글이 이 칸을 말함)
+    document.getElementById("promoDetEdit").open=!!(ed && lk && lk.kind!=="발주처" && lk.fields.indexOf("contract")<0 && lk.fields.some(function(k){ return PA_LEAK_EDITABLE[k]; }));
+  }
+  function promoDetFieldsRead(){ var v={}; PROMO_DET_FIELDS.forEach(function(f){ v[f[0]]=document.getElementById(f[1]).value.trim(); }); return v; }
+  // 화면 칸이 기록과 다른가(저장 안 한 고침) — 고칠 수 있는 기록만
+  //   검토 2(12/16): 비교 기준 = 창을 연 때(·칸 저장 뒤) 값 promoFieldBase — 창을 연 뒤 다른 사람이 고친 칸을 옛 화면 값으로 되돌리지 않는다(내가 고친 칸만 싣는다).
+  function promoFieldsOf(p){ var o={}; PROMO_DET_FIELDS.forEach(function(f){ o[f[0]]=String(p[f[0]]||"").trim(); }); return o; }
+  function promoFieldsBaseOf(p){ return (promoFieldBase && promoFieldBase.id===p.id)? promoFieldBase.v : promoFieldsOf(p); }
+  function promoFieldsDirty(p){
+    if(!promoDetEditable(p) || promoDetId!==p.id) return false;
+    var v=promoDetFieldsRead(), b=promoFieldsBaseOf(p);
+    return PROMO_DET_FIELDS.some(function(f){ return v[f[0]]!==b[f[0]]; });
+  }
+  // 값 v를 기록 p에 싣기(내가 고친 칸만) — 돌려줌: 바뀐 칸 열쇠 목록 · 필수(지역·시설·문제) 빈 값이면 null(아무것도 안 바꿈)
+  //   지역을 바꾸면 regionSrc = manual(등록 화면과 같은 규칙 — GPS로 자동 채운 값만 gps)
+  //   검토 3: 바꾸기 전 값을 promoFieldOld에 둔다 — 쓰기 거절이면 기록을 그 값으로 되돌린다(거절된 고침이 저장된 것처럼 보이지 않게)
+  function promoFieldsApply(p, v){
+    if(!v.region || !v.facility || !v.problem) return null;
+    var ch=[], b=promoFieldsBaseOf(p), old=promoFieldOld[p.id]||{};
+    PROMO_DET_FIELDS.forEach(function(f){ var k=f[0]; if(v[k]!==b[k] && v[k]!==String(p[k]||"").trim()){ if(k==="memo" && !v[k] && p.memo===undefined) return; if(!(k in old)) old[k]=p[k]; p[k]=v[k]; ch.push(k); } });
+    if(ch.indexOf("region")>=0){ if(!("regionSrc" in old)) old.regionSrc=p.regionSrc; p.regionSrc="manual"; }
+    if(ch.length){ promoFieldOld[p.id]=old; promoStamp(p); }
+    if(promoFieldBase && promoFieldBase.id===p.id) PROMO_DET_FIELDS.forEach(function(f){ promoFieldBase.v[f[0]]=v[f[0]]; });   // 칸 저장 뒤 = 새 기준
+    return ch;
+  }
+  // 검토 1(12/16): 저장 안 한 기록 칸이 있으면 승인·반려·재검수 요청·[사진으로 다시 쓰기]를 멈춘다(고친 값이 말없이 버려지지 않게)
+  function promoFieldsHold(p){
+    if(!p || !promoFieldsDirty(p)) return false;
+    document.getElementById("promoDetEdit").open=true;
+    paStat("고친 기록 칸이 아직 저장되지 않았습니다 — [칸 저장]을 먼저 눌러 주세요(누르지 않으면 고친 값이 버려집니다).", true);
+    return true;
+  }
+  // 검토 3(12/16): 쓰기 거절(write_denied) — 그 저장 전에 고친 칸은 기다림을 풀고, 기록을 바꾸기 전 값으로 되돌린다.
+  //   창이 열려 있으면 화면 칸은 고친 값 그대로 두고 기준만 옛 값으로(= 저장 안 한 고침으로 보임) · 사실대로 안내
+  function promoFieldsDenied(svN){
+    var hit=[];
+    Object.keys(promoFieldWait).forEach(function(id){
+      if(!(promoFieldWait[id]<svN)) return;
+      delete promoFieldWait[id];
+      var p=promoFind(id), old=promoFieldOld[id]; delete promoFieldOld[id];
+      if(!p || !old) return;
+      Object.keys(old).forEach(function(k){ if(old[k]===undefined) delete p[k]; else p[k]=old[k]; });
+      hit.push(id);
+      if(promoFieldBase && promoFieldBase.id===id){ PROMO_DET_FIELDS.forEach(function(f){ if(f[0] in old) promoFieldBase.v[f[0]]=String(old[f[0]]||"").trim(); }); }
+    });
+    if(!hit.length) return;
+    renderPromo();
+    if(hit.indexOf(promoDetId)>=0){ var p=promoFind(promoDetId); if(p) promoDetMetaSet(p); paStat("기록 칸 저장이 거절되어 서버에 저장되지 않았습니다 — 화면 칸의 값은 저장되지 않은 고침입니다.", true); }
+  }
+  document.getElementById("promoDetEditSave").addEventListener("click",function(){
+    var p=promoFind(promoDetId); if(!p || !promoDetEditable(p)) return;
+    var ch=promoFieldsApply(p, promoDetFieldsRead());
+    if(ch===null){ paStat("지역·시설·문제는 비울 수 없습니다.", true); return; }
+    if(!ch.length && promoFieldWait[p.id]===undefined){ paStat("바뀐 칸이 없습니다."); return; }   // 앞 저장이 실패해 아직 기다리는 중이면 다시 보낸다
+    if(ch.length) promoFieldWait[p.id]=promoSaveN;   // 이 뒤에 나가는 저장이 200이면 풀림 — 그 전엔 [사진으로 다시 쓰기]를 막는다(옛 값으로 생성 금지)
+    schedulePromoSave(); renderPromo(); promoDetMetaSet(p);
+    sbAfter(function(){ paStat("칸을 저장했습니다. 제목·본문은 그대로입니다 — 글에 반영하려면 [사진으로 다시 쓰기]를 눌러 주세요."); }, { cols: ["promo"], wait: function(){ paStat("저장 중…"); }, fail: function(){ paStat(""); } });
+  });
   // C257(11/20): 사진은 고르는 즉시 서버에 올라간다 — 저장 전에 [취소]·[새 기록]으로 버리면 서버에 고아로 남았다(운영 홍보 60건).
   //   [새 기록]은 저장 안 된 사진(올리는 중 포함)이 있으면 버리지 않고 그 창을 그대로 이어 쓴다. 버리기는 [취소]에서 확인한 때만 — 그 id를 att_del로 지운다.
   function promoUploadReset(){
@@ -26692,7 +26801,7 @@
     }
     promoUploadReset();
     document.getElementById("promoAddStat").textContent="";
-    ["promoRegion","promoFacility","promoProblem","promoMetric"].forEach(function(i){ var el=document.getElementById(i); el.value=""; delete el.dataset.src; });
+    ["promoRegion","promoFacility","promoProblem","promoMetric","promoNote"].forEach(function(i){ var el=document.getElementById(i); el.value=""; delete el.dataset.src; });   // v611: 메모도 저장되므로 앞 기록 메모가 새 기록에 따라가지 않게 비움
     promoFillConSelect("");
     document.getElementById("promoAddBackdrop").classList.add("show");
   });
@@ -26725,7 +26834,7 @@
     var conId=(conSel && PA_ID_RE.test(String(conSel.value||"")))? String(conSel.value) : "";
     var item={ id:genId("pr"), ts:Date.now(), by:getUser(), region:region,
       regionSrc:(document.getElementById("promoRegion").dataset.src==="gps"?"gps":"manual"),
-      facility:facility, problem:problem, metric:metric, note:note, contract_id:conId,
+      facility:facility, problem:problem, metric:metric, memo:note, contract_id:conId,   // v611(10-C396): 현장 메모 = memo(종전 note:note는 뒤 note:""에 덮여 버려졌음) · note = 반려 사유 자리
       photos:promoUpload.photos.slice(), gps:promoUpload.gps, shot_at:promoUpload.shot||"", gen:gen,
       title:d.title, body:d.body, status:"review", note:"" };
     promoStamp(item);
@@ -27101,12 +27210,14 @@
   document.getElementById("promoApproveBtn").addEventListener("click",function(){
     var p=promoFind(promoDetId); if(!p||!isAdmin()) return;
     if(promoNoAiDraft(p)){ alert(promoNoAiText(p)); return; }   // C061: 버튼을 숨겨도 남아 있던 창에서 눌리는 길까지 막는다
+    if(promoFieldsHold(p)) return;   // v611 검토 1: 저장 안 한 기록 칸
     promoDetApplyEdits(p); p.status="approved"; p.note=""; promoStamp(p);
     schedulePromoSave(); renderPromo();
     document.getElementById("promoDetailBackdrop").classList.remove("show");
   });
   document.getElementById("promoRejectBtn").addEventListener("click",function(){
     var p=promoFind(promoDetId); if(!p||!isAdmin()) return;
+    if(promoFieldsHold(p)) return;   // v611 검토 1: 저장 안 한 기록 칸
     var why=prompt("반려 사유 (작성자에게 표시됩니다)"); if(why===null) return;
     promoDetApplyEdits(p); p.status="rejected"; p.note=String(why||"").slice(0,120); promoStamp(p);
     schedulePromoSave(); renderPromo();
@@ -27242,6 +27353,7 @@
   });
   document.getElementById("promoResubmitBtn").addEventListener("click",function(){
     var p=promoFind(promoDetId); if(!p||!canDo("promo")) return;
+    if(promoFieldsHold(p)) return;   // v611 검토 1: 저장 안 한 기록 칸
     promoDetApplyEdits(p); p.status="review"; p.note=""; promoStamp(p);
     schedulePromoSave(); renderPromo();
     document.getElementById("promoDetailBackdrop").classList.remove("show");
@@ -27357,7 +27469,7 @@
       var lbl=p? paContractLabel(p.contract_id) : "";
       nt.style.display = can ? "" : "none";
       nt.textContent = !can ? "" : (lbl
-        ? ("관련 계약 — "+lbl+" · 이 계약의 공종·시설 정보만 참고합니다. 금액·발주처는 전송되지 않습니다.")
+        ? ("관련 계약 — "+lbl+" · 이 계약의 공종·시설 정보만 참고합니다. 계약 금액은 전송되지 않습니다(직접 적은 칸의 발주처 이름은 막지 않습니다).")
         : "사진과 이 기록의 지역·시설·문제만 보고 새로 씁니다. (기록 입력 때 관련 계약을 고르면 공종·시설 정보만 함께 참고합니다)");
     }
   }
@@ -27392,6 +27504,9 @@
     if(paJob.polling){ paStat("이미 생성 중입니다. 끝난 뒤 다시 시도하세요.", true); return; }
     var n=(p.photos||[]).length;
     if(!n){ paStat("이 기록에 사진이 없습니다.", true); return; }
+    // v611(10-C396): 서버는 저장된 기록으로 쓴다 — 고친 칸을 저장하지 않았거나 저장이 아직 서버에 안 실렸으면 옛 값으로 생성하지 않게 멈춘다
+    if(promoFieldsDirty(p)){ document.getElementById("promoDetEdit").open=true; paStat("고친 기록 칸이 아직 저장되지 않았습니다 — [칸 저장]을 먼저 눌러 주세요(저장 전 값으로 글을 쓰지 않습니다).", true); return; }
+    if(promoFieldWait[p.id]!==undefined){ paStat("고친 기록 칸을 서버에 저장하는 중입니다 — 저장이 끝난 뒤 [사진으로 다시 쓰기]를 다시 눌러 주세요.", true); return; }
     // 상한은 서버(_lib/promoai.js MAX_PHOTOS)가 정한다. 여기 숫자를 따로 박으면 서버를 올려도 화면만 옛말을 한다(2026-08-14 사고).
     if(!confirm("사진 "+Math.min(n,PA_MAX_PHOTOS)+"장을 보고 글을 새로 씁니다"+(n>PA_MAX_PHOTOS? " (비용 상한 — 앞 "+PA_MAX_PHOTOS+"장만)":"")+".\n\n결과는 기록에 바로 저장됩니다(새로고침해도 유지).\n지금 화면의 제목·본문은 [되돌리기]로 복구할 수 있습니다.\n\n계속할까요?")) return;
     paKick(p.id, false);

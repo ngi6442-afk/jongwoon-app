@@ -887,6 +887,7 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
   const worker = require(join(FN, 'gw-promo-ai-run-background.js'));
   const realGen = lib.generateDraft;
   const captured = [];
+  let mockBody = null;   // v611: 가짜 모델이 돌려줄 본문(null = 종전 본문)
   let mockWarn = null;   // null이면 실제 draftWarnings(제목 경고 포함)를 돌린다(9/6 ②·⑥ 검증용)
   lib.generateDraft = async function (key, photos, input, opts) {   // 워커 loadLib은 같은 exports 객체를 본다 — 네트워크 없이 계획만 돌린다
     const pr = lib.buildPrompt(Object.assign({}, input, { photoCount: photos.length }));
@@ -894,7 +895,7 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
     captured.push({ input: input, plan: plan, user: pr.user, opts: opts, at: Date.now() });
     const code = plan.primary.code;
     const exs = plan.primary.ex.filter((e, k) => (plan.ex_skip || []).indexOf(code + k) < 0);   // 계약 금지 문자열과 겹쳐 뺀 예시는 제목으로도 안 쓴다
-    const draft = { title: exs[captured.length % exs.length], body: '[사진 1 : 시험]\n본문.', tags: ['시험'], title_type: code };
+    const draft = { title: exs[captured.length % exs.length], body: mockBody || '[사진 1 : 시험]\n본문.', tags: ['시험'], title_type: code };   // v611 mockBody: 결과 글 재검사(g2) 시험용
     return Object.assign({ ok: true }, draft, {
       title_plan: { primary: code, backup: plan.backup && plan.backup.code, exclude: plan.exclude, lead_ok: plan.lead_ok, relaxed: plan.relaxed, labels: plan.labels },
       used_tokens: { input: 1, output: 1, total: 2 }, model: 'mock',
@@ -956,11 +957,13 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
   T('v320 재생성: own_titles에 이전 AI 제목+라벨, attempt 1, 이전 원형 제외·다른 원형 선택, 이력 blob 2건·n=2', in5.attempt === 1 && in5.own_titles.some((x) => x.title === j1.title && x.tt === j1.title_type) && j5.title_type !== j1.title_type && j5.title_plan.exclude.indexOf(j1.title_type) >= 0 && h5.items.length === 2 && h5.n === 2, JSON.stringify(in5.own_titles) + ' ' + j5.title_type + ' ' + JSON.stringify(h5));
 
   // 계약 금지 문자열과 겹치는 이력 제목 — 그 제목만 빼고 생성은 진행(LEAK_BLOCKED 아님)
-  mem.gw_data['col:contracts'] = { schema: 1, items: [{ id: 'c1', title: '우수받이 준설', site: '포항 죽도동', type: '준설', label: '준설', client: '포항시청', contract_info: { amount: 20000000, client: '포항시청' } }], updated_at: 1 };
-  promo('pl1').title = '포항시청 앞 오수관 역류, 막힘의 원인은 어디에 있을까요?';
+  //   v611(10-C396): 발주처 이름은 생성 금지어가 아니므로 같은 경로를 담당자 이름(시험용 가짜 낱말)으로 시험 — 발주처 이름이 든 이력 제목은 이제 그대로 남음
+  mem.gw_data['col:contracts'] = { schema: 1, items: [{ id: 'c1', title: '우수받이 준설', site: '포항 죽도동', type: '준설', label: '준설', client: '가나시험청', who: '다라마담당', contract_info: { amount: 20000000, client: '가나시험청' } }], updated_at: 1 };
+  promo('pl1').title = '다라마담당 앞 오수관 역류, 막힘의 원인은 어디에 있을까요?';
+  promo('pl5').title = '가나시험청 앞 상가 하수구, 침전물과 악취는 왜 반복될까요';   // 최근 글 후보 안에 드는 검수 초안
   const j6 = await runJob('pa_t6', 'pn4', 'c1');
   const rt6 = captured[5] && captured[5].input.recent_titles;
-  T('v320 계약 참조 시 발주처명이 든 이력 제목은 제외되고 생성 정상(LEAK_BLOCKED 아님)', j6.status === 'done' && rt6 && !rt6.some((x) => /포항시청/.test(x.title)) && j6.log.some((l) => /계약 금지 문자열과 겹쳐 제외/.test(l)), JSON.stringify([j6.status, j6.code, j6.log]).slice(0, 300));
+  T('v320 계약 참조 시 금지어(담당자 이름)가 든 이력 제목은 제외되고 생성 정상(LEAK_BLOCKED 아님) · v611 발주처 이름이 든 이력 제목은 제외되지 않음', j6.status === 'done' && rt6 && !rt6.some((x) => /다라마담당/.test(x.title)) && rt6.some((x) => /가나시험청/.test(x.title)) && j6.log.some((l) => /계약 금지 문자열과 겹쳐 제외/.test(l)), JSON.stringify([j6.status, j6.code, j6.log]).slice(0, 300));
 
   // ---- 9/6 2차 검증 반영(반박 검증 확정 결함) ----
   // 시각은 실제 흐름대로: 초안 도착 시 p.ai.ts(생성 시각) 저장, 게시는 그 뒤. 앞 단계 pn1~pn3 게시일 2026-10-01~03보다 뒤로 둔다.
@@ -981,15 +984,15 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
   T('9/6 ① 일괄 초안 3번째: 최근 2건 = 앞선 미게시 초안 2건(최신순), 둘 다 제외되고 다른 원형', rtb3[0].title === jb2.title && rtb3[1].title === jb1.title && jb3.title_plan.exclude.indexOf(jb1.title_type) >= 0 && jb3.title_plan.exclude.indexOf(jb2.title_type) >= 0 && jb3.title_type !== jb1.title_type && jb3.title_type !== jb2.title_type, JSON.stringify(rtb3).slice(0, 240) + ' ' + [jb1.title_type, jb2.title_type, jb3.title_type].join(''));
   applyDraft('pb3', jb3, T10 + 2000);
 
-  // ④ 원형 예시 문구가 계약 금지 문자열(발주처명)과 겹치는 경우: 그 예시만 빼고 생성 진행(LEAK_BLOCKED 아님)
-  mem.gw_data['col:contracts'].items.push({ id: 'c2', title: '우수받이 준설', site: '포항 죽도동', type: '준설', label: '준설', client: '용흥동 산 아래', contract_info: { amount: 0, client: '용흥동 산 아래' } });
+  // ④ 원형 예시 문구가 계약 금지 문자열(v611부터 담당자 이름으로 시험 — 발주처명은 생성 금지어 아님)과 겹치는 경우: 그 예시만 빼고 생성 진행(LEAK_BLOCKED 아님)
+  mem.gw_data['col:contracts'].items.push({ id: 'c2', title: '우수받이 준설', site: '포항 죽도동', type: '준설', label: '준설', client: '', who: '용흥동 산 아래', contract_info: { amount: 0, client: '' } });   // v611: 발주처 → 담당자 칸(발주처는 생성 금지어 아님)
   mem.gw_data['col:promo'].items.push(fresh('pb4', '포항 상도동'));
   const jb4 = await runJob('pa_b4', 'pb4', 'c2');
   const cb4 = captured[captured.length - 1];
-  T('9/6 ④ 예시 문구가 발주처명과 겹치면 그 예시(N0·S0)만 제외하고 생성 정상(LEAK_BLOCKED 아님) — 로그·input.ex_skip·user 블록에 해당 문구 없음', jb4.status === 'done' && cb4.input.ex_skip.indexOf('N0') >= 0 && cb4.input.ex_skip.indexOf('S0') >= 0 && jb4.log.some((l) => /원형 예시 \d+건이 계약 금지 문자열과 겹쳐 제외/.test(l)) && cb4.user.indexOf('용흥동 산 아래') < 0 && cb4.plan.ex_skip.indexOf('N0') >= 0, JSON.stringify([jb4.status, jb4.code, cb4.input.ex_skip, jb4.log]).slice(0, 300));
+  T('9/6 ④ 예시 문구가 계약 금지 문자열(담당자 이름)과 겹치면 그 예시(N0·S0)만 제외하고 생성 정상(LEAK_BLOCKED 아님) — 로그·input.ex_skip·user 블록에 해당 문구 없음', jb4.status === 'done' && cb4.input.ex_skip.indexOf('N0') >= 0 && cb4.input.ex_skip.indexOf('S0') >= 0 && jb4.log.some((l) => /원형 예시 \d+건이 계약 금지 문자열과 겹쳐 제외/.test(l)) && cb4.user.indexOf('용흥동 산 아래') < 0 && cb4.plan.ex_skip.indexOf('N0') >= 0, JSON.stringify([jb4.status, jb4.code, cb4.input.ex_skip, jb4.log]).slice(0, 300));
 
   // ④ 실패 회차 씨앗: 입력 자체가 금지 문자열과 겹쳐 LEAK_BLOCKED가 나면 이력 blob fail_n이 오르고 다음 회차 계획이 바뀐다
-  mem.gw_data['col:contracts'].items.push({ id: 'c3', title: '우수받이 준설', site: '포항 죽도동', type: '준설', label: '준설', client: '우수받이', contract_info: { amount: 0, client: '우수받이' } });
+  mem.gw_data['col:contracts'].items.push({ id: 'c3', title: '우수받이 준설', site: '포항 죽도동', type: '준설', label: '준설', client: '', who: '우수받이', contract_info: { amount: 0, client: '' } });   // v611: 발주처 → 담당자 칸
   mem.gw_data['col:promo'].items.push(fresh('pb5', '포항 이동'));
   const jf1 = await runJob('pa_f1', 'pb5', 'c3');
   const hf1 = JSON.parse(JSON.stringify(mem.gw_data['promoai:hist:pb5'] || null));
@@ -1006,9 +1009,9 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
     const PJ = require(join(FN, '_lib/promoai_job.js'));
     const nCap = captured.length;
     const pf1 = promo('pb5').ai_st;
-    T('v610 칸 짝짓기(시설·대상 + 관련 계약 둘 다 걸린 기록): 잡 leak = 발주처·[facility, contract] · 기록 ai_st.leak 같음 · 상세 글에 칸 이름 · 로그 "자리:" · 값(발주처 이름) 없음',
-      jf1.leak && jf1.leak.kind === '발주처' && JSON.stringify(jf1.leak.fields) === '["facility","contract"]' && /시설·대상·관련 계약에서 가져온 공종·지역에 있어/.test(jf1.detail)
-      && jf1.log.some((l) => /\[차단\] 전송 페이로드에 발주처 흔적\(자리: 시설·대상·관련 계약에서 가져온 공종·지역\)/.test(l))
+    T('v610 칸 짝짓기(시설·대상 + 관련 계약 둘 다 걸린 기록): 잡 leak = 담당자(v611부터 이 시험의 금지어)·[facility, contract] · 기록 ai_st.leak 같음 · 상세 글에 칸 이름 · 로그 "자리:" · 값(담당자 이름) 없음',
+      jf1.leak && jf1.leak.kind === '담당자' && JSON.stringify(jf1.leak.fields) === '["facility","contract"]' && /시설·대상·관련 계약에서 가져온 공종·지역에 있어/.test(jf1.detail)
+      && jf1.log.some((l) => /\[차단\] 전송 페이로드에 담당자 흔적\(자리: 시설·대상·관련 계약에서 가져온 공종·지역\)/.test(l))
       && !/우수받이/.test(JSON.stringify([jf1.code, jf1.detail, jf1.leak, jf1.log, jf2.detail, jf2.leak])), JSON.stringify([jf1.leak, jf1.detail, pf1]));
     mem.gw_data['col:contracts'].items.push({ id: 'c610', title: '하수관로 준설', site: '경주 황성동', type: '준설', label: '준설', client: '가나다환경공사', contract_info: { amount: 37000000, client: '가나다환경공사' } });
     const pr610 = fresh('pk1', '경주 황성동'); pr610.facility = '가나다환경공사 우수받이'; pr610.contract_id = 'c610';
@@ -1018,9 +1021,10 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
     const jk2 = await runJob('pa_k2', 'pk2', 'c610');
     const st1 = promo('pk1').ai_st, st2 = promo('pk2').ai_st;
     const dump = JSON.stringify([jk1, jk2, st1, st2, mem.gw_data['promoai:hist:pk1'], mem.gw_data['promoai:hist:pk2']]);
-    T('v610 시설·대상 칸에 발주처 이름: 막힘 그대로(LEAK_BLOCKED · 모델 호출 0) · leak {발주처, [facility]} · 기록 ai_st 같음(시도 1·실패) · 잡·기록·이력 어디에도 이름 없음',
-      jk1.status === 'fail' && jk1.code === 'LEAK_BLOCKED' && JSON.stringify(jk1.leak) === '{"kind":"발주처","fields":["facility"]}' && JSON.stringify(st1.leak) === JSON.stringify(jk1.leak) && st1.st === 'fail' && st1.code === 'LEAK_BLOCKED'
-      && captured.length === nCap && !/가나다환경공사/.test(dump), JSON.stringify([jk1.code, jk1.leak, st1, captured.length - nCap]));
+    // v611(10-C396, 운영책임자 12/16): 종전 "시설·대상 칸에 발주처 이름 → 막힘" → 새 사실: 생성됨(모델 호출 1 · 잡 done · 기록 ai_st done · leak 없음)
+    T('v611 시설·대상 칸에 발주처 이름: 막지 않음 — 잡 done · 모델 호출 1(입력 시설 칸에 이름 그대로) · 기록 ai_st done · leak 없음',
+      jk1.status === 'done' && !jk1.leak && st1.st === 'done' && !st1.leak && captured.length === nCap + 1 && /가나다환경공사 우수받이/.test(captured[nCap].input.facility),
+      JSON.stringify([jk1.status, jk1.code, st1, captured.length - nCap]));
     T('v610 수치 칸에 계약 금액: leak {금액, [metric]}(다른 칸은 안 걸림) — 금액 표기 "37,000,000"·"3700" 값 없음',
       jk2.code === 'LEAK_BLOCKED' && jk2.leak && jk2.leak.kind === '금액' && JSON.stringify(jk2.leak.fields) === '["metric"]' && JSON.stringify(st2.leak) === JSON.stringify(jk2.leak)
       && !/37,?000,?000/.test(dump) && !/"3700"/.test(dump), JSON.stringify([jk2.leak, jk2.detail]));
@@ -1029,7 +1033,7 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
       JSON.stringify(PJ.leakFields(sc, { region: '포항', facility: '우수받이' }, [{ s: '가나다환경공사', label: '발주처' }])) === '{"fields":["prompt"],"kinds":[]}'
       && JSON.stringify(PJ.leakFields(sc, { auto_facts: { stages: ['가나다환경공사 준설'] }, recent_titles: [{ title: '가나다환경공사 글' }] }, [{ s: '가나다환경공사', label: '발주처' }])) === '{"fields":["photo_names","history"],"kinds":["발주처"]}'
       && JSON.stringify(PJ.leakInfo('가나다환경공사', ['facility', '가나다환경공사', 'facility'])) === '{"kind":"계약 세부정보","fields":["facility"]}'
-      && Object.keys(PJ.LEAK_LABEL).length === 10, '');
+      && Object.keys(PJ.LEAK_LABEL).length === 11, '');   // v611: reject_note(반려 사유) 더해 11
     // 검토 5(12/16): 종류는 칸에서 실제로 걸린 금지어의 분류 — 칸과 다른 금지어에서 온 엉뚱한 짝 없음 · 여러 종류면 '계약 세부정보'(화면 '계약 정보')
     const F5 = [{ s: '37000000', label: '금액' }, { s: '가나다환경공사', label: '발주처' }];
     const lfA = PJ.leakFields(sc, { facility: '가나다환경공사 우수받이', metric: '' }, F5);
@@ -1044,6 +1048,92 @@ T('v318·v319: 관리자는 01 문서 첨부 → 200', r.code === 200, JSON.stri
     T('v610 setAiState: 실패에 leak만 덧붙음(다른 실패·running·done은 종전 꼴)', JSON.stringify(tr0.ai_st.leak) === '{"kind":"발주처","fields":["facility"]}' && !('leak' in tr1.ai_st) && tr1.ai_st.code === 'TRUNCATED', JSON.stringify([tr0.ai_st, tr1.ai_st]));
     const lastOk = captured[captured.length - 1];
     T('v610 워커가 생성 함수에 마감을 넘김: deadlineAt − 호출 시각 = 870초 이내·860초 넘음(워커 기동 기준)', lastOk && lastOk.opts && Number(lastOk.opts.deadlineAt) - lastOk.at <= lib.WORKER_BUDGET_MS && Number(lastOk.opts.deadlineAt) - lastOk.at > lib.WORKER_BUDGET_MS - 10000, JSON.stringify(lastOk && [lastOk.opts, lastOk.at]));
+  }
+
+  // v611(10-C396) 현장 메모(기록 memo) = 모델 입력 '담당자 현장 메모' · 반려 사유(기록 note) = '반려 사유'(현장 메모 이름 아님) · 둘 다 전송 전 보안 검사 · 걸린 칸 이름 따로 · 옛 기록(memo 없음)은 메모 줄 없음
+  {
+    const PJ = require(join(FN, '_lib/promoai_job.js'));
+    const pm1 = fresh('pm1', '경주 성건동'); pm1.memo = '관 입구까지 낙엽이 막음'; pm1.status = 'rejected'; pm1.note = '사진 순서 다시';
+    const pm2 = fresh('pm2', '경주 성건동'); pm2.note = '';                                   // 옛 기록 꼴(memo 칸 없음 · 반려 사유 없음)
+    const pm3 = fresh('pm3', '경주 성건동'); pm3.memo = '계약이 37,000,000원이라 겨울에도 해야 하냐고 물음'; pm3.contract_id = 'c610';   // v611: 발주처는 막지 않으므로 금액으로 시험
+    const pm4 = fresh('pm4', '경주 성건동'); pm4.status = 'rejected'; pm4.note = '금액 37000000 빼기'; pm4.contract_id = 'c610';
+    mem.gw_data['col:promo'].items.push(pm1, pm2, pm3, pm4);
+    const n0 = captured.length;
+    const jm1 = await runJob('pa_m1', 'pm1'); const c1 = captured[captured.length - 1];
+    const jm2 = await runJob('pa_m2', 'pm2'); const c2 = captured[captured.length - 1];
+    T('v611 모델 입력 이름: 현장 메모 = memo → "- 담당자 현장 메모:" · 반려 사유 = note → "- 반려 사유:"(현장 메모 줄에 안 섞임) · 옛 기록(memo 없음) = 메모 줄·반려 사유 줄 없음',
+      jm1.status === 'done' && jm2.status === 'done' && captured.length === n0 + 2 && c1.input.note === '관 입구까지 낙엽이 막음' && c1.input.reject_note === '사진 순서 다시'
+      && c1.user.indexOf('- 담당자 현장 메모: 관 입구까지 낙엽이 막음') >= 0 && c1.user.indexOf('- 반려 사유: 사진 순서 다시') >= 0 && c1.user.indexOf('현장 메모: 사진 순서') < 0
+      && c2.input.note === '' && c2.input.reject_note === '' && c2.user.indexOf('- 담당자 현장 메모:') < 0 && c2.user.indexOf('- 반려 사유:') < 0, JSON.stringify([jm1.status, jm2.status, c1 && c1.input.note, c1 && c1.input.reject_note]));
+    const jm3 = await runJob('pa_m3', 'pm3', 'c610'), jm4 = await runJob('pa_m4', 'pm4', 'c610');
+    const d34 = JSON.stringify([jm3, jm4, promo('pm3').ai_st, promo('pm4').ai_st, mem.gw_data['promoai:hist:pm3'], mem.gw_data['promoai:hist:pm4']]);
+    T('v611 보안 검사: 현장 메모에 계약 금액 → 막힘(모델 호출 0) · leak {금액, [note]} · 이름 "현장 메모" / 반려 사유에 → {금액, [reject_note]} · 이름 "반려 사유" · 값 어디에도 없음',
+      jm3.code === 'LEAK_BLOCKED' && JSON.stringify(jm3.leak) === '{"kind":"금액","fields":["note"]}' && /현장 메모에 있어/.test(jm3.detail) && JSON.stringify(promo('pm3').ai_st.leak) === JSON.stringify(jm3.leak)
+      && jm4.code === 'LEAK_BLOCKED' && JSON.stringify(jm4.leak) === '{"kind":"금액","fields":["reject_note"]}' && /반려 사유에 있어/.test(jm4.detail)
+      && captured.length === n0 + 2 && !/37,?000,?000/.test(d34) && PJ.LEAK_LABEL.note === '현장 메모' && PJ.LEAK_LABEL.reject_note === '반려 사유' && Object.keys(PJ.LEAK_LABEL).length === 11, JSON.stringify([jm3.leak, jm3.detail, jm4.leak, jm4.detail]));
+    // 결함 사본: 워커가 메모를 note에서 읽던 종전 꼴 · 반려 사유를 입력에 안 싣는 꼴 → 위 두 검사 중 하나가 ✗(원문 치환 · 실제 워커)
+    const wsrc = require('fs').readFileSync(join(FN, 'gw-promo-ai-run-background.js'), 'latin1');
+    T('v611 워커 원문: memo → note · note → reject_note(결함 사본 = 종전 꼴 둘 다 원문에 없음)', wsrc.indexOf('note: cleanStr(p.memo, LIM.note),') > 0 && wsrc.indexOf('reject_note: cleanStr(p.note, LIM.reject_note),') > 0 && wsrc.indexOf('note: cleanStr(p.note, LIM.note),') < 0, '');
+
+    // v611(운영책임자 12/16 "발주처 이름 들어가도 블로그글은 생성되게") — 실제 워커: 발주처 이름은 어느 자리(시설·현장 메모·관련 계약 공종·결과 본문)에 있어도 생성 · 다른 종류는 그대로 막음
+    //   발주처 이름 안에 담당자 이름이 들어 있어도(이름 일부) 막지 않음 · 담당자 이름이 따로 있으면 막음 · 이름은 시험용 가짜 낱말
+    mem.gw_data['col:contracts'].items.push({ id: 'c611', title: '가나시험청 하수관로 준설', site: '경주 성건동', type: '준설', label: '가나시험청 준설', client: '가나시험청', who: '나시험청', bid_id: 'R99TEST0611', contract_info: { amount: 37000000, client: '가나시험청' } });
+    const mk = (id, f) => { const r = fresh(id, '경주 성건동'); r.contract_id = 'c611'; Object.assign(r, f); mem.gw_data['col:promo'].items.push(r); return r; };
+    mk('pq1', { facility: '가나시험청 우수받이', memo: '가나 시험청 담당이 사진 요청' });
+    mk('pq2', { facility: '우수받이' });
+    mk('pq3', { facility: '나시험청 앞 우수받이' });
+    mk('pq4', { facility: '우수받이', problem: '공고 R99TEST0611 건 막힘' });
+    mk('pq5', { facility: '우수받이', metric: '3700만' });
+    const n1 = captured.length;
+    const jq1 = await runJob('pa_q1', 'pq1', 'c611');
+    const cq1 = captured[captured.length - 1];
+    mockBody = '[사진 1 : 시험]\n가나시험청 의뢰로 우수받이를 비웠습니다.';
+    const jq2 = await runJob('pa_q2', 'pq2', 'c611');
+    mockBody = null;
+    const n2 = captured.length;
+    const jq3 = await runJob('pa_q3', 'pq3', 'c611'), jq4 = await runJob('pa_q4', 'pq4', 'c611'), jq5 = await runJob('pa_q5', 'pq5', 'c611');
+    T('v611 워커: 시설·현장 메모(띄어 쓴 표기)·관련 계약 공종에 발주처 이름 = 생성(done · 모델 입력에 그대로) · 결과 본문에 발주처 이름 = 초안 저장(g2 안 막음) · 발주처 이름이 담당자 이름을 품어도 안 막음 · 로그 문구 사실대로',
+      jq1.status === 'done' && captured.length === n1 + 2 &&/가나시험청 우수받이/.test(cq1.input.facility) && /가나 시험청/.test(cq1.input.note) && /가나시험청/.test(JSON.stringify(cq1.input.contract))
+      && jq2.status === 'done' && /가나시험청 의뢰/.test(jq2.body || '') && promo('pq2').ai_st.st === 'done'
+      && jq1.log.some((l) => /v611부터 발주처 이름은 생성 차단 사유 아님/.test(l)) && !jq1.log.some((l) => /금액·발주처·입찰번호 미전송/.test(l)),
+      JSON.stringify([jq1.status, jq1.code, jq1.leak, jq2.status, jq2.code, captured.length - n1]));
+    T('v611 워커: 다른 종류는 그대로 막음 — 담당자 이름 따로 = {담당자,[facility]} · 입찰번호 = {입찰번호,[problem]} · 금액(만 표기) = {금액,[metric]} · 모델 호출 0 · 값 어디에도 없음',
+      jq3.code === 'LEAK_BLOCKED' && JSON.stringify(jq3.leak) === '{"kind":"담당자","fields":["facility"]}' && jq4.code === 'LEAK_BLOCKED' && JSON.stringify(jq4.leak) === '{"kind":"입찰번호","fields":["problem"]}'
+      && jq5.code === 'LEAK_BLOCKED' && JSON.stringify(jq5.leak) === '{"kind":"금액","fields":["metric"]}' && captured.length === n2
+      && !/R99TEST0611|3700만/.test(JSON.stringify([jq3, jq4, jq5, promo('pq3').ai_st, promo('pq4').ai_st, promo('pq5').ai_st])),
+      JSON.stringify([jq3.code, jq3.leak, jq4.code, jq4.leak, jq5.code, jq5.leak, captured.length - n2]));
+    // 결함 사본(원문 치환 · 실제 워커 다시 불러 돌림): 생성 워커가 기본 호출(발주처 포함)로 돌아가면 pq1이 막힘 · 허용 이름 지우기를 빼면 pq1이 담당자로 막힘
+    {
+      const wfile = join(FN, 'gw-promo-ai-run-background.js');
+      const wraw = require('fs').readFileSync(wfile);
+      const runMut = async (from, to, pid, cid) => {
+        pid = pid || 'pq1'; cid = cid || 'c611';
+        const b = wraw.toString('latin1'), i = b.indexOf(Buffer.from(from, 'utf8').toString('latin1'));
+        if (i < 0) return 'NOPLACE';
+        const mfile = join(FN, '_c396_mut_worker.js');
+        require('fs').writeFileSync(mfile, Buffer.concat([wraw.slice(0, Buffer.byteLength(b.slice(0, i), 'latin1')), Buffer.from(to, 'utf8'), wraw.slice(Buffer.byteLength(b.slice(0, i), 'latin1') + Buffer.byteLength(from, 'utf8'))]));
+        try {
+          const W = require(mfile);
+          delete promo(pid).ai_st;
+          await W.handler({ httpMethod: 'POST', headers: { authorization: 'Bearer ' + tokSys }, body: JSON.stringify({ job: 'pa_qm', promo_id: pid, contract_id: cid, mode: 'draft', max_photos: 30 }) }, {});
+          const j = mem.gw_data['promoai:job:pa_qm'];
+          return j.status + ':' + (j.leak ? j.leak.kind : '');
+        } catch (e) { return 'ERR ' + e.message; } finally { try { require('fs').unlinkSync(mfile); } catch (e) {} delete require.cache[mfile]; }
+      };
+      const m1 = await runMut('const F = forbiddenFrom(cRec, { client: false });', 'const F = forbiddenFrom(cRec);');
+      const m2 = await runMut('lib.scrubPayload(maskAllow(obj, F.allow), words)', 'lib.scrubPayload(obj, words)');
+      T('v611 결함 사본 2 = ✗: 생성 워커가 기본 호출(발주처 포함) → pq1 막힘(발주처·담당자 겹쳐 종류 \'계약 세부정보\' 또는 발주처) · 허용 이름 지우기 뺌 → pq1 담당자로 막힘', /^fail:(발주처|계약 세부정보)$/.test(m1) && m2 === 'fail:담당자', JSON.stringify([m1, m2]));
+      // 검토 4(12/16): 발주처 이름에 따옴표·역슬래시가 있어 직렬화 때 이스케이프돼도 지움 — 그 안의 담당자 이름으로 막히지 않음 · 결함 사본(이스케이프 꼴 지우기 뺌) = 담당자로 막힘
+      mem.gw_data['col:contracts'].items.push({ id: 'c612', title: '하수관로 준설', site: '경주 성건동', type: '준설', label: '준설', client: '가나"시험청', who: '시험청', contract_info: { amount: 0, client: '가나"시험청' } });
+      const pr4 = fresh('pq6', '경주 성건동'); pr4.contract_id = 'c612'; pr4.facility = '가나"시험청 우수받이'; mem.gw_data['col:promo'].items.push(pr4);
+      const e0 = await runMut('', '', 'pq6', 'c612');
+      const e1 = await runMut('if (js && js !== raw) {', 'if (false) {', 'pq6', 'c612');
+      T('v611 검토 4: 따옴표가 든 발주처 이름(이스케이프된 꼴)도 지워 생성됨 · 결함 사본(이스케이프 꼴 지우기 뺌) = 담당자로 막힘', e0 === 'done:' && e1 === 'fail:담당자', JSON.stringify([e0, e1]));
+    }
+    // 학습 쪽은 종전대로 발주처를 거름(기본 호출) — gw-promo-learn-background가 기본 호출을 씀(원문)
+    const lsrc = require('fs').readFileSync(join(FN, 'gw-promo-learn-background.js'), 'utf8');
+    T('v611 학습은 발주처 이름을 종전대로 거름: gw-promo-learn-background의 contractForbidden 호출은 기본(client:false 없음) · 기본 목록에 발주처 이름 있음',
+      /lib\.contractForbidden\(cRec\)/.test(lsrc) && !/client:\s*false/.test(lsrc) && lib.contractForbidden({ client: '가나시험청', contract_info: {} }).indexOf('가나시험청') >= 0, '');
   }
 
   // ② 검수 경고 상한 갈래별: 제목 경고가 많아도 사진·본문 경고는 잡 blob에 전부 남는다

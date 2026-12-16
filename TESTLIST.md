@@ -2332,3 +2332,9 @@
 - [ ] (AI 운영 확인 — 10-C392) 배포 뒤 첫 보안 검사 실패(LEAK_BLOCKED): 기록 ai_st.leak에 칸 열쇠·종류만(값 없음) · 카드 "보안 검사에 걸림 — '칸'에 …" · 검수 창 한 문장 안내
 - [x] (AI) `promostream_check` ⑨ 4 · `servertest` v610 7 · `promogen_check` v610 11 · `uismoke` v610 문서·판 번호(결함 사본 7) — ✓ AI 12/16
 - [x] (AI) `uismoke` · `servertest` · gates(*_check) · `autorulestest` · `brieftest` · node --check · 인라인 파싱 오류 0 · CR 0(워커는 저장소 CRLF 그대로) — ✓ AI 12/16
+
+## v611 — 10-C396: 현장 메모 저장 · 저장된 기록의 칸 고치기 · 발주처 이름으로 생성 막지 않음
+- [ ] (AI 운영 확인 — 10-C396) 배포 뒤 첫 새 현장 기록: 기록에 `memo`가 남고, 그 기록의 자동 생성 잡 로그·결과에 현장 메모가 반영됨 · 검수 대기 기록 창 '기록 칸 고치기'에서 [칸 저장] → 다른 기기에서 값이 보임 · 제목·본문은 그대로
+- [ ] (AI 운영 확인 — 10-C396) 배포 뒤 종류 '발주처'로 막혔던 기록에서 [사진으로 다시 쓰기]: LEAK_BLOCKED 없이 done(금액 등 다른 종류는 여전히 막힘)
+- [x] (AI) `promogen_check` v611 · `servertest` v611 · `promostream_check` v611 · `uismoke` v611 문서·판 번호(결함 사본 포함) — ✓ AI 12/16
+- [x] (AI) `uismoke` · `servertest` · gates(*_check) · node --check · 인라인 파싱 오류 0 · 줄끝 그대로(워커는 저장소 CRLF 그대로) — ✓ AI 12/16

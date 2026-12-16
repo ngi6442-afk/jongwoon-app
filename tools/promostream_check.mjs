@@ -107,6 +107,26 @@ try {
     const g4 = await PA.generateDraft(KEY, photos, input);
     T('⑥ 머리 전 NETWORK(ECONNRESET)는 한 번 재시도해 성공(호출 2) · 잘림 = TRUNCATED(재시도 안 함 — 호출 1) · 본문 중간 끊김 = NETWORK 재시도 안 함(호출 1 — 15분 상한 보호)',
       g2.ok === true && g3.ok === false && g3.code === 'TRUNCATED' && g4.ok === false && g4.code === 'NETWORK' && calls.length === 1, JSON.stringify([g2.ok, g3.code, g4.code, g4.detail]));
+    // v611(10-C396, 운영책임자 12/16 "발주처 이름 들어가도 블로그글은 생성되게"): 실제 generateDraft — 입력(PAYLOAD_LEAK)·결과 글(OUTPUT_LEAK) 모두 발주처 이름으로 막지 않음
+    //   다른 종류(입찰번호·금액·계약ID)는 그대로 막음 · 2자 발주처 이름도 막지 않음 · 기본 호출(학습용)은 종전대로 발주처 포함 — 이름은 시험용 가짜 낱말
+    const con = { id: 'cmtest611', bid_id: 'R99TEST0611', client: '가나시험청', contract_info: { amount: 37000000, client: '가나시험청' } };
+    const con2 = { id: 'cmtest612', client: '가나', contract_info: { client: '가나' } };
+    const withName = Object.assign({}, draft, { body: draft.body + '\n가나시험청 의뢰로 했습니다.' });
+    useFetch(() => sseResponse(sse(okEvents(JSON.stringify(withName))), 23));
+    const v1 = await PA.generateDraft(KEY, photos, Object.assign({}, input, { facility: '가나시험청 우수받이', contract: con }));
+    useFetch(() => sseResponse(sse(okEvents(JSON.stringify(Object.assign({}, draft, { body: draft.body + '\n가나 쪽 요청.' })))), 23));
+    const v2 = await PA.generateDraft(KEY, photos, Object.assign({}, input, { facility: '가나 우수받이', contract: con2 }));
+    useFetch(() => sseResponse(sse(okEvents(JSON.stringify(Object.assign({}, draft, { body: draft.body + '\n공고 R99TEST0611 건.' })))), 23));
+    const v3 = await PA.generateDraft(KEY, photos, Object.assign({}, input, { contract: con }));
+    const n3 = calls.length;
+    useFetch(() => sseResponse(sse(okEvents(JSON.stringify(draft))), 23));
+    const v4 = await PA.generateDraft(KEY, photos, Object.assign({}, input, { facility: '우수받이 3700만', contract: con }));
+    const v5 = await PA.generateDraft(KEY, photos, Object.assign({}, input, { facility: '우수받이 cmtest611', contract: con }));
+    const fGen = PA.contractForbidden(con, { client: false }), fLearn = PA.contractForbidden(con);
+    T('v611 발주처 이름은 생성 차단 사유 아님: 입력 시설 칸·결과 본문에 발주처 이름 = 초안 저장(ok · 본문에 이름 그대로 — 사람이 검수) · 2자 이름도 · 결과에 입찰번호 = OUTPUT_LEAK · 입력에 금액·계약ID = PAYLOAD_LEAK(호출 0) · 금지어 목록: 생성용 발주처 없음·학습용(기본) 있음',
+      v1.ok === true && /가나시험청 의뢰/.test(v1.body) && v2.ok === true && v3.ok === false && v3.code === 'OUTPUT_LEAK' && v4.ok === false && v4.code === 'PAYLOAD_LEAK' && v5.ok === false && v5.code === 'PAYLOAD_LEAK' && calls.length === 0 && n3 === 1
+      && fGen.indexOf('가나시험청') < 0 && fGen.indexOf('R99TEST0611') >= 0 && fGen.indexOf('37000000') >= 0 && fGen.indexOf('cmtest611') >= 0 && fLearn.indexOf('가나시험청') >= 0 && PA.contractForbidden(con2).indexOf('가나') >= 0,
+      JSON.stringify([v1.ok, v1.code, v2.ok, v2.code, v3.code, v4.code, v5.code, calls.length, n3, fGen, fLearn]));
   }
   // ⑧ 빈 본문(종운환경3 11/13 질문) — 머리만 오고 0바이트로 닫힘 = NETWORK·재시도 안 함(생성 함수 호출 1) · 끝까지 왔는데 글이 비었음 = 응답 그대로 돌려주고
   //   생성 함수가 PARSE_FAILED(종전 규칙대로 한 번 더 — 호출 2, 비스트리밍 때와 같음) · 이벤트 스트림이 아닌 200 빈 본문 = PARSE·재시도 가능(callApi와 같음)
